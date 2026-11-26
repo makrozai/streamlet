@@ -12,7 +12,8 @@
  * confidentiality there relies on the per-user profile directory ACLs. On
  * POSIX the file is created 0o600 (owner read/write only).
  */
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { dirname } from "node:path";
 import {
   defaultFetch,
@@ -72,11 +73,6 @@ export class TokenRevocationError extends TokenStoreError {
   }
 }
 
-interface TokenFileShape {
-  version: 1;
-  accounts: Record<string, KickTokenSet>;
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -126,7 +122,7 @@ export class TokenStore {
 
   /** Persists (or replaces) the token set for one account key. */
   save(accountKey: string, tokens: KickTokenSet): void {
-    const file = this.#read();
+    const accounts = this.#read();
     const entry: KickTokenSet = {
       accessToken: tokens.accessToken,
       tokenType: tokens.tokenType,
@@ -134,13 +130,13 @@ export class TokenStore {
     };
     if (tokens.refreshToken !== undefined) entry.refreshToken = tokens.refreshToken;
     if (tokens.expiresAt !== undefined) entry.expiresAt = tokens.expiresAt;
-    file.accounts[accountKey] = entry;
-    this.#write(file);
+    accounts.set(accountKey, entry);
+    this.#write(accounts);
   }
 
   /** Reads the stored token set for one account key (a defensive copy). */
   load(accountKey: string): KickTokenSet | undefined {
-    const stored = this.#read().accounts[accountKey];
+    const stored = this.#read().get(accountKey);
     return stored ? { ...stored, scopes: [...stored.scopes] } : undefined;
   }
 
@@ -175,6 +171,7 @@ export class TokenStore {
         const fetchImpl = this.#options.fetchImpl ?? defaultFetch;
         const form: Record<string, string> = {
           token: stored.refreshToken ?? stored.accessToken,
+          token_hint_type: stored.refreshToken !== undefined ? "refresh_token" : "access_token",
           client_id: this.#options.clientId,
         };
         if (this.#options.clientSecret) form["client_secret"] = this.#options.clientSecret;
@@ -195,19 +192,19 @@ export class TokenStore {
 
   /** Removes stored tokens for one account key, or for all when omitted. */
   clear(accountKey?: string): void {
-    let file: TokenFileShape;
+    let accounts: Map<string, KickTokenSet>;
     try {
-      file = this.#read();
+      accounts = this.#read();
     } catch {
       // Clearing must always succeed — even over a corrupt file.
-      file = { version: 1, accounts: {} };
+      accounts = new Map();
     }
     if (accountKey === undefined) {
-      file.accounts = {};
+      accounts.clear();
     } else {
-      delete file.accounts[accountKey];
+      accounts.delete(accountKey);
     }
-    this.#write(file);
+    this.#write(accounts);
   }
 
   async #resolveAccessToken(accountKey: string): Promise<string> {
@@ -243,13 +240,20 @@ export class TokenStore {
     return merged.accessToken;
   }
 
-  #read(): TokenFileShape {
+  /**
+   * Parses the token file into a Map (B1 hardening): account keys are opaque
+   * strings — reserved names like `__proto__` can never reach the
+   * `Object.prototype` setter, so explicit keys always round-trip and
+   * hand-edited files can neither poison prototypes nor crash a load with an
+   * untyped TypeError.
+   */
+  #read(): Map<string, KickTokenSet> {
     let raw: string;
     try {
       raw = readFileSync(this.#options.filePath, "utf8");
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        return { version: 1, accounts: {} };
+        return new Map();
       }
       throw new TokenStoreError("unable to read the token file", { cause: error });
     }
@@ -265,21 +269,46 @@ export class TokenStore {
       throw new TokenStoreError("token file shape is unrecognized; sign in again to recreate it");
     }
 
-    const accounts: Record<string, KickTokenSet> = {};
+    const accounts = new Map<string, KickTokenSet>();
     for (const [accountKey, value] of Object.entries(parsed["accounts"])) {
-      accounts[accountKey] = parseStoredEntry(accountKey, value);
+      accounts.set(accountKey, parseStoredEntry(accountKey, value));
     }
-    return { version: 1, accounts };
+    return accounts;
   }
 
-  #write(file: TokenFileShape): void {
+  /**
+   * Serializes and replaces the token file atomically (A2): the JSON is
+   * written to a temp file in the same directory and renamed over the
+   * target, so a crash mid-write can never truncate the store. The
+   * restrictive mode is applied to the temp file (which becomes the target).
+   */
+  #write(accounts: Map<string, KickTokenSet>): void {
     const { filePath } = this.#options;
     mkdirSync(dirname(filePath), { recursive: true });
-    writeFileSync(filePath, JSON.stringify(file, null, 2), { mode: 0o600 });
+    // Object.fromEntries defines own properties (no `__proto__` setter) and
+    // JSON.stringify serializes them, so explicit account keys round-trip.
+    const body = JSON.stringify({ version: 1, accounts: Object.fromEntries(accounts) }, null, 2);
+    const tempPath = `${filePath}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+    try {
+      writeFileSync(tempPath, body, { mode: 0o600 });
+      try {
+        chmodSync(tempPath, 0o600);
+      } catch {
+        // Best effort: some platforms (e.g. network shares) reject chmod.
+      }
+      renameSync(tempPath, filePath);
+    } catch (error) {
+      try {
+        unlinkSync(tempPath);
+      } catch {
+        // Best effort temp cleanup; the original file is untouched.
+      }
+      throw error;
+    }
     try {
       chmodSync(filePath, 0o600);
     } catch {
-      // Best effort: some platforms (e.g. network shares) reject chmod.
+      // Best effort (Windows: chmod maps only to the read-only attribute).
     }
   }
 }

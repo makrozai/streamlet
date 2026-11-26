@@ -9,7 +9,12 @@ import {
   TokenStore,
   TokenStoreError,
 } from "../../src/auth/token-store.js";
-import { KICK_TOKEN_URL, type KickTokenSet } from "../../src/auth/kick-oauth.js";
+import {
+  KICK_REVOKE_URL,
+  KICK_TOKEN_URL,
+  KickOAuthConfigError,
+  type KickTokenSet,
+} from "../../src/auth/kick-oauth.js";
 import type {
   FetchLike,
   HttpResponseLike,
@@ -154,6 +159,7 @@ describe("TokenStore", () => {
     const store = new TokenStore({
       filePath,
       clientId: "client-id-1",
+      clientSecret: "client-secret-1",
       fetchImpl,
       now: () => NOW,
     });
@@ -170,6 +176,7 @@ describe("TokenStore", () => {
     const store = new TokenStore({
       filePath,
       clientId: "client-id-1",
+      clientSecret: "client-secret-1",
       fetchImpl,
       now: () => NOW,
     });
@@ -212,6 +219,24 @@ describe("TokenStore", () => {
     );
   });
 
+  it("raises a typed config error on refresh when no client secret is configured, keeping stored tokens", async () => {
+    const { fetchImpl, calls } = fakeFetch(() => jsonResponse(200, {}));
+    const store = new TokenStore({
+      filePath,
+      clientId: "client-id-1",
+      fetchImpl,
+      now: () => NOW,
+    });
+    store.save("kick:1", tokenSet({ expiresAt: NOW }));
+
+    const failure = await store
+      .getValidAccessToken("kick:1")
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(KickOAuthConfigError);
+    expect(calls).toHaveLength(0);
+    expect(store.load("kick:1")).toEqual(tokenSet({ expiresAt: NOW }));
+  });
+
   it("clear() removes one account or all of them", () => {
     const store = new TokenStore({
       filePath,
@@ -243,26 +268,47 @@ describe("TokenStore", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("revoke() posts the refresh token to the configured endpoint and clears locally", async () => {
+  it("revoke() posts the token with token_hint_type to the Kick revoke endpoint and clears locally", async () => {
     const { fetchImpl, calls } = fakeFetch(() => jsonResponse(200, {}));
     const store = new TokenStore({
       filePath,
       clientId: "client-id-1",
       clientSecret: "client-secret-1",
       fetchImpl,
-      revokeUrl: "https://id.kick.com/oauth/revoke",
+      revokeUrl: KICK_REVOKE_URL,
     });
     store.save("kick:1", tokenSet());
 
     await store.revoke("kick:1");
     expect(store.load("kick:1")).toBeUndefined();
+    expect(KICK_REVOKE_URL).toBe("https://id.kick.com/oauth/revoke");
     expect(calls).toHaveLength(1);
     const call = calls[0]!;
-    expect(call.url).toBe("https://id.kick.com/oauth/revoke");
+    expect(call.url).toBe(KICK_REVOKE_URL);
+    expect(call.init?.method).toBe("POST");
     const form = new URLSearchParams(call.init?.body ?? "");
     expect(form.get("token")).toBe("refresh-a");
+    expect(form.get("token_hint_type")).toBe("refresh_token");
     expect(form.get("client_id")).toBe("client-id-1");
     expect(form.get("client_secret")).toBe("client-secret-1");
+  });
+
+  it("revoke() hints access_token when only an access token is stored", async () => {
+    const { fetchImpl, calls } = fakeFetch(() => jsonResponse(200, {}));
+    const store = new TokenStore({
+      filePath,
+      clientId: "client-id-1",
+      clientSecret: "client-secret-1",
+      fetchImpl,
+      revokeUrl: KICK_REVOKE_URL,
+    });
+    store.save("kick:1", tokenSet({ refreshToken: undefined }));
+
+    await store.revoke("kick:1");
+    expect(store.load("kick:1")).toBeUndefined();
+    const form = new URLSearchParams(calls[0]!.init?.body ?? "");
+    expect(form.get("token")).toBe("access-a");
+    expect(form.get("token_hint_type")).toBe("access_token");
   });
 
   it("revoke() clears locally even when remote revocation fails, raising a typed error", async () => {
@@ -328,6 +374,8 @@ describe("TokenStore", () => {
       "../../src/auth/kick-oauth.ts",
       "../../src/auth/token-store.ts",
       "../../src/kick/connected-extras.ts",
+      "../../src/app/credentials.ts",
+      "../../src/app/account-auth.ts",
     ];
     for (const relative of sources) {
       const source = readFileSync(new URL(relative, import.meta.url), "utf8");

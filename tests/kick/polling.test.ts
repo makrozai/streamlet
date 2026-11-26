@@ -139,6 +139,30 @@ describe("KickPoller", () => {
     ]);
   });
 
+  it("with a token, hits ONLY the official endpoints (exact URL set, never the fallback)", async () => {
+    const { fetchImpl, calls } = fakeFetch({
+      [V2_URL]: async () => ok(v2ChannelResponse),
+      [CHANNELS_URL]: async () => ok(publicChannelsResponse),
+      [USERS_LIVESTREAMS_URL]: async () => ok(publicUsersLivestreamsResponse),
+    });
+    const sink: AddEventInput[] = [];
+    const poller = new KickPoller({
+      slug: "lunaneko",
+      fetchImpl,
+      tokenProvider: () => "user-token",
+      sink: (input) => sink.push(input),
+    });
+
+    await poller.resync();
+
+    expect([...new Set(calls.map((call) => call.url))]).toEqual([
+      V2_URL,
+      CHANNELS_URL,
+      USERS_LIVESTREAMS_URL,
+    ]);
+    expect(calls.some((call) => call.url === PRIVATE_LIVESTREAMS_URL)).toBe(false);
+  });
+
   it("reports offline when the fallback live list has no match", async () => {
     const { fetchImpl } = fakeFetch({
       [V2_URL]: async () => ok(v2ChannelResponse),
