@@ -1,0 +1,259 @@
+// Chat overlay design logic. The rows list is design-owned DOM: this script
+// keeps its own rolling history (capped at 30) fed by the chat and keyword
+// hooks, with the list element's rendered data-* attributes as a fallback
+// feed for message streams that do not dispatch a per-message hook. Emotes
+// use the inline "emote:<id>:<name>" markers from the capture catalog and
+// fall back to their name text when the CDN image fails; badges fall back to
+// a name chip. Keyword-matched rows get a subtle highlight with the rule
+// label as a small tag. Comments must not spell out catalog tokens literally
+// (the compiler binds every token-wrapped swc: id in css/js text).
+(function () {
+  "use strict";
+
+  var CDN = "https://files.kick.com/emotes/";
+  var MAX_ROWS = 30;
+  var MAX_BADGES = 4;
+  var MAX_SEEN = 240;
+  var EMOTE_RE = /\[emote:([A-Za-z0-9_-]+):([^\]]*)\]/g;
+
+  var swc = window.swc;
+  var rows = document.getElementById("swc-chat-rows");
+  if (!rows || !swc || typeof swc.on !== "function") return;
+
+  var seen = Object.create(null); // dedupe key -> row
+  var seenOrder = [];
+  var byId = Object.create(null); // message id -> row
+  var locked = false; // scroll-lock while the user hovers the list
+
+  function keyOf(msg) {
+    return msg.user + "\u0001" + msg.content + "\u0001" + msg.at;
+  }
+
+  function remember(key, row, id) {
+    if (!seen[key]) {
+      seen[key] = row;
+      seenOrder.push(key);
+      if (seenOrder.length > MAX_SEEN) {
+        delete seen[seenOrder.shift()];
+      }
+    }
+    if (id && !byId[id]) byId[id] = row;
+  }
+
+  // Normalized message from a hook payload (the resolved last-chat values).
+  function messageFromPayload(payload) {
+    var badges = [];
+    var list = payload && Array.isArray(payload.badges) ? payload.badges : [];
+    for (var i = 0; i < list.length && badges.length < MAX_BADGES; i += 1) {
+      var entry = list[i];
+      if (!entry || typeof entry !== "object") continue;
+      var src = typeof entry.image_url === "string" ? entry.image_url : "";
+      if (!src) continue;
+      badges.push({
+        src: src,
+        name: typeof entry.name === "string" ? entry.name : "",
+      });
+    }
+    return {
+      id: payload && payload.id != null ? String(payload.id) : "",
+      user: payload && typeof payload.user === "string" ? payload.user : "",
+      content: payload && typeof payload.content === "string" ? payload.content : "",
+      color: payload && typeof payload.color === "string" ? payload.color : "",
+      at: payload && typeof payload.at === "string" ? payload.at : "",
+      badges: badges,
+    };
+  }
+
+  // Normalized message from the token-rendered data-* attributes.
+  function readChannel() {
+    var badges = [];
+    for (var i = 0; i < MAX_BADGES; i += 1) {
+      var src = rows.getAttribute("data-b" + i + "-src") || "";
+      if (!src) continue;
+      badges.push({
+        src: src,
+        name: rows.getAttribute("data-b" + i + "-name") || "",
+      });
+    }
+    return {
+      id: "",
+      user: rows.getAttribute("data-user") || "",
+      content: rows.getAttribute("data-content") || "",
+      color: rows.getAttribute("data-color") || "",
+      at: rows.getAttribute("data-at") || "",
+      badges: badges,
+    };
+  }
+
+  function appendBadge(parent, badge) {
+    var img = document.createElement("img");
+    img.className = "badge";
+    img.alt = badge.name;
+    img.src = badge.src;
+    img.addEventListener("error", function () {
+      if (!img.parentNode) return;
+      if (badge.name) {
+        var chip = document.createElement("span");
+        chip.className = "badge-fallback";
+        chip.textContent = badge.name;
+        img.parentNode.replaceChild(chip, img);
+      } else {
+        img.parentNode.removeChild(img);
+      }
+    });
+    parent.appendChild(img);
+  }
+
+  // Emote markup: text nodes around <img> emotes, name text on image error.
+  function parseEmotes(content) {
+    var frag = document.createDocumentFragment();
+    var text = String(content || "");
+    var last = 0;
+    var m;
+    EMOTE_RE.lastIndex = 0;
+    while ((m = EMOTE_RE.exec(text)) !== null) {
+      if (m.index > last) {
+        frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+      }
+      var id = m[1] || "";
+      var name = m[2] || "";
+      if (id) {
+        var img = document.createElement("img");
+        img.className = "emote";
+        img.alt = name;
+        img.src = CDN + id + "/fullsize";
+        img.addEventListener("error", function () {
+          if (!img.parentNode) return;
+          img.parentNode.replaceChild(
+            document.createTextNode(name || id),
+            img,
+          );
+        });
+        frag.appendChild(img);
+      } else {
+        frag.appendChild(document.createTextNode(name));
+      }
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) {
+      frag.appendChild(document.createTextNode(text.slice(last)));
+    }
+    return frag;
+  }
+
+  function markKeyword(row, rule) {
+    if (!row || row.classList.contains("is-keyword")) return;
+    row.classList.add("is-keyword");
+    if (rule) {
+      var tag = document.createElement("span");
+      tag.className = "rule-tag";
+      tag.textContent = rule;
+      row.appendChild(tag);
+    }
+  }
+
+  function scrollDown() {
+    if (!locked) rows.scrollTop = rows.scrollHeight;
+  }
+
+  function appendRow(msg) {
+    if (!msg.content && !msg.user) return null;
+    var key = keyOf(msg);
+    var existing = seen[key];
+    if (existing) return existing;
+
+    var hint = rows.querySelector(".hint");
+    if (hint) rows.removeChild(hint);
+
+    var row = document.createElement("li");
+    row.className = "row";
+    if (msg.id) row.setAttribute("data-msg-id", msg.id);
+
+    if (msg.badges.length) {
+      var badges = document.createElement("span");
+      badges.className = "badges";
+      for (var i = 0; i < msg.badges.length; i += 1) {
+        appendBadge(badges, msg.badges[i]);
+      }
+      row.appendChild(badges);
+    }
+
+    var name = document.createElement("span");
+    name.className = "name";
+    name.textContent = msg.user;
+    if (msg.color) name.style.color = msg.color;
+    row.appendChild(name);
+
+    var body = document.createElement("span");
+    body.className = "msg";
+    body.appendChild(parseEmotes(msg.content));
+    row.appendChild(body);
+
+    rows.appendChild(row);
+    remember(key, row, msg.id);
+
+    while (rows.children.length > MAX_ROWS) {
+      rows.removeChild(rows.firstElementChild);
+    }
+    scrollDown();
+    return row;
+  }
+
+  function findRow(msg) {
+    if (msg.id && byId[msg.id]) return byId[msg.id];
+    return seen[keyOf(msg)] || null;
+  }
+
+  // Primary feed: every chat message (fires once the runtime dispatches the
+  // per-message chat hook).
+  swc.on("chat", function (payload) {
+    appendRow(messageFromPayload(payload || {}));
+  });
+
+  // Keyword alerts: highlight the matched row (or surface it if it is not in
+  // the wall yet) with the rule label as a small tag.
+  swc.on("keyword", function (payload) {
+    var msg = messageFromPayload(payload || {});
+    var rule = payload && typeof payload.rule === "string" ? payload.rule : "";
+    var row = findRow(msg) || appendRow(msg);
+    if (row) {
+      if (msg.id) remember(keyOf(msg), row, msg.id);
+      markKeyword(row, rule);
+    }
+  });
+
+  // Fallback feed: the rendered latest-message attributes change on every
+  // chat message, so mirror them into rows when no hook delivers the
+  // message. The dedupe above keeps both feeds from double-posting.
+  if (typeof MutationObserver === "function") {
+    var mirror = new MutationObserver(function () {
+      appendRow(readChannel());
+    });
+    mirror.observe(rows, {
+      attributes: true,
+      attributeFilter: [
+        "data-user",
+        "data-content",
+        "data-color",
+        "data-at",
+        "data-b0-src",
+        "data-b0-name",
+        "data-b1-src",
+        "data-b1-name",
+        "data-b2-src",
+        "data-b2-name",
+        "data-b3-src",
+        "data-b3-name",
+      ],
+    });
+    appendRow(readChannel());
+  }
+
+  rows.addEventListener("mouseenter", function () {
+    locked = true;
+  });
+  rows.addEventListener("mouseleave", function () {
+    locked = false;
+    scrollDown();
+  });
+})();

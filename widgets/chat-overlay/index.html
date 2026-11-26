@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chat overlay</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap">
+</head>
+<body>
+  <!--
+    Chat wall. The rows are design-owned DOM kept by widget.js (rolling
+    history fed by the chat and keyword hooks); the list element carries the
+    latest message as token-rendered data-* attributes — the binding contract
+    — which the design reads as a fallback feed. Formatting never lives
+    inside token-bound nodes.
+  -->
+  <section class="wall">
+    <ol class="rows" id="swc-chat-rows" aria-live="polite" data-swc-anim="keyword"
+        data-user="{{swc:last_chat.user}}"
+        data-content="{{swc:last_chat.content}}"
+        data-color="{{swc:last_chat.color}}"
+        data-at="{{swc:last_chat.at}}"
+        data-b0-src="{{swc:last_chat.badges[0].image_url}}"
+        data-b0-name="{{swc:last_chat.badges[0].name}}"
+        data-b1-src="{{swc:last_chat.badges[1].image_url}}"
+        data-b1-name="{{swc:last_chat.badges[1].name}}"
+        data-b2-src="{{swc:last_chat.badges[2].image_url}}"
+        data-b2-name="{{swc:last_chat.badges[2].name}}"
+        data-b3-src="{{swc:last_chat.badges[3].image_url}}"
+        data-b3-name="{{swc:last_chat.badges[3].name}}">
+      <li class="hint">Chat messages will appear here</li>
+    </ol>
+  </section>
+</body>
+</html>
