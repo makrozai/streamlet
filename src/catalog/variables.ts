@@ -735,6 +735,14 @@ export const VARIABLE_CATALOG: readonly VariableDescriptor[] = [
     description: "Fires when a poll updates.",
   },
   {
+    id: "swc:on.chat",
+    label: "On chat message",
+    type: "event",
+    group: EVENT_HOOKS,
+    description:
+      "Fires per chat message (the chat wall's primary feed; amendment T11b).",
+  },
+  {
     id: "swc:on.stream_live",
     label: "On stream live",
     type: "event",

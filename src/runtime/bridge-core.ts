@@ -154,6 +154,7 @@ export const HOOK_BY_EVENT: Readonly<Record<string, string>> = {
   host: "host",
   pin: "pin",
   poll: "poll",
+  chat: "chat",
   stream_up: "stream_live",
   stream_down: "stream_offline",
   milestone: "milestone",
@@ -478,7 +479,9 @@ export function resolveTableValues(
   return values;
 }
 
-/** Hook names fired by one stream event (empty when the event fires none). */
+/** Hook names fired by one stream event (empty when the event fires none).
+ * `swc:on.chat` fires per chat message; a keyword-marked chat fires BOTH
+ * `swc:on.chat` and `swc:on.keyword`, in that order. */
 export function hooksForEvent(event: StreamEvent): string[] {
   const names: string[] = [];
   const mapped = HOOK_BY_EVENT[event.type];

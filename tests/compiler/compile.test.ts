@@ -155,11 +155,11 @@ describe("compile pipeline", () => {
 
   it("rejects data-swc-anim events outside the swc:on.* hooks", () => {
     const e = expectCompileError(
-      () => compile(`<b data-swc-anim="chat">x</b>`),
+      () => compile(`<b data-swc-anim="chatx">x</b>`),
       "unknown_event",
     );
-    expect(e.event).toBe("chat");
-    expect(e.message).toContain("chat");
+    expect(e.event).toBe("chatx");
+    expect(e.message).toContain("chatx");
   });
 
   it("produces the same binding table modulo DOM shape for two designs (golden)", () => {

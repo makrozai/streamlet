@@ -14,8 +14,11 @@
  * It defines `window.swc` with `init({ busUrl, channelId })`, `on(event, fn)`
  * and `destroy()`, mirroring bridge-core.ts (the testable TypeScript core —
  * the parity suite in tests/runtime/bridge-source.test.ts runs both against
- * the same scenarios). The source must never contain a literal swc token or
- * `</script`, so it is safe to inline and never self-substitutes as an asset.
+ * the same scenarios). Hook dispatch (design's Event hooks row): `swc:on.chat`
+ * fires per chat message; a keyword-marked chat fires BOTH `swc:on.chat` and
+ * `swc:on.keyword`, in that order. The source must never contain a literal swc
+ * token or `</script`, so it is safe to inline and never self-substitutes as an
+ * asset.
  */
 
 export const BRIDGE_SOURCE = `(function (w) {
@@ -33,6 +36,7 @@ export const BRIDGE_SOURCE = `(function (w) {
     host: "host",
     pin: "pin",
     poll: "poll",
+    chat: "chat",
     stream_up: "stream_live",
     stream_down: "stream_offline",
     milestone: "milestone",

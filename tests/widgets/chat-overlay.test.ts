@@ -16,6 +16,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { getWidgetType } from "../../src/catalog/widget-types.js";
+import { getVariable } from "../../src/catalog/variables.js";
 import {
   BRIDGE_PLACEHOLDER,
   compileWidget,
@@ -110,21 +111,35 @@ describe("chat-overlay widget package", () => {
     }
   });
 
-  it("references the keyword hook and subscribes to the chat and keyword hooks", () => {
+  it("references the hooks literally: swc:on.keyword anim, chat+keyword subscriptions", () => {
     const out = compilePackage();
 
-    // The keyword hook rides the binding table as a data-swc-anim animation.
+    // The keyword hook rides the binding table as a data-swc-anim animation
+    // (literal identity: the anim event maps to the catalog id swc:on.keyword).
     const keyword = out.bindingTable.animations.filter((a) => a.event === "keyword");
     expect(keyword.length).toBeGreaterThan(0);
     for (const anim of keyword) {
       expect(anim.key).toBeTruthy();
       expect(out.html).toContain(`data-swc-key="${anim.key}"`);
-      expect(out.html).toContain('data-swc-anim="keyword"');
     }
+    expect(out.html).toContain('data-swc-anim="keyword"');
+    expect(getVariable("swc:on.keyword")?.type).toBe("event");
 
     // Design JS subscribes to the per-message chat hook and the keyword hook.
     expect(out.html).toContain('swc.on("chat"');
     expect(out.html).toContain('swc.on("keyword"');
+
+    // Preferred form (amendment T11b): a binding table can reference swc:on.chat
+    // through data-swc-anim="chat". The shipped design keeps its keyword-only
+    // markup (widgets/ is frozen for this amendment), so the capability is
+    // pinned here for when the wall declares its own chat animation.
+    const probe = compileWidget({
+      design: { html: `<b data-swc-anim="chat">x</b>` },
+      manifest: { type: "custom", size: { width: 1, height: 1 } },
+    });
+    expect(probe.bindingTable.animations.map((a) => a.event)).toEqual(["chat"]);
+    expect(probe.html).toContain('data-swc-anim="chat"');
+    expect(getVariable("swc:on.chat")?.type).toBe("event");
   });
 
   it("is self-contained: https refs only, no local file refs, bridge kept", () => {

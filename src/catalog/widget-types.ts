@@ -193,6 +193,7 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
       "swc:last_chat.badges",
       "swc:last_chat.at",
       "swc:on.keyword",
+      "swc:on.chat",
     ],
     optionalVariables: ["swc:count.chat_messages_stream", "swc:on.milestone"],
   },

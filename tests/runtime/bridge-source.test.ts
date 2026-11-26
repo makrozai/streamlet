@@ -112,6 +112,42 @@ describe("BRIDGE_SOURCE", () => {
     expect(fixture.textOf("donor0")).toBe("ana (500)");
   });
 
+  it("dispatches the chat and keyword hooks like the core", () => {
+    const fixture = widgetFixture();
+    const { win, sources } = boot(fixture.doc);
+    win.swc.init({ busUrl: "/live", channelId: "chan-1" });
+    const fired: string[] = [];
+    const payloads: Array<Record<string, unknown>> = [];
+    win.swc.on("chat", (payload) => {
+      fired.push("chat");
+      payloads.push(payload);
+    });
+    win.swc.on("keyword", () => fired.push("keyword"));
+
+    const source = sources[0];
+    source?.emit(
+      "event",
+      eventEnvelope(
+        "chan-1",
+        streamEvent("chat", { actor: { name: "caro" }, payload: { content: "hi" } }),
+      ),
+    );
+    expect(fired).toEqual(["chat"]);
+    expect(payloads[0]).toMatchObject({ content: "hi", user: "caro" });
+
+    source?.emit(
+      "event",
+      eventEnvelope(
+        "chan-1",
+        streamEvent("chat", {
+          actor: { name: "caro" },
+          payload: { content: "hi", keyword: "hi" },
+        }),
+      ),
+    );
+    expect(fired).toEqual(["chat", "chat", "keyword"]);
+  });
+
   it("applies initialValues, keeps non-swc tokens and tolerates bad envelopes", () => {
     const fixture = widgetFixture({
       initialValues: { "swc:last_follow.name": "Ana" },

@@ -286,6 +286,64 @@ describe("createBridge — events, hooks and animations", () => {
     bridge.destroy();
   });
 
+  it("fires the per-message swc.on('chat') hook for every chat event", () => {
+    const fixture = widgetFixture();
+    const harness = fakeEventSourceFactory();
+    const bridge = createBridge({
+      doc: fixture.doc,
+      eventSourceFactory: harness.factory,
+    });
+    bridge.init({ busUrl: "http://localhost:7331/live", channelId: "chan-1" });
+
+    const chatCalls: Array<Record<string, unknown>> = [];
+    const keywordCalls: Array<Record<string, unknown>> = [];
+    bridge.on("chat", (payload) => chatCalls.push(payload));
+    bridge.on("keyword", (payload) => keywordCalls.push(payload));
+
+    harness.last().emit(
+      "event",
+      eventEnvelope(
+        "chan-1",
+        streamEvent("chat", {
+          actor: { name: "caro" },
+          payload: { content: "hello", color: "#123456" },
+        }),
+      ),
+    );
+    expect(chatCalls).toHaveLength(1);
+    expect(chatCalls[0]).toMatchObject({ content: "hello", color: "#123456", user: "caro" });
+    // A plain chat is not a keyword match.
+    expect(keywordCalls).toHaveLength(0);
+    bridge.destroy();
+  });
+
+  it("fires chat AND keyword (in that order) for keyword-marked chats", () => {
+    const fixture = widgetFixture();
+    const harness = fakeEventSourceFactory();
+    const bridge = createBridge({
+      doc: fixture.doc,
+      eventSourceFactory: harness.factory,
+    });
+    bridge.init({ busUrl: "http://localhost:7331/live", channelId: "chan-1" });
+
+    const fired: string[] = [];
+    bridge.on("chat", () => fired.push("chat"));
+    bridge.on("keyword", () => fired.push("keyword"));
+
+    harness.last().emit(
+      "event",
+      eventEnvelope(
+        "chan-1",
+        streamEvent("chat", {
+          actor: { name: "caro" },
+          payload: { content: "hello", keyword: "hello" },
+        }),
+      ),
+    );
+    expect(fired).toEqual(["chat", "keyword"]);
+    bridge.destroy();
+  });
+
   it("keeps one throwing subscriber from blocking the others", () => {
     const fixture = widgetFixture();
     const harness = fakeEventSourceFactory();

@@ -36,7 +36,7 @@ const PACK_KEY_VARIABLES: Record<string, string[]> = {
   "top-donors": ["swc:top.*"],
   "session-counters": ["swc:count.*_stream"],
   "viewers-uptime": ["swc:count.viewers", "swc:stream.uptime"],
-  "chat-overlay": ["swc:last_chat.*", "swc:on.keyword"],
+  "chat-overlay": ["swc:last_chat.*", "swc:on.keyword", "swc:on.chat"],
   "poll-overlay": ["swc:poll.*"],
   "pin-banner": ["swc:last_pin.*"],
   "redeem-moderation": ["swc:last_redeem.*", "swc:on.redeem"],
