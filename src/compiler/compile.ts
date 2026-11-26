@@ -1,0 +1,291 @@
+/**
+ * Widget compile pipeline (S5/S6/S7).
+ *
+ * Input: design files (index.html + optional style.css / widget.js), the
+ * parsed widget.json manifest and a variable-resolution config. Output: a
+ * self-contained compiled widget (HTML with the resolved binding table,
+ * the injected bridge placeholder and inlined/referenced assets) plus a
+ * machine-readable binding table (variable id → target elements/positions)
+ * that the runtime bridge (T5) consumes.
+ *
+ * Tokens: `{{swc:var.id}}` resolve in HTML text and attribute values (and,
+ * conservatively, in style.css / widget.js text). Unknown `swc:` tokens and
+ * `data-swc-anim` events outside the `swc:on.*` hooks fail with a typed
+ * {@link CompileError}. Validation is against the CATALOG — never against the
+ * widget type: designs may bind any catalog variable beyond the required set.
+ * Tokens stay in the output document for the bridge to resolve live; elements
+ * carry a stable `data-swc-key` identity.
+ *
+ * Compile is pure: no network, no filesystem writes beyond the injected
+ * {@link OutputWriter}.
+ */
+
+import { HOOK_EVENTS, getVariable } from "../catalog/variables.js";
+import { scanHtml } from "./html-scan.js";
+import type { WidgetManifest, WidgetSize } from "./manifest.js";
+
+/** Marker the server replaces with the runtime bridge script at serve time. */
+export const BRIDGE_PLACEHOLDER = "<!--swc:bridge-->";
+
+export interface DesignFiles {
+  /** index.html (required). */
+  html: string;
+  /** style.css (optional). */
+  css?: string;
+  /** widget.js (optional). */
+  js?: string;
+}
+
+export type VariableValue = string | number | readonly string[];
+
+export interface VariableResolutionConfig {
+  /**
+   * Optional initial values embedded into the binding table for instant first
+   * render (catalog variable id → value).
+   */
+  initialValues?: Record<string, VariableValue>;
+}
+
+export interface BindingTarget {
+  kind: "text" | "attribute" | "asset";
+  /** `data-swc-key` of the bound element (text/attribute targets). */
+  key?: string;
+  /** Attribute name (attribute targets). */
+  attribute?: string;
+  /** Design file name (asset targets: "index.html", "style.css", "widget.js"). */
+  file?: string;
+}
+
+export interface AnimationBinding {
+  /** `data-swc-key` of the animated element. */
+  key: string;
+  /** Hook event name (one of the `swc:on.*` hooks). */
+  event: string;
+}
+
+export interface BindingTable {
+  widgetType: string;
+  size: WidgetSize;
+  /**
+   * Variable id → target elements/positions. List variables carry accessors,
+   * e.g. "swc:list.donors[0].name".
+   */
+  bindings: Record<string, BindingTarget[]>;
+  /** `data-swc-anim` elements. */
+  animations: AnimationBinding[];
+  initialValues?: Record<string, VariableValue>;
+}
+
+export interface OutputWriter {
+  write(path: string, content: string): void;
+}
+
+export interface CompileInput {
+  design: DesignFiles;
+  manifest: WidgetManifest;
+  resolution?: VariableResolutionConfig;
+  writer?: OutputWriter;
+}
+
+export interface CompileResult {
+  /** Self-contained widget document. */
+  html: string;
+  bindingTable: BindingTable;
+  /** Design assets bundled into the HTML (inlined, referenced by data-swc-asset). */
+  assets: string[];
+}
+
+export type CompileErrorCode = "unknown_token" | "unknown_event" | "unknown_variable";
+
+export class CompileError extends Error {
+  readonly code: CompileErrorCode;
+  readonly token?: string;
+  readonly event?: string;
+
+  constructor(
+    code: CompileErrorCode,
+    message: string,
+    extra?: { token?: string; event?: string },
+  ) {
+    super(message);
+    this.name = "CompileError";
+    this.code = code;
+    this.token = extra?.token;
+    this.event = extra?.event;
+  }
+}
+
+/**
+ * Validates a `{{...}}` token body and returns its normalized id
+ * (catalog id, optionally with a `[N]` index and `.field` accessor for
+ * list variables). Throws a typed error for anything outside the catalog.
+ */
+function resolveTokenId(inner: string): string {
+  const s = inner.trim();
+  let base = s;
+  let indexed = false;
+  let field: string | undefined;
+
+  const bracket = s.indexOf("[");
+  if (bracket >= 0) {
+    base = s.slice(0, bracket);
+    const m = /^\[(\d+)\](?:\.([a-z0-9_]+))?$/.exec(s.slice(bracket));
+    if (!m) {
+      throw new CompileError("unknown_token", `Unknown swc: token "${s}"`, { token: s });
+    }
+    indexed = true;
+    field = m[2];
+  }
+
+  const variable = getVariable(base);
+  if (!variable) {
+    throw new CompileError("unknown_token", `Unknown swc: token "${s}"`, { token: s });
+  }
+  if (variable.type !== "list" && indexed) {
+    throw new CompileError("unknown_token", `Unknown swc: token "${s}"`, { token: s });
+  }
+  if (field !== undefined) {
+    const fields = variable.entryFields;
+    if (!fields || !fields.includes(field)) {
+      throw new CompileError("unknown_token", `Unknown swc: token "${s}"`, { token: s });
+    }
+  }
+  return s;
+}
+
+function addBinding(
+  bindings: Record<string, BindingTarget[]>,
+  id: string,
+  target: BindingTarget,
+): void {
+  const list = bindings[id];
+  if (list) list.push(target);
+  else bindings[id] = [target];
+}
+
+function escapeScriptJson(json: string): string {
+  return json.replace(/<\//g, "<\\/");
+}
+
+export function compileWidget(input: CompileInput): CompileResult {
+  const { design, manifest, resolution, writer } = input;
+
+  // 1. Scan the design HTML and validate its tokens and animation hooks.
+  const scan = scanHtml(design.html);
+  const bindings: Record<string, BindingTarget[]> = {};
+  for (const token of scan.tokens) {
+    const id = resolveTokenId(token.inner);
+    if (token.site.kind === "text") {
+      addBinding(bindings, id, { kind: "text", key: token.site.key });
+    } else if (token.site.kind === "attribute") {
+      addBinding(bindings, id, {
+        kind: "attribute",
+        key: token.site.key,
+        attribute: token.site.attribute,
+      });
+    } else {
+      addBinding(bindings, id, { kind: "asset", file: token.site.file });
+    }
+  }
+
+  // 2. style.css / widget.js text tokens bind as asset targets (conservative
+  //    extension of "HTML text and attribute values": the import flow tells
+  //    users to place tokens in their HTML/CSS/JS).
+  for (const [file, content] of [
+    ["style.css", design.css],
+    ["widget.js", design.js],
+  ] as const) {
+    if (!content) continue;
+    for (const m of content.matchAll(/\{\{([^{}]*)\}\}/g)) {
+      const inner = (m[1] ?? "").trim();
+      if (!inner.startsWith("swc:")) continue;
+      const id = resolveTokenId(inner);
+      addBinding(bindings, id, { kind: "asset", file });
+    }
+  }
+
+  // 3. Animation hooks: event names must exist in the swc:on.* hooks.
+  const animations: AnimationBinding[] = [];
+  for (const anim of scan.anims) {
+    if (!HOOK_EVENTS.includes(anim.value)) {
+      throw new CompileError(
+        "unknown_event",
+        `Unknown data-swc-anim event "${anim.value}"`,
+        { event: anim.value },
+      );
+    }
+    animations.push({ key: anim.key, event: anim.value });
+  }
+
+  // 4. Resolution config: initial values validate against the catalog.
+  let initialValues: Record<string, VariableValue> | undefined;
+  if (resolution?.initialValues) {
+    initialValues = {};
+    for (const [id, value] of Object.entries(resolution.initialValues)) {
+      if (!getVariable(id)) {
+        throw new CompileError(
+          "unknown_variable",
+          `Unknown swc: variable in resolution config: "${id}"`,
+          { token: id },
+        );
+      }
+      initialValues[id] = value;
+    }
+  }
+
+  const bindingTable: BindingTable = {
+    widgetType: manifest.type,
+    size: manifest.size,
+    bindings,
+    animations,
+    ...(initialValues ? { initialValues } : {}),
+  };
+
+  // 5. Assemble the self-contained document. All insertions are computed
+  //    against the original HTML and applied in one stable pass.
+  const insertions = [...scan.insertions];
+  const assets: string[] = [];
+  const lower = design.html.toLowerCase();
+  const headIdx = lower.indexOf("</head>");
+  const bodyIdx = lower.indexOf("</body>");
+  const headAt = headIdx >= 0 ? headIdx : bodyIdx >= 0 ? bodyIdx : design.html.length;
+  const endAt = bodyIdx >= 0 ? bodyIdx : design.html.length;
+
+  if (design.css) {
+    assets.push("style.css");
+    insertions.push({
+      at: headAt,
+      text: `<style data-swc-asset="style.css">\n${design.css}\n</style>\n`,
+    });
+  }
+  insertions.push({
+    at: endAt,
+    text: `<script type="application/json" id="swc-binding-table">${escapeScriptJson(
+      JSON.stringify(bindingTable),
+    )}</script>\n`,
+  });
+  insertions.push({ at: endAt, text: `${BRIDGE_PLACEHOLDER}\n` });
+  if (design.js) {
+    assets.push("widget.js");
+    insertions.push({
+      at: endAt,
+      text: `<script data-swc-asset="widget.js">\n${design.js}\n</script>\n`,
+    });
+  }
+
+  insertions.sort((a, b) => a.at - b.at);
+  let html = "";
+  let cursor = 0;
+  for (const ins of insertions) {
+    html += design.html.slice(cursor, ins.at) + ins.text;
+    cursor = ins.at;
+  }
+  html += design.html.slice(cursor);
+
+  if (writer) {
+    writer.write("widget.html", html);
+    writer.write("binding-table.json", JSON.stringify(bindingTable, null, 2));
+  }
+
+  return { html, bindingTable, assets };
+}
