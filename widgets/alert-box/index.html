@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alert box</title>
+</head>
+<body>
+  <main class="stage" id="swc-alert">
+
+    <!-- Follow -->
+    <article class="alert" data-mode="follow" data-swc-anim="follow"
+             data-at="{{swc:last_follow.at}}" data-avatar="{{swc:last_follow.avatar}}">
+      <span class="spine" aria-hidden="true"></span>
+      <div class="ident">
+        <span class="halo" aria-hidden="true"></span>
+        <img class="photo" src="{{swc:last_follow.avatar}}" alt="">
+        <span class="monogram" aria-hidden="true"></span>
+      </div>
+      <div class="copy">
+        <p class="headline">New follower</p>
+        <p class="name">{{swc:last_follow.name}}</p>
+        <p class="detail">joined the community</p>
+      </div>
+      <span class="sweep" aria-hidden="true"></span>
+    </article>
+
+    <!-- Subscription -->
+    <article class="alert" data-mode="sub" data-swc-anim="sub"
+             data-at="{{swc:last_sub.at}}" data-is-gift="{{swc:last_sub.is_gift}}"
+             data-gifter="{{swc:last_sub.gifter}}">
+      <span class="spine" aria-hidden="true"></span>
+      <div class="ident">
+        <span class="halo" aria-hidden="true"></span>
+        <span class="monogram" aria-hidden="true"></span>
+      </div>
+      <div class="copy">
+        <p class="headline">New subscriber</p>
+        <p class="name">{{swc:last_sub.name}}</p>
+        <p class="detail line-months"><span class="num">{{swc:last_sub.months}}</span>-month subscriber</p>
+        <p class="detail line-gift">gifted by <span class="num">{{swc:last_sub.gifter}}</span></p>
+      </div>
+      <span class="sweep" aria-hidden="true"></span>
+    </article>
+
+    <!-- Gifted subscriptions -->
+    <article class="alert" data-mode="gift" data-swc-anim="gift"
+             data-at="{{swc:last_gift.at}}" data-giftees="{{swc:last_gift.giftees}}">
+      <span class="spine" aria-hidden="true"></span>
+      <div class="ident">
+        <span class="halo" aria-hidden="true"></span>
+        <span class="monogram" aria-hidden="true"></span>
+      </div>
+      <div class="copy">
+        <p class="headline">Gifted subs</p>
+        <p class="name">{{swc:last_gift.gifter}}</p>
+        <p class="detail">gifted <span class="num">{{swc:last_gift.count}}</span> subs</p>
+        <p class="detail line-giftees">to {{swc:last_gift.giftees}}</p>
+      </div>
+      <span class="sweep" aria-hidden="true"></span>
+    </article>
+
+    <!-- Kicks donation -->
+    <article class="alert" data-mode="donation" data-swc-anim="donation"
+             data-at="{{swc:last_donor.at}}" data-gift-name="{{swc:last_donor.gift_name}}"
+             data-tier="{{swc:last_donor.tier}}" data-msg="{{swc:last_donor.message}}">
+      <span class="spine" aria-hidden="true"></span>
+      <div class="ident">
+        <span class="halo" aria-hidden="true"></span>
+        <span class="monogram" aria-hidden="true"></span>
+      </div>
+      <div class="copy">
+        <p class="headline">New donation</p>
+        <p class="name">{{swc:last_donor.name}}</p>
+        <p class="detail"><span class="num">{{swc:last_donor.amount}}</span> Kicks<span class="chip chip-tier">{{swc:last_donor.tier}}</span></p>
+        <p class="detail line-gift-name">{{swc:last_donor.gift_name}}</p>
+        <p class="detail line-msg">{{swc:last_donor.message}}</p>
+      </div>
+      <span class="sweep" aria-hidden="true"></span>
+    </article>
+
+    <!-- Reward redemption -->
+    <article class="alert" data-mode="redeem" data-swc-anim="redeem"
+             data-at="{{swc:last_redeem.at}}" data-input="{{swc:last_redeem.user_input}}"
+             data-status="{{swc:last_redeem.status}}">
+      <span class="spine" aria-hidden="true"></span>
+      <div class="ident">
+        <span class="halo" aria-hidden="true"></span>
+        <span class="monogram" aria-hidden="true"></span>
+      </div>
+      <div class="copy">
+        <p class="headline">Reward redeemed</p>
+        <p class="name">{{swc:last_redeem.user}}</p>
+        <p class="detail"><span class="strong">{{swc:last_redeem.reward}}</span></p>
+        <p class="detail"><span class="num">{{swc:last_redeem.cost}}</span> Kicks<span class="chip chip-status">{{swc:last_redeem.status}}</span></p>
+        <p class="detail line-input">{{swc:last_redeem.user_input}}</p>
+      </div>
+      <span class="sweep" aria-hidden="true"></span>
+    </article>
+
+    <!-- Host -->
+    <article class="alert" data-mode="host" data-swc-anim="host"
+             data-at="{{swc:last_host.at}}" data-msg="{{swc:last_host.message}}">
+      <span class="spine" aria-hidden="true"></span>
+      <div class="ident">
+        <span class="halo" aria-hidden="true"></span>
+        <span class="monogram" aria-hidden="true"></span>
+      </div>
+      <div class="copy">
+        <p class="headline">Incoming host</p>
+        <p class="name">{{swc:last_host.host}}</p>
+        <p class="detail">brought <span class="num">{{swc:last_host.viewers}}</span> viewers</p>
+        <p class="detail line-msg">{{swc:last_host.message}}</p>
+      </div>
+      <span class="sweep" aria-hidden="true"></span>
+    </article>
+
+  </main>
+</body>
+</html>
