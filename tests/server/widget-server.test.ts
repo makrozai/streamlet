@@ -1,0 +1,187 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import type { EventEnvelope, StoreReader } from "../../src/bus/sse-bus.js";
+import { SseBus } from "../../src/bus/sse-bus.js";
+import type { StreamEvent } from "../../src/domain/events.js";
+import { EventStore } from "../../src/store/event-store.js";
+import type {
+  BridgeInjectOptions,
+  StoredWidget,
+  WidgetServer,
+  WidgetServerBus,
+} from "../../src/server/widget-server.js";
+import { createEventSink, createWidgetServer } from "../../src/server/widget-server.js";
+import { openSseProbe, type SseProbe } from "../bus/sse-harness.js";
+import { request } from "./http-harness.js";
+
+const STORED_HTML = "<html><body><!--swc:bridge--></body></html>";
+const BRIDGE_SOURCE = "window.swc = { on() {} };";
+
+describe("widget server", () => {
+  let server: WidgetServer | undefined;
+  let port: number;
+  let probes: SseProbe[] = [];
+  let store: EventStore | undefined;
+  let scratch: string | undefined;
+  const injectCalls: Array<{ html: string; options: BridgeInjectOptions }> = [];
+
+  const widgetStore: { get(id: string): StoredWidget | undefined } = {
+    get(id) {
+      const widgets: Record<string, StoredWidget> = {
+        abc: { html: STORED_HTML, channelId: "chan-1" },
+        boom: { html: "<html>boom<!--swc:bridge--></html>", channelId: "chan-1" },
+      };
+      return widgets[id];
+    },
+  };
+
+  const bridgeInjector = (html: string, options: BridgeInjectOptions): string => {
+    injectCalls.push({ html, options });
+    if (html.includes("boom")) throw new Error("bridge injector exploded");
+    return html.replace(
+      "<!--swc:bridge-->",
+      `<script>window.__bridge=${JSON.stringify(options)}</script>`,
+    );
+  };
+
+  async function startServer(bus: WidgetServerBus): Promise<number> {
+    server = createWidgetServer({ port: 0, bus, widgetStore, bridgeInjector, bridgeSource: BRIDGE_SOURCE });
+    port = await server.listen();
+    return port;
+  }
+
+  function stubBus(): WidgetServerBus {
+    return {
+      addClient: () => {
+        throw new Error("unexpected addClient");
+      },
+      publish: () => {
+        throw new Error("unexpected publish");
+      },
+    };
+  }
+
+  async function openProbe(channel: string): Promise<SseProbe> {
+    const probe = await openSseProbe(`http://127.0.0.1:${port}/live?channel=${channel}`);
+    probes.push(probe);
+    return probe;
+  }
+
+  afterEach(async () => {
+    for (const probe of probes) probe.close();
+    probes = [];
+    injectCalls.length = 0;
+    await server?.close();
+    server = undefined;
+    store?.close();
+    store = undefined;
+    if (scratch !== undefined) {
+      rmSync(scratch, { recursive: true, force: true });
+      scratch = undefined;
+    }
+  });
+
+  it("serves /w/<id> with the bridge injected into the stored HTML", async () => {
+    await startServer(stubBus());
+
+    const res = await request(port, "/w/abc");
+
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("text/html");
+    expect(res.body).toContain('window.__bridge={"busUrl":"/live","channelId":"chan-1"}');
+    expect(injectCalls).toHaveLength(1);
+    expect(injectCalls[0]?.html).toBe(STORED_HTML);
+    expect(injectCalls[0]?.options).toEqual({ busUrl: "/live", channelId: "chan-1" });
+  });
+
+  it("returns 404 for an unknown widget id", async () => {
+    await startServer(stubBus());
+
+    const res = await request(port, "/w/nope");
+
+    expect(res.status).toBe(404);
+    expect(injectCalls).toHaveLength(0);
+  });
+
+  it("serves /bridge.js from the injected bridge source", async () => {
+    await startServer(stubBus());
+
+    const res = await request(port, "/bridge.js");
+
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("text/javascript");
+    expect(res.body).toBe(BRIDGE_SOURCE);
+  });
+
+  it("returns 404 for anything else", async () => {
+    await startServer(stubBus());
+
+    for (const path of ["/", "/w/", "/w/a/b", "/live", "/live?channel=", "/nope"]) {
+      const res = await request(port, path);
+      expect(res.status, `GET ${path}`).toBe(404);
+    }
+
+    const posted = await request(port, "/w/abc", "POST");
+    expect(posted.status).toBe(404);
+  });
+
+  it("never crashes on errors: 500 for the failing request, healthy afterwards", async () => {
+    await startServer(stubBus());
+
+    const boom = await request(port, "/w/boom");
+    expect(boom.status).toBe(500);
+
+    const ok = await request(port, "/w/abc");
+    expect(ok.status).toBe(200);
+  });
+
+  it("routes /live?channel=<id> into the bus snapshot stream", async () => {
+    const bus = new SseBus({ store: fakeEmptyReader(), heartbeatMs: 0 });
+    await startServer(bus);
+
+    const probe = await openProbe("chan-9");
+    await probe.waitFor(() => probe.raw().startsWith("event: snapshot"), "snapshot frame");
+
+    const snapshot = probe.frames()[0]?.data as { kind: string; channelId: string };
+    expect(snapshot.kind).toBe("snapshot");
+    expect(snapshot.channelId).toBe("chan-9");
+  });
+
+  it("composes the app-level sink: addEvent then bus delivery", async () => {
+    scratch = mkdtempSync(join(tmpdir(), "swc-sink-"));
+    store = new EventStore(join(scratch, "test.db"));
+    const bus = new SseBus({ store, heartbeatMs: 0 });
+    await startServer(bus);
+
+    const probe = await openProbe("chan-1");
+    await probe.waitFor(() => probe.raw().startsWith("event: snapshot"), "snapshot frame");
+
+    const sink = createEventSink(store, bus);
+    const event = sink({
+      platform: "kick",
+      channelId: "chan-1",
+      type: "follow",
+      actor: { name: "LunaNeko" },
+      at: "2026-11-26T12:00:00.000Z",
+    });
+
+    await probe.waitFor(
+      () => probe.frames().some((frame) => frame.name === "event"),
+      "sink event delivery",
+    );
+    const delivered = probe.frames().find((frame) => frame.name === "event")?.data as EventEnvelope;
+    expect(delivered).toEqual({ kind: "event", channelId: "chan-1", event } satisfies EventEnvelope);
+    // The same event the store persisted (composition = addEvent THEN publish).
+    expect(store.lastByType("follow", "chan-1", 1)[0]?.id).toBe(event.id);
+    expect(event.id).toBeTruthy();
+    expect(event.actor?.name).toBe("LunaNeko");
+  });
+});
+
+function fakeEmptyReader(): StoreReader {
+  return {
+    lastByType: (): StreamEvent[] => [],
+  };
+}
