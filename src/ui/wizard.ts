@@ -62,9 +62,16 @@ export function accountConnectionState(input: {
  * slugs are the lowercase channel names in `kick.com/<slug>`).
  */
 export function normalizeChannelSlug(input: string): SlugCheck {
-  const slug = input.trim().toLowerCase();
+  let slug = input.trim().toLowerCase();
   if (slug === "") {
     return { ok: false, message: "Enter the Kick channel name (the one in kick.com/<name>)." };
+  }
+  // Accept pasted Kick URLs (kick.com/<slug>...) and @handles: extract the slug.
+  const urlMatch = slug.match(/^(?:https?:\/\/)?(?:www\.)?kick\.com\/([^/?#\s]+)/);
+  if (urlMatch?.[1] !== undefined) {
+    slug = urlMatch[1];
+  } else if (slug.startsWith("@")) {
+    slug = slug.slice(1);
   }
   if (!/^[a-z0-9_-]{2,30}$/.test(slug)) {
     return {

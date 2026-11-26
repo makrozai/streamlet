@@ -14,6 +14,22 @@ describe("connection wizard logic", () => {
     expect(normalizeChannelSlug("my-channel_01")).toEqual({ ok: true, slug: "my-channel_01" });
   });
 
+  it("accepts pasted Kick URLs and @handles, extracting the slug", () => {
+    expect(normalizeChannelSlug("kick.com/makrozai")).toEqual({ ok: true, slug: "makrozai" });
+    expect(normalizeChannelSlug("https://kick.com/makrozai")).toEqual({ ok: true, slug: "makrozai" });
+    expect(normalizeChannelSlug("http://www.kick.com/MakroZai/")).toEqual({ ok: true, slug: "makrozai" });
+    expect(normalizeChannelSlug("https://kick.com/makrozai?ref=chat")).toEqual({ ok: true, slug: "makrozai" });
+    expect(normalizeChannelSlug("https://kick.com/makrozai/videos")).toEqual({ ok: true, slug: "makrozai" });
+    expect(normalizeChannelSlug("@makrozai")).toEqual({ ok: true, slug: "makrozai" });
+  });
+
+  it("still rejects non-Kick URLs and malformed input", () => {
+    for (const input of ["https://evil.com/makrozai", "https://kick.com/", "kick.com", "https://kick.com/this-slug-is-way-too-long-for-kick", "https://kick.com/@bad!slug"]) {
+      const result = normalizeChannelSlug(input);
+      expect(result.ok).toBe(false);
+    }
+  });
+
   it("rejects an empty slug with a human-readable message", () => {
     for (const input of ["", "   "]) {
       const result = normalizeChannelSlug(input);
