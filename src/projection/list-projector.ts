@@ -22,18 +22,24 @@
  *   provides `payload.reason`; `unban` actions never append).
  * - Lists are newest-first, capped at 50, per channel; they survive
  *   `stream_up` (they are "last N", not session state).
- * - Top lists come from `leaderboard_update` arrays passed through as
- *   `{name, amount}` entries in the server's own rank order (weekly/monthly
- *   boundaries are Kick's server-side boards): a kicks board (no gifter
- *   markers) maps `leaderboard` → `top_donors_stream`, `weekly_leaderboard` →
- *   `top_donors_weekly`, `monthly_leaderboard` → `top_donors_monthly`; a gifts
- *   board (`gifter_id`/`gifted_quantity` present) maps its weekly/monthly
- *   arrays → `top_gifters_weekly`/`top_gifters_monthly`. A gifts `leaderboard`
- *   array has no catalog counter (`swc:top.gifters_stream` does not exist) and
- *   is ignored, as is any unknown array key.
+ * - `top_donors_stream` is a SESSION board (design rule: `*_stream` lists use
+ *   our stream sessions): it aggregates `donation` events per channel and
+ *   session — sum of `amount` per donor name, sorted desc, ties by the most
+ *   recent donation — and resets on `stream_up`. Donations without a numeric
+ *   amount never reach the board. The weekly/monthly boards come from
+ *   `leaderboard_update` arrays passed through as `{name, amount}` entries in
+ *   the server's own rank order (Kick's server-side boundaries): a kicks board
+ *   (no gifter markers) maps `weekly_leaderboard` → `top_donors_weekly`,
+ *   `monthly_leaderboard` → `top_donors_monthly`; a gifts board
+ *   (`gifter_id`/`gifted_quantity` present) maps its weekly/monthly arrays →
+ *   `top_gifters_weekly`/`top_gifters_monthly`. Bare `leaderboard` arrays and
+ *   unknown array keys are ignored (no catalog counter matches them).
  * - Session counters count what their name denotes: one per event
  *   (follow/subscription/gift/redeem/chat), except `kicks_stream`, which sums
  *   donation `amount` values (Kicks are the currency unit).
+ * - `viewers_peak` tracks the session max of `viewers` values observed on
+ *   `counter_update` inputs (numeric values and numeric strings; everything
+ *   else is ignored — never invent a peak) and resets on `stream_up`.
  *
  * Pure: no network, no store coupling — state lives in memory and the emitted
  * counters are the snapshot authority.
@@ -53,12 +59,8 @@ export interface ListProjectorOptions {
 
 type ListName = "followers" | "subs" | "donors" | "redeems" | "bans";
 
-type TopName =
-  | "donors_stream"
-  | "donors_weekly"
-  | "donors_monthly"
-  | "gifters_weekly"
-  | "gifters_monthly";
+/** Server-side boards passed through from `leaderboard_update` arrays. */
+type BoardName = "donors_weekly" | "donors_monthly" | "gifters_weekly" | "gifters_monthly";
 
 type SessionCounterName =
   | "follows_stream"
@@ -80,17 +82,25 @@ const SESSION_COUNTERS: readonly SessionCounterName[] = [
 
 const LIST_CAP = 50;
 
-/** `leaderboard_update` array key → top counter slot per leaderboard kind. */
-const TOP_SLOTS: Readonly<Record<string, { kicks: TopName; gifts?: TopName }>> = {
-  leaderboard: { kicks: "donors_stream" },
+/** `leaderboard_update` array key → board slot per leaderboard kind. */
+const TOP_SLOTS: Readonly<Record<string, { kicks?: BoardName; gifts?: BoardName }>> = {
   weekly_leaderboard: { kicks: "donors_weekly", gifts: "gifters_weekly" },
   monthly_leaderboard: { kicks: "donors_monthly", gifts: "gifters_monthly" },
 };
 
+interface DonorTotal {
+  total: number;
+  /** Date.parse of the donor's most recent donation (recency tie-break). */
+  lastMs: number;
+}
+
 interface ChannelState {
   lists: Record<ListName, Record<string, unknown>[]>;
-  tops: Record<TopName, Record<string, unknown>[]>;
   counters: Record<SessionCounterName, number>;
+  /** Session donor totals feeding the `top_donors_stream` board. */
+  donorTotals: Map<string, DonorTotal>;
+  /** Session max of observed `viewers` values. */
+  viewersPeak: number;
   /** Last emitted value per counter name (emit-on-change gate). */
   emitted: Map<string, string | number>;
 }
@@ -102,13 +112,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function freshChannel(): ChannelState {
   return {
     lists: { followers: [], subs: [], donors: [], redeems: [], bans: [] },
-    tops: {
-      donors_stream: [],
-      donors_weekly: [],
-      donors_monthly: [],
-      gifters_weekly: [],
-      gifters_monthly: [],
-    },
     counters: {
       follows_stream: 0,
       subs_stream: 0,
@@ -117,6 +120,8 @@ function freshChannel(): ChannelState {
       redeems_stream: 0,
       chat_messages_stream: 0,
     },
+    donorTotals: new Map(),
+    viewersPeak: 0,
     emitted: new Map(),
   };
 }
@@ -158,15 +163,19 @@ function topEntry(raw: unknown): Record<string, unknown> | undefined {
   };
 }
 
-function numericAmount(payload: Record<string, unknown>): number {
-  const raw = payload["amount"];
-  const value =
-    typeof raw === "number"
-      ? raw
-      : typeof raw === "string" && raw.trim() !== ""
-        ? Number(raw)
+/** Finite numeric value (numbers and numeric strings); NaN for anything else. */
+function finiteNumber(value: unknown): number {
+  const parsed =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && value.trim() !== ""
+        ? Number(value)
         : Number.NaN;
-  return Number.isFinite(value) ? value : Number.NaN;
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+
+function numericAmount(payload: Record<string, unknown>): number {
+  return finiteNumber(payload["amount"]);
 }
 
 export class ListProjector {
@@ -212,7 +221,22 @@ export class ListProjector {
           channel.counters[name] = 0;
           this.#set(channel, name, 0);
         }
+        channel.donorTotals.clear();
+        this.#set(channel, "top_donors_stream", "[]");
+        channel.viewersPeak = 0;
+        this.#set(channel, "viewers_peak", 0);
         break;
+      case "counter_update": {
+        // The viewers_peak feed: session max of observed `viewers` values.
+        if (payload["counter"] === "viewers") {
+          const value = finiteNumber(payload["value"]);
+          if (!Number.isNaN(value) && value > channel.viewersPeak) {
+            channel.viewersPeak = value;
+            this.#set(channel, "viewers_peak", value);
+          }
+        }
+        break;
+      }
       case "leaderboard_update":
         this.#applyBoards(channel, payload);
         break;
@@ -233,7 +257,10 @@ export class ListProjector {
         break;
       case "donation": {
         const amount = numericAmount(payload);
-        if (!Number.isNaN(amount) && amount !== 0) this.#bump(channel, "kicks_stream", amount);
+        if (!Number.isNaN(amount)) {
+          this.#creditDonor(channel, input.actor?.name ?? "", amount, at);
+          this.#bump(channel, "kicks_stream", amount);
+        }
         break;
       }
       default:
@@ -277,6 +304,27 @@ export class ListProjector {
     this.#set(channel, `list_${list}`, JSON.stringify(entries));
   }
 
+  /** Credits one numeric donation to the session donor board. */
+  #creditDonor(channel: ChannelState, name: string, amount: number, at: string): void {
+    const parsed = Date.parse(at);
+    const lastMs = Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY;
+    const prev = channel.donorTotals.get(name);
+    channel.donorTotals.set(name, {
+      total: (prev?.total ?? 0) + amount,
+      lastMs: Math.max(prev?.lastMs ?? Number.NEGATIVE_INFINITY, lastMs),
+    });
+    this.#emitDonorBoard(channel);
+  }
+
+  /** Re-emits `top_donors_stream`: totals desc, ties by most recent donation. */
+  #emitDonorBoard(channel: ChannelState): void {
+    const entries = [...channel.donorTotals.entries()]
+      .map(([name, donor]) => ({ name, amount: donor.total, lastMs: donor.lastMs }))
+      .sort((a, b) => b.amount - a.amount || b.lastMs - a.lastMs)
+      .map(({ name, amount }) => ({ name, amount }));
+    this.#set(channel, "top_donors_stream", JSON.stringify(entries));
+  }
+
   #applyBoards(channel: ChannelState, payload: Record<string, unknown>): void {
     const kind: "kicks" | "gifts" =
       payload["gifter_id"] !== undefined || payload["gifted_quantity"] !== undefined
@@ -292,7 +340,6 @@ export class ListProjector {
         const entry = topEntry(item);
         if (entry !== undefined) entries.push(entry);
       }
-      channel.tops[target] = entries;
       this.#set(channel, `top_${target}`, JSON.stringify(entries));
     }
   }

@@ -9,7 +9,13 @@
  *   bridge-core LIST_FEEDS): {name, at}, donors {name, at, amount},
  *   bans {user, reason, at}; top entries {name, amount}.
  * - Lists are newest-first, capped at 50, per channel. Session counters reset
- *   on `stream_up`. Emissions happen only when a value actually changes.
+ *   on `stream_up`, and so do the `top_donors_stream` session board and
+ *   `viewers_peak`. Emissions happen only when a value actually changes.
+ * - `top_donors_stream` aggregates donation amounts per session (design rule:
+ *   `*_stream` lists use our stream sessions); the weekly/monthly boards ride
+ *   `leaderboard_update` arrays in server rank order.
+ * - `viewers_peak` tracks the session max of `viewers` values seen on
+ *   `counter_update` inputs; non-numeric values never set a peak.
  */
 
 import { describe, expect, it } from "vitest";
@@ -249,7 +255,7 @@ describe("ListProjector — session counters", () => {
 });
 
 describe("ListProjector — leaderboard arrays", () => {
-  it("maps a kicks leaderboard_update stream board to top_donors_stream as {name, amount}", () => {
+  it("ignores bare leaderboard arrays: top_donors_stream is session-aggregated, not fed by boards", () => {
     const h = harness();
     h.projector.addEvent(
       ev({
@@ -262,10 +268,7 @@ describe("ListProjector — leaderboard arrays", () => {
         },
       }),
     );
-    expect(h.json("top_donors_stream")).toEqual([
-      { name: "LunaNeko", amount: 12000 },
-      { name: "FanOne", amount: 500 },
-    ]);
+    expect(h.emitted.some(([name]) => name === "top_donors_stream")).toBe(false);
   });
 
   it("maps kicks weekly/monthly boards to top_donors_weekly / top_donors_monthly", () => {
@@ -299,8 +302,8 @@ describe("ListProjector — leaderboard arrays", () => {
     );
     expect(h.json("top_gifters_weekly")).toEqual([{ name: "LunaNeko", amount: 10 }]);
     expect(h.json("top_gifters_monthly")).toEqual([{ name: "FanOne", amount: 25 }]);
-    // The bare gifts `leaderboard` array has no catalog counter (there is no
-    // `swc:top.gifters_stream`), so it must not leak into another board.
+    // The bare `leaderboard` array has no board counter (no `gifters_stream`,
+    // and `donors_stream` is session-aggregated), so it must not leak anywhere.
     expect(h.emitted.some(([name]) => name === "top_donors_stream")).toBe(false);
     expect(h.emitted.some(([name]) => name === "top_gifters_weekly")).toBe(true);
   });
@@ -321,14 +324,135 @@ describe("ListProjector — leaderboard arrays", () => {
   });
 });
 
+describe("ListProjector — top_donors_stream session board", () => {
+  it("sums donation amounts per donor and ranks them by total, descending", () => {
+    const h = harness();
+    h.projector.addEvent(
+      ev({ type: "donation", actor: { name: "A" }, payload: { amount: 100 }, at: "2026-11-26T10:00:00Z" }),
+    );
+    h.projector.addEvent(
+      ev({ type: "donation", actor: { name: "B" }, payload: { amount: 250 }, at: "2026-11-26T10:05:00Z" }),
+    );
+    h.projector.addEvent(
+      ev({ type: "donation", actor: { name: "A" }, payload: { amount: 50 }, at: "2026-11-26T10:10:00Z" }),
+    );
+    expect(h.json("top_donors_stream")).toEqual([
+      { name: "B", amount: 250 },
+      { name: "A", amount: 150 },
+    ]);
+  });
+
+  it("breaks ties by the most recent donation, not by arrival order", () => {
+    const h = harness();
+    h.projector.addEvent(
+      ev({ type: "donation", actor: { name: "Early" }, payload: { amount: 100 }, at: "2026-11-26T10:00:00Z" }),
+    );
+    h.projector.addEvent(
+      ev({ type: "donation", actor: { name: "Newest" }, payload: { amount: 100 }, at: "2026-11-26T10:05:00Z" }),
+    );
+    // Arrives last but its donation happened first: it ranks below both.
+    h.projector.addEvent(
+      ev({ type: "donation", actor: { name: "Stale" }, payload: { amount: 100 }, at: "2026-11-26T09:00:00Z" }),
+    );
+    expect(h.json("top_donors_stream")).toEqual([
+      { name: "Newest", amount: 100 },
+      { name: "Early", amount: 100 },
+      { name: "Stale", amount: 100 },
+    ]);
+  });
+
+  it("resets the board on stream_up and starts the next session fresh", () => {
+    const h = harness();
+    h.projector.addEvent(
+      ev({ type: "donation", actor: { name: "A" }, payload: { amount: 100 }, at: "2026-11-26T10:00:00Z" }),
+    );
+    h.projector.addEvent(ev({ type: "stream_up", payload: {} }));
+    expect(h.json("top_donors_stream")).toEqual([]);
+
+    h.projector.addEvent(
+      ev({ type: "donation", actor: { name: "B" }, payload: { amount: 40 }, at: "2026-11-26T11:00:00Z" }),
+    );
+    expect(h.json("top_donors_stream")).toEqual([{ name: "B", amount: 40 }]);
+  });
+
+  it("ignores donations without a numeric amount", () => {
+    const h = harness();
+    h.projector.addEvent(ev({ type: "donation", actor: { name: "Ghost" }, payload: {} }));
+    h.projector.addEvent(
+      ev({ type: "donation", actor: { name: "Ghost" }, payload: { amount: "abc" } }),
+    );
+    expect(h.emitted.some(([name]) => name === "top_donors_stream")).toBe(false);
+    // The donors LIST still records them (amount renders empty), unchanged.
+    expect(h.json("list_donors")).toEqual([
+      { name: "Ghost", at: "2026-11-26T12:00:00.000Z", amount: "abc" },
+      { name: "Ghost", at: "2026-11-26T12:00:00.000Z", amount: "" },
+    ]);
+  });
+});
+
+describe("ListProjector — viewers_peak feed", () => {
+  function viewer(h: Harness, value: unknown): void {
+    h.projector.addEvent(ev({ type: "counter_update", payload: { counter: "viewers", value } }));
+  }
+
+  it("rises with higher viewer counts", () => {
+    const h = harness();
+    viewer(h, 100);
+    expect(h.at("viewers_peak")).toBe(100);
+    viewer(h, 250);
+    expect(h.at("viewers_peak")).toBe(250);
+  });
+
+  it("holds the peak across lower viewer counts", () => {
+    const h = harness();
+    viewer(h, 250);
+    const after = h.emitted.length;
+    viewer(h, 50);
+    viewer(h, 0);
+    expect(h.emitted.length).toBe(after);
+    expect(h.at("viewers_peak")).toBe(250);
+  });
+
+  it("resets with the session on stream_up", () => {
+    const h = harness();
+    viewer(h, 250);
+    h.projector.addEvent(ev({ type: "stream_up", payload: {} }));
+    expect(h.at("viewers_peak")).toBe(0);
+    viewer(h, 10);
+    expect(h.at("viewers_peak")).toBe(10);
+  });
+
+  it("ignores non-numeric values and other counter names", () => {
+    const h = harness();
+    viewer(h, "abc");
+    viewer(h, "");
+    viewer(h, null);
+    viewer(h, undefined);
+    viewer(h, true);
+    viewer(h, Number.NaN);
+    h.projector.addEvent(
+      ev({ type: "counter_update", payload: { counter: "followers", value: 3 } }),
+    );
+    h.projector.addEvent(ev({ type: "counter_update", payload: { counter: "viewers" } }));
+    expect(h.emitted.some(([name]) => name === "viewers_peak")).toBe(false);
+  });
+
+  it("accepts numeric strings as viewer counts", () => {
+    const h = harness();
+    viewer(h, "150");
+    expect(h.at("viewers_peak")).toBe(150);
+  });
+});
+
 describe("ListProjector — emit-on-change and isolation", () => {
   it("does not re-emit an identical leaderboard array", () => {
     const h = harness();
     const payload = {
-      leaderboard: [{ user_id: 1, username: "Same", quantity: 10 }],
+      weekly_leaderboard: [{ user_id: 1, username: "Same", quantity: 10 }],
     };
     h.projector.addEvent(ev({ type: "leaderboard_update", payload }));
     const after = h.emitted.length;
+    expect(after).toBe(1);
     h.projector.addEvent(ev({ type: "leaderboard_update", payload }));
     expect(h.emitted.length).toBe(after);
   });
