@@ -28,7 +28,7 @@ Owner's requirement, verbatim: *"el objetivo es que nuestro proyecto sea como un
 | G4 | Import any HTML/CSS/JS design → app tells the user which variables to insert → compiles → live widget. |
 | G5 | Swap designs at any time without interfering with automation. |
 | G6 | Ship the **full Kick widget pack** in MVP (see Widget Pack). |
-| G7 | Low resource usage inside OBS (vanilla JS widgets, CSS animations, one WebSocket per widget). |
+| G7 | Low resource usage inside OBS (vanilla JS widgets, CSS animations, one push connection per widget). |
 | G8 | Distributable product from day one: installers, auto-update, per-user local tokens. |
 
 ## Non-goals (MVP)
@@ -53,7 +53,7 @@ Owner's requirement, verbatim: *"el objetivo es que nuestro proyecto sea como un
 | The realtime socket is undocumented and may change | Transport abstraction per platform; raw-event fallback; official REST polling keeps counters alive if the socket breaks; official webhook relay remains an upgrade path. |
 | Chatroom id (needed to subscribe to the socket) is not in the official API | Resolution: `kick.com/api/v2/channels/{slug}` is the **verified primary** (200 from Node with a plain UA; numeric `chatroom.id` + `followers_count`); `api.kick.com/private/v1/channels/:slug` is a degraded identity fallback (opaque string ids, no chatroom id). Feeds require the numeric ids. |
 | Follower total is not in the official REST API | Take `FollowersUpdated` (socket) while live; cache last known; unofficial endpoints as backfill. |
-| OBS Browser Sources are CEF instances (~50–100 MB each) | Widgets are framework-free: vanilla JS + CSS animations (GPU-composited), one shared-protocol WebSocket per widget. |
+| OBS Browser Sources are CEF instances (~50–100 MB each) | Widgets are framework-free: vanilla JS + CSS animations (GPU-composited), one shared-protocol push connection (SSE) per widget. |
 | Distributable desktop app | Electron (see Approaches); OAuth 2.1 + PKCE with loopback redirect; tokens stored locally per user. |
 
 ## Approaches considered
@@ -94,7 +94,7 @@ Owner decisions backing these picks: distributable from day one; Kick first; no 
 
 - **Connectors** own platform specifics and emit normalized events (`follow`, `sub`, `gift`, `donation`, `redeem`, `host`, `chat`, `poll`, `pin`, `moderation`, `stream_up/down`, `counter.*`). One connector per platform behind a shared interface so Twitch/YouTube/TikTok slot in later without touching widgets.
 - **Event Store** (SQLite) records every normalized event plus stream sessions. This is what makes "last N", session counters, peaks and goals possible — the API alone cannot provide them.
-- **State/Event Bus** is a local WebSocket that streams state updates and events to widgets. Widgets never talk to platform APIs.
+- **State/Event Bus** is a local push channel — **Server-Sent Events** (amended 2026-11-26 from "local WebSocket": the channel is unidirectional server→widgets, so SSE is the zero-dependency, auto-reconnecting fit) that streams state updates and events to widgets. Widgets never talk to platform APIs.
 - **Widget Compiler** ingests a design, resolves `swc:` bindings, injects the runtime bridge, and emits a self-contained widget served at `http://localhost:PORT/w/<id>`.
 - **Widget Runtime** (`bridge.js`, tiny, no dependencies) connects to the bus, applies token bindings, and dispatches DOM events for animations.
 
@@ -110,11 +110,11 @@ Catalog (v1, all Kick):
 
 | Group | Variables |
 |---|---|
-| Last events | `swc:last_follow.{name,avatar,at}` · `swc:last_sub.{name,months,at,is_gift,gifter}` · `swc:last_gift.{gifter,count,giftees,at}` · `swc:last_donor.{name,amount,gift_name,tier,message,at}` · `swc:last_redeem.{user,reward,cost,user_input,status,at}` · `swc:last_host.{host,viewers,message,at}` · `swc:last_pin.{user,content,duration,at}` · `swc:last_chat.{user,content,color,badges,at}` |
+| Last events | `swc:last_follow.{name,avatar,at}` · `swc:last_sub.{name,months,at,is_gift,gifter}` · `swc:last_gift.{gifter,count,giftees,at}` · `swc:last_donor.{name,amount,gift_name,tier,message,at}` · `swc:last_redeem.{user,reward,cost,user_input,status,at}` · `swc:last_host.{host,viewers,message,at}` · `swc:last_pin.{user,content,duration,at}` · `swc:last_chat.{user,content,color,badges,at}` · `swc:last_ban.{user,moderator,reason,expires_at,permanent,duration,at}` |
 | Counters | `swc:count.{followers,subs_active,subs_gifted,subs_canceled,viewers,viewers_peak,kicks_stream,follows_stream,subs_stream,gifts_stream,redeems_stream,chat_messages_stream}` |
 | Stream state | `swc:stream.{is_live,title,category,language,started_at,uptime}` |
 | Goals | `swc:goal.{followers,kicks,subs}.{current,target,percent,remaining}` |
-| Lists | `swc:list.{followers,subs,donors,redeems}[0..N]` (each entry: `name`, `at`, plus `amount` for donors) · `swc:top.{donors_stream,donors_weekly,donors_monthly,gifters_weekly,gifters_monthly}[0..N]` — weekly/monthly use **Kick's own leaderboard boundaries** (server-side events); `*_stream` lists use our stream sessions; display in streamer-local time |
+| Lists | `swc:list.{followers,subs,donors,redeems,bans}[0..N]` (each entry: `name`, `at`, plus `amount` for donors; ban entries: `user`, `reason`, `at`) · `swc:top.{donors_stream,donors_weekly,donors_monthly,gifters_weekly,gifters_monthly}[0..N]` — weekly/monthly use **Kick's own leaderboard boundaries** (server-side events); `*_stream` lists use our stream sessions; display in streamer-local time |
 | Live overlays | `swc:poll.{title,options[{label,votes}],remaining}` |
 | Event hooks | `swc:on.{follow,sub,gift,donation,redeem,host,pin,poll,stream_live,stream_offline,milestone,keyword}` · `swc:on.milestone` fires on user-configured thresholds in `settings` (goal reached; every N followers/viewers/Kicks) · `swc:on.keyword` fires when chat matches a user-configured rule (`settings`: pattern → label/sound) and carries the matched `swc:last_chat.*` payload |
 
@@ -174,7 +174,7 @@ The manifest is **ours** (no external contract); the design remains fully swappa
 | 11 | Chat overlay (badges, colors, emotes) + keyword alerts | `swc:last_chat.*`, `swc:on.*` | template |
 | 12 | Live poll overlay (results in real time) | `swc:poll.*` | template |
 | 13 | Pinned-message banner | `swc:last_pin.*` | template |
-| 14 | Reward redemption alerts + moderation log | `swc:last_redeem.*`, `swc:on.redeem` | template |
+| 14 | Reward redemption alerts + moderation log | `swc:last_redeem.*`, `swc:on.redeem`, `swc:list.bans`, `swc:last_ban.*` | template |
 
 All data in the [Kick capture catalog](./kick-capture-catalog.md) is stored from day one; this table is only what gets a first-class widget + built-in design. Chat assets (widget 11) are in scope per this approved table: emote images from Kick's emote CDN with local cache and text fallback; badge images mapped from `identity.badges[].type` with text fallback.
 

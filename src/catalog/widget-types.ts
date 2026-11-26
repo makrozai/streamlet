@@ -134,12 +134,13 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   {
     id: "last-n-lists",
     label: "Last-N lists",
-    description: "Lists of the most recent followers / subs / donors / redeems.",
+    description: "Lists of the most recent followers / subs / donors / redeems / bans.",
     requiredVariables: [
       "swc:list.followers",
       "swc:list.subs",
       "swc:list.donors",
       "swc:list.redeems",
+      "swc:list.bans",
     ],
     optionalVariables: [],
   },
@@ -217,7 +218,7 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   {
     id: "redeem-moderation",
     label: "Reward redemption alerts + moderation log",
-    description: "Redemption alerts and a log of recent redemptions.",
+    description: "Redemption alerts and a log of recent redemptions and moderation actions.",
     requiredVariables: [
       "swc:last_redeem.user",
       "swc:last_redeem.reward",
@@ -226,8 +227,18 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
       "swc:last_redeem.status",
       "swc:last_redeem.at",
       "swc:on.redeem",
+      "swc:list.bans",
     ],
-    optionalVariables: ["swc:count.redeems_stream"],
+    optionalVariables: [
+      "swc:count.redeems_stream",
+      "swc:last_ban.user",
+      "swc:last_ban.moderator",
+      "swc:last_ban.reason",
+      "swc:last_ban.expires_at",
+      "swc:last_ban.permanent",
+      "swc:last_ban.duration",
+      "swc:last_ban.at",
+    ],
   },
   {
     id: "custom",
