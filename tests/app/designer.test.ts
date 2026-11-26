@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import { BRIDGE_PLACEHOLDER } from "../../src/compiler/compile.js";
+import {
+  compileDesign,
+  variableGuide,
+  widgetTypeOptions,
+  type DesignSource,
+} from "../../src/ui/designer.js";
+
+const MANIFEST = '{"type":"pill-last-follower","size":{"width":189,"height":50}}';
+
+function design(overrides: Partial<DesignSource> = {}): DesignSource {
+  return {
+    html: "<html><body><span>{{swc:last_follow.name}}</span></body></html>",
+    manifest: MANIFEST,
+    ...overrides,
+  };
+}
+
+describe("designer / variable inserter logic", () => {
+  it("lists the 14 pack types plus custom", () => {
+    const options = widgetTypeOptions();
+    expect(options).toHaveLength(15);
+    expect(options.map((t) => t.id)).toContain("pill-last-follower");
+    expect(options.map((t) => t.id)).toContain("custom");
+  });
+
+  it("returns the ordered variable guide with insertion guidance", () => {
+    const guide = variableGuide("pill-last-follower");
+    expect(guide.map((entry) => entry.variableId)).toEqual([
+      "swc:last_follow.name",
+      "swc:last_follow.avatar",
+      "swc:last_follow.at",
+      "swc:count.followers",
+    ]);
+    expect(guide[0]?.guidance).toContain("{{swc:last_follow.name}}");
+    expect(guide[0]?.label).not.toBe("");
+  });
+
+  it("throws on an unknown widget type", () => {
+    expect(() => variableGuide("nope")).toThrow(/Unknown widget type/);
+  });
+
+  it("compiles an imported design into a live widget with its OBS URL", () => {
+    const outcome = compileDesign(design(), { widgetId: "w1", baseUrl: "http://localhost:8710" });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.widgetId).toBe("w1");
+    expect(outcome.url).toBe("http://localhost:8710/w/w1");
+    expect(outcome.html).toContain('id="swc-binding-table"');
+    expect(outcome.html).toContain(BRIDGE_PLACEHOLDER);
+    expect(outcome.bindingTable.widgetType).toBe("pill-last-follower");
+    expect(outcome.bindingTable.bindings["swc:last_follow.name"]).toBeDefined();
+    expect(outcome.assets).toEqual([]);
+  });
+
+  it("surfaces unknown tokens inline and human-readable", () => {
+    const outcome = compileDesign(
+      design({ html: "<html><body>{{swc:not_a_thing}}</body></html>" }),
+      { widgetId: "w1", baseUrl: "http://localhost:8710" },
+    );
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) return;
+    expect(outcome.issues[0]?.code).toBe("unknown_token");
+    expect(outcome.issues[0]?.message).toContain("swc:not_a_thing");
+    expect(outcome.issues[0]?.token).toBe("swc:not_a_thing");
+  });
+
+  it("surfaces manifest errors inline", () => {
+    const badJson = compileDesign(design({ manifest: "not json" }), {
+      widgetId: "w1",
+      baseUrl: "http://localhost:8710",
+    });
+    expect(badJson.ok).toBe(false);
+    if (!badJson.ok) {
+      expect(badJson.issues[0]?.code).toBe("invalid_json");
+      expect(badJson.issues[0]?.message).toContain("not valid JSON");
+    }
+
+    const badSize = compileDesign(design({ manifest: '{"type":"pill-last-follower"}' }), {
+      widgetId: "w1",
+      baseUrl: "http://localhost:8710",
+    });
+    expect(badSize.ok).toBe(false);
+    if (!badSize.ok) expect(badSize.issues[0]?.code).toBe("invalid_size");
+  });
+
+  it("surfaces unknown animation events inline", () => {
+    const outcome = compileDesign(
+      design({ html: '<html><body><div data-swc-anim="nope">x</div></body></html>' }),
+      { widgetId: "w1", baseUrl: "http://localhost:8710" },
+    );
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) return;
+    expect(outcome.issues[0]?.code).toBe("unknown_event");
+    expect(outcome.issues[0]?.message).toContain("nope");
+  });
+
+  it("rejects a design without HTML", () => {
+    const outcome = compileDesign(design({ html: "   " }), {
+      widgetId: "w1",
+      baseUrl: "http://localhost:8710",
+    });
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) return;
+    expect(outcome.issues[0]?.code).toBe("missing_html");
+    expect(outcome.issues[0]?.message).toContain("index.html");
+  });
+});

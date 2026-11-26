@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Stream Widgets Connector</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="lamp" id="lamp" data-state="idle" aria-hidden="true"></span>
+      <span class="brand-name">stream widgets</span>
+      <span class="brand-sub">connector</span>
+    </div>
+    <div class="topbar-status" id="topbar-status" aria-live="polite">starting…</div>
+  </header>
+
+  <div class="shell">
+    <nav class="rail" aria-label="Screens">
+      <button class="rail-item" data-screen="channels" aria-current="page" type="button">channels</button>
+      <button class="rail-item" data-screen="designer" type="button">designer</button>
+      <button class="rail-item" data-screen="settings" type="button">settings</button>
+    </nav>
+
+    <main class="content">
+      <!-- ── Channels (connection wizard) ───────────────────────── -->
+      <section class="screen" id="screen-channels">
+        <h1>Channels</h1>
+        <p class="lead">
+          Widgets read from these channels. Adding a Kick channel needs no
+          login — public channel data is enough to capture events and counters.
+        </p>
+
+        <form id="add-channel-form" novalidate>
+          <div class="row">
+            <div class="field">
+              <label for="slug-input">Kick channel</label>
+              <input class="mono" id="slug-input" name="slug" type="text"
+                     placeholder="kick.com/&lt;name&gt;" autocomplete="off"
+                     aria-describedby="slug-error" />
+            </div>
+            <button class="btn-primary" type="submit">Add channel</button>
+          </div>
+          <p class="error" id="slug-error" role="alert"></p>
+        </form>
+
+        <h2>Connected channels</h2>
+        <ul class="list" id="channel-list"></ul>
+        <div class="empty" id="channel-empty">
+          No channels yet — add a Kick channel to start capturing events.
+        </div>
+
+        <h2>Account</h2>
+        <div class="panel">
+          <button class="btn" id="account-btn" type="button" disabled>Connect account</button>
+          <p class="hint" id="account-hint">
+            Coming with your Kick app credentials. Public channel data already
+            works without logging in.
+          </p>
+        </div>
+      </section>
+
+      <!-- ── Designer (variable inserter + importer) ────────────── -->
+      <section class="screen" id="screen-designer" hidden>
+        <h1>Designer</h1>
+        <p class="lead">
+          Pick a widget type, place its variables in your design, then import
+          and compile it. The app tells you which <code>{{swc:…}}</code> tokens
+          each widget type expects — the catalog is the only contract.
+        </p>
+
+        <h2>1 · Widget type</h2>
+        <div class="field">
+          <label for="type-select">Type</label>
+          <select id="type-select"></select>
+        </div>
+        <p class="note" id="type-description"></p>
+
+        <h2>2 · Variables to insert</h2>
+        <ol class="guide" id="guide-list"></ol>
+
+        <h2>3 · Design</h2>
+        <div class="actions">
+          <button class="btn" id="import-folder-btn" type="button">Import design folder…</button>
+          <button class="btn" id="import-builtin-btn" type="button">Pick a built-in…</button>
+        </div>
+        <p class="note" id="design-status">No design loaded yet.</p>
+        <p class="error" id="design-error" role="alert"></p>
+
+        <h2>4 · Compile and preview</h2>
+        <div class="row">
+          <div class="field">
+            <label for="widget-id">Widget id</label>
+            <input class="mono" id="widget-id" type="text" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="widget-channel">Channel</label>
+            <select id="widget-channel"></select>
+          </div>
+          <button class="btn-primary" id="compile-btn" type="button">Compile and preview</button>
+        </div>
+        <ul class="issues" id="compile-issues" role="alert"></ul>
+        <div class="ok-line" id="compile-ok" hidden>
+          <span class="lamp" data-state="live" aria-hidden="true"></span>
+          <span>Compiled and live — the preview below updates without reloading.</span>
+        </div>
+
+        <div class="signal-strip" id="url-strip" hidden>
+          <span class="state"><span class="lamp" data-state="live" aria-hidden="true"></span>ready</span>
+          <span class="url" id="widget-url"></span>
+          <button class="btn" id="copy-url-btn" type="button">Copy OBS URL</button>
+        </div>
+
+        <div class="preview" id="preview-wrap" hidden>
+          <iframe id="preview-frame" title="Widget preview"></iframe>
+        </div>
+      </section>
+
+      <!-- ── Settings ───────────────────────────────────────────── -->
+      <section class="screen" id="screen-settings" hidden>
+        <h1>Settings</h1>
+        <p class="lead">
+          Goal targets feed the goal bars and milestone alerts. Leave a target
+          empty to keep that goal off — nothing is invented for you.
+        </p>
+
+        <h2>Goal targets</h2>
+        <div class="grid-2">
+          <div class="field">
+            <label for="goal-followers">Followers target</label>
+            <input class="mono" id="goal-followers" type="text" inputmode="numeric"
+                   aria-describedby="goal-followers-error" />
+            <p class="error" id="goal-followers-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="goal-kicks">Kicks target (per stream)</label>
+            <input class="mono" id="goal-kicks" type="text" inputmode="numeric"
+                   aria-describedby="goal-kicks-error" />
+            <p class="error" id="goal-kicks-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="goal-subs">Subscribers target</label>
+            <input class="mono" id="goal-subs" type="text" inputmode="numeric"
+                   aria-describedby="goal-subs-error" />
+            <p class="error" id="goal-subs-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="goal-every">Milestone every N followers</label>
+            <input class="mono" id="goal-every" type="text" inputmode="numeric"
+                   aria-describedby="goal-every-error" />
+            <p class="error" id="goal-every-error" role="alert"></p>
+          </div>
+        </div>
+
+        <h2>Keyword rules</h2>
+        <div class="field">
+          <label for="keyword-rules">Chat rules (JSON)</label>
+          <textarea class="mono" id="keyword-rules" spellcheck="false"
+                    aria-describedby="keyword-rules-hint keyword-rules-error"></textarea>
+          <p class="note" id="keyword-rules-hint">
+            A list of <code>[{ "pattern": "…", "label": "…" }</code> rules. Matching
+            chat messages carry the rule into the widgets — a malformed list is
+            ignored and reported, never a crash.
+          </p>
+          <p class="error" id="keyword-rules-error" role="alert"></p>
+        </div>
+
+        <div class="actions">
+          <button class="btn-primary" id="save-settings-btn" type="button">Save settings</button>
+        </div>
+        <div class="ok-line" id="settings-ok" hidden>
+          <span class="lamp" data-state="live" aria-hidden="true"></span>
+          <span>Saved.</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

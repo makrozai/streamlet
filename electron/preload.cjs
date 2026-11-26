@@ -1,0 +1,19 @@
+/**
+ * Preload bridge: the only surface the UI sees (`window.shellApi`).
+ * CommonJS + contextBridge so it works with the sandbox enabled.
+ */
+
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("shellApi", {
+  getState: () => ipcRenderer.invoke("swc:getState"),
+  addChannel: (slug) => ipcRenderer.invoke("swc:addChannel", slug),
+  widgetTypes: () => ipcRenderer.invoke("swc:widgetTypes"),
+  guide: (typeId) => ipcRenderer.invoke("swc:guide", typeId),
+  pickDesignFolder: () => ipcRenderer.invoke("swc:pickDesignFolder"),
+  listBuiltIns: () => ipcRenderer.invoke("swc:listBuiltIns"),
+  importBuiltIn: (name) => ipcRenderer.invoke("swc:importBuiltIn", name),
+  compileDesign: (payload) => ipcRenderer.invoke("swc:compileDesign", payload),
+  listWidgets: () => ipcRenderer.invoke("swc:listWidgets"),
+  saveSettings: (payload) => ipcRenderer.invoke("swc:saveSettings", payload),
+});

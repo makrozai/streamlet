@@ -1,0 +1,298 @@
+/**
+ * Application pipeline composition (T14 — the heart of the app).
+ *
+ * `createApp({ dbPath, kick, settings })` wires the approved architecture:
+ *
+ *   sources (KickConnector via its transport seam + resolveChannelIds,
+ *   KickPoller with startup resync)
+ *     → KeywordMatcher (chat annotation IN FRONT of the sink — annotate then
+ *       pass through exactly once)
+ *     → the shared sink (createEventSink semantics: persist via SessionTracker
+ *       (the store's session helpers), THEN bus.publish) PLUS projector
+ *       fan-in (ListProjector, GoalProjector per channel)
+ *     → projector derived counters/milestones feed back into the SAME sink as
+ *       `counter_update` / `milestone` inputs, so they are persisted (the
+ *       snapshot authority) and published live. Loop safety: the projectors'
+ *       emit-on-change gates plus their own-output-name filtering bound the
+ *       feedback — proven by tests/app/compose.test.ts.
+ *
+ * SseBus + createWidgetServer serve widgets at `/w/<id>` with the frozen
+ * bridge injection snippet (BRIDGE_SOURCE + swc.init({busUrl:"/live",channelId})).
+ * `stop()` is the SSE-aware shutdown: sources first, then the server (which
+ * drops open SSE connections via closeAllConnections), then the store.
+ */
+
+import { dirname, join } from "node:path";
+import type { BusTimers } from "../bus/sse-bus.js";
+import { SseBus } from "../bus/sse-bus.js";
+import type { Platform, StreamEvent } from "../domain/events.js";
+import type { FetchLike, IdCache } from "../kick/chatroom-id.js";
+import { KickConnector, type EventSink, type TransportFactory } from "../kick/connector.js";
+import { KickPoller } from "../kick/polling.js";
+import { SessionTracker } from "../kick/session-manager.js";
+import { GoalProjector } from "../projection/goal-projector.js";
+import { KeywordMatcher, type KeywordRulesInput } from "../projection/keyword-matcher.js";
+import { ListProjector } from "../projection/list-projector.js";
+import { BRIDGE_SOURCE } from "../runtime/bridge-source.js";
+import {
+  createEventSink,
+  createWidgetServer,
+  type WidgetServer,
+} from "../server/widget-server.js";
+import { EventStore, type AddEventInput } from "../store/event-store.js";
+import { normalizeChannelSlug } from "../ui/wizard.js";
+import { FileWidgetStore, bridgeInjector } from "./widget-store.js";
+
+/** Default widget-server port (stable OBS URLs across restarts). */
+export const DEFAULT_WIDGET_PORT = 8710;
+
+/** Token source for the owner's Kick app (T13); absent works with no login. */
+export interface KickCredentials {
+  getToken?: () => string | undefined | Promise<string | undefined>;
+}
+
+/** Injectable timer hooks for the poller interval (tests). */
+export interface PollTimers {
+  setInterval(callback: () => void, ms: number): unknown;
+  clearInterval(handle: unknown): void;
+}
+
+export interface CreateAppOptions {
+  /** SQLite database path (the store's; the widget registry sits beside it). */
+  dbPath: string;
+  kick: { slug: string; credentials?: KickCredentials };
+  /** Initial settings (seeded only for keys the store does not have yet). */
+  settings?: Record<string, string>;
+  /** Widget-server port (default {@link DEFAULT_WIDGET_PORT}; 0 = ephemeral). */
+  port?: number;
+  /** Widget-server bind host (default 127.0.0.1, loopback only). */
+  host?: string;
+  /** Compiled-widget directory (default `<dbPath dir>/widgets`). */
+  widgetsDir?: string;
+  // Injectable seams (tests / transport evolution) — passed through unchanged.
+  transportFactory?: TransportFactory;
+  fetchImpl?: FetchLike;
+  cache?: IdCache;
+  pollIntervalMs?: number;
+  pollTimers?: PollTimers;
+  busTimers?: BusTimers;
+  now?: () => Date;
+  onError?: (error: Error) => void;
+}
+
+export interface AppChannelInfo {
+  slug: string;
+  /** Numeric Kick channel id once resolved. */
+  channelId?: string;
+}
+
+export interface App {
+  readonly store: EventStore;
+  readonly bus: SseBus;
+  readonly widgets: FileWidgetStore;
+  readonly server: WidgetServer;
+  /** Bound port once started. */
+  port(): number | undefined;
+  getSetting(key: string): string | undefined;
+  setSetting(key: string, value: string): void;
+  listChannels(): AppChannelInfo[];
+  /** Wizard action: attach (and start, when running) a Kick channel by slug. */
+  addChannel(slug: string, credentials?: KickCredentials): Promise<void>;
+  /** Replaces the keyword rules (settings `keyword.rules` semantics). */
+  setKeywordRules(rules: KeywordRulesInput): void;
+  /** Starts the server and every channel (poller resync included); returns the port. */
+  start(): Promise<number>;
+  /** Clean shutdown: sources, then SSE connections, then the store. */
+  stop(): Promise<void>;
+}
+
+/** One channel's sources. */
+interface Wiring {
+  slug: string;
+  connector: KickConnector;
+  poller: KickPoller;
+}
+
+/** Per-channel projectors (derived-counter emit is channel-bound by wiring). */
+interface ProjectorSet {
+  list: ListProjector;
+  goals: GoalProjector;
+}
+
+export function createApp(options: CreateAppOptions): App {
+  // 1. Persistence + seed of initial settings (never overwrite user values).
+  const store = new EventStore(options.dbPath);
+  for (const [key, value] of Object.entries(options.settings ?? {})) {
+    if (store.getSetting(key) === undefined) store.setSetting(key, value);
+  }
+
+  // 2. Bus + widget serving with the frozen bridge injection.
+  const bus = new SseBus({
+    store,
+    ...(options.busTimers !== undefined ? { timers: options.busTimers } : {}),
+  });
+  const widgets = new FileWidgetStore({
+    dir: options.widgetsDir ?? join(dirname(options.dbPath), "widgets"),
+  });
+  const server = createWidgetServer({
+    port: options.port ?? DEFAULT_WIDGET_PORT,
+    ...(options.host !== undefined ? { host: options.host } : {}),
+    bus,
+    widgetStore: widgets,
+    bridgeInjector,
+    bridgeSource: BRIDGE_SOURCE,
+  });
+
+  const report = (error: unknown): void => {
+    options.onError?.(error instanceof Error ? error : new Error(String(error)));
+  };
+
+  // 3. The shared sink: session-aware persist (the store's session helpers via
+  //    SessionTracker) + bus publish (createEventSink semantics), then the
+  //    projector fan-in. Derived projector outputs re-enter this same sink.
+  const tracker = new SessionTracker({ store });
+  const persist = createEventSink({ addEvent: (input) => tracker.handle(input) }, bus);
+  const projectorsByChannel = new Map<string, ProjectorSet>();
+
+  function projectorsFor(platform: Platform, channelId: string): ProjectorSet {
+    let set = projectorsByChannel.get(channelId);
+    if (set === undefined) {
+      const counter = (name: string, value: string | number): void => {
+        sink({ platform, channelId, type: "counter_update", payload: { counter: name, value } });
+      };
+      set = {
+        list: new ListProjector({ emit: counter }),
+        goals: new GoalProjector({
+          getSetting: (key) => store.getSetting(key),
+          emitCounter: (name, value) => counter(name, value),
+          emitEvent: (input) => {
+            sink(input);
+          },
+          now: () => (options.now !== undefined ? options.now() : new Date()),
+        }),
+      };
+      projectorsByChannel.set(channelId, set);
+    }
+    return set;
+  }
+
+  function sink(input: AddEventInput): StreamEvent {
+    const event = persist(input);
+    const set = projectorsFor(event.platform, event.channelId);
+    set.list.addEvent(event);
+    set.goals.handle(event);
+    return event;
+  }
+
+  // 4. Keyword annotation in front of the sink (annotate, then exactly once).
+  let matcher = new KeywordMatcher({
+    rules: options.settings?.["keyword.rules"] ?? store.getSetting("keyword.rules") ?? [],
+    sink,
+    onError: report,
+  });
+  const ingress: EventSink = (input) => {
+    matcher.addEvent(input);
+  };
+
+  // 5. Channel sources (Kick connector + REST poller) share the ingress.
+  const wirings = new Map<string, Wiring>();
+
+  function attach(slug: string, credentials?: KickCredentials): Wiring {
+    const check = normalizeChannelSlug(slug);
+    if (!check.ok) throw new Error(check.message);
+    const existing = wirings.get(check.slug);
+    if (existing !== undefined) return existing;
+
+    const connector = new KickConnector({
+      slug: check.slug,
+      sink: ingress,
+      ...(options.transportFactory !== undefined
+        ? { transportFactory: options.transportFactory }
+        : {}),
+      ...(options.fetchImpl !== undefined ? { fetchImpl: options.fetchImpl } : {}),
+      ...(options.cache !== undefined ? { cache: options.cache } : {}),
+      onError: report,
+    });
+    const poller = new KickPoller({
+      slug: check.slug,
+      sink: ingress,
+      ...(options.fetchImpl !== undefined ? { fetchImpl: options.fetchImpl } : {}),
+      ...(credentials?.getToken !== undefined ? { tokenProvider: credentials.getToken } : {}),
+      ...(options.pollIntervalMs !== undefined ? { intervalMs: options.pollIntervalMs } : {}),
+      ...(options.pollTimers !== undefined
+        ? {
+            setIntervalImpl: options.pollTimers.setInterval,
+            clearIntervalImpl: options.pollTimers.clearInterval,
+          }
+        : {}),
+      onError: report,
+    });
+
+    const wiring: Wiring = { slug: check.slug, connector, poller };
+    wirings.set(check.slug, wiring);
+    return wiring;
+  }
+
+  async function startChannel(wiring: Wiring): Promise<void> {
+    try {
+      await wiring.connector.start();
+    } catch (error) {
+      // Id-resolution failures surface to the UI; polling keeps running.
+      report(error);
+    }
+    try {
+      await wiring.poller.start(); // startup resync first, then the interval
+    } catch (error) {
+      report(error);
+    }
+  }
+
+  let started = false;
+  let stopped = false;
+  let boundPort: number | undefined;
+
+  const app: App = {
+    store,
+    bus,
+    widgets,
+    server,
+    port: () => boundPort,
+    getSetting: (key) => store.getSetting(key),
+    setSetting: (key, value) => store.setSetting(key, value),
+    listChannels: () =>
+      [...wirings.values()].map((wiring) => {
+        const channelId = wiring.connector.ids?.channelId;
+        return channelId !== undefined ? { slug: wiring.slug, channelId } : { slug: wiring.slug };
+      }),
+    async addChannel(slug, credentials) {
+      const wiring = attach(slug, credentials);
+      if (started) await startChannel(wiring);
+    },
+    setKeywordRules(rules) {
+      matcher = new KeywordMatcher({ rules, sink, onError: report });
+    },
+    async start() {
+      if (stopped) throw new Error("the app was stopped; create a new one");
+      if (!started) {
+        boundPort = await server.listen();
+        started = true;
+        for (const wiring of wirings.values()) await startChannel(wiring);
+      }
+      return boundPort ?? 0;
+    },
+    async stop() {
+      if (stopped) return;
+      stopped = true;
+      started = false;
+      for (const wiring of wirings.values()) {
+        wiring.connector.stop();
+        wiring.poller.stop();
+      }
+      await server.close(); // drops open SSE connections (closeAllConnections)
+      store.close();
+    },
+  };
+
+  if (options.kick.slug.trim() !== "") attach(options.kick.slug, options.kick.credentials);
+  return app;
+}

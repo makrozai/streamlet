@@ -1,0 +1,126 @@
+/**
+ * Designer / variable-inserter logic as pure functions (T14, spec S6 — the
+ * product's signature feature): pick a widget type → ordered variable guide
+ * with insertion guidance → compile an imported design → compiled output +
+ * widget URL, or human-readable inline issues (unknown tokens etc.).
+ *
+ * Variable governance (frozen): the widget TYPE is authoritative for the
+ * guided flow only; `compileWidget` validates tokens against the CATALOG.
+ *
+ * Pure and synchronous: no I/O — folder dialogs and persistence live in the
+ * Electron shell, which calls these functions.
+ */
+
+import {
+  getWidgetGuide,
+  WIDGET_TYPES,
+  type VariableGuideEntry,
+  type WidgetType,
+} from "../catalog/widget-types.js";
+import {
+  CompileError,
+  compileWidget,
+  type BindingTable,
+} from "../compiler/compile.js";
+import { ManifestError, parseManifest } from "../compiler/manifest.js";
+import { widgetUrl } from "../app/widget-store.js";
+
+export interface DesignSource {
+  /** index.html (required). */
+  html: string;
+  css?: string;
+  js?: string;
+  /** widget.json manifest source. */
+  manifest: string;
+}
+
+export interface DesignIssue {
+  /** Machine code (manifest/compile error code, or "missing_html"). */
+  code: string;
+  /** Human-readable, inline-displayable message. */
+  message: string;
+  /** Offending token or event name, when the error names one. */
+  token?: string;
+}
+
+export type DesignOutcome =
+  | {
+      ok: true;
+      widgetId: string;
+      url: string;
+      html: string;
+      bindingTable: BindingTable;
+      assets: string[];
+    }
+  | { ok: false; issues: DesignIssue[] };
+
+/** The widget types the guided flow offers (14 pack types + custom). */
+export function widgetTypeOptions(): readonly WidgetType[] {
+  return WIDGET_TYPES;
+}
+
+/** Ordered variable guide with insertion guidance for one widget type. */
+export function variableGuide(typeId: string): VariableGuideEntry[] {
+  return getWidgetGuide(typeId); // throws on unknown types
+}
+
+/** Maps a thrown manifest/compile error to an inline-displayable issue. */
+function issueFrom(error: unknown): DesignIssue {
+  if (error instanceof ManifestError) {
+    return { code: error.code, message: error.message };
+  }
+  if (error instanceof CompileError) {
+    const token = error.token ?? error.event;
+    return {
+      code: error.code,
+      message: error.message,
+      ...(token !== undefined ? { token } : {}),
+    };
+  }
+  if (error instanceof Error) {
+    return { code: "compile", message: error.message };
+  }
+  return { code: "compile", message: String(error) };
+}
+
+/**
+ * Compiles one imported design: manifest + files → self-contained widget and
+ * its OBS URL, or the validation issues to show inline (never thrown).
+ */
+export function compileDesign(
+  source: DesignSource,
+  options: { widgetId: string; baseUrl: string },
+): DesignOutcome {
+  if (source.html.trim() === "") {
+    return {
+      ok: false,
+      issues: [
+        {
+          code: "missing_html",
+          message: "The design needs an index.html — the folder picker only counts with one.",
+        },
+      ],
+    };
+  }
+  try {
+    const manifest = parseManifest(source.manifest);
+    const result = compileWidget({
+      design: {
+        html: source.html,
+        ...(source.css !== undefined ? { css: source.css } : {}),
+        ...(source.js !== undefined ? { js: source.js } : {}),
+      },
+      manifest,
+    });
+    return {
+      ok: true,
+      widgetId: options.widgetId,
+      url: widgetUrl(options.baseUrl, options.widgetId),
+      html: result.html,
+      bindingTable: result.bindingTable,
+      assets: result.assets,
+    };
+  } catch (error) {
+    return { ok: false, issues: [issueFrom(error)] };
+  }
+}
