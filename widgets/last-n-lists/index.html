@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Last-N lists</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+  <main class="board" id="swc-last-n-lists">
+
+    <!-- Followers -->
+    <section class="ledger" data-tint="follows" aria-label="Recent followers">
+      <header class="head">
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+        <h2>Followers</h2>
+      </header>
+      <ol class="rows">
+        <li class="row" data-who="{{swc:list.followers[0].name}}">
+          <span class="who">{{swc:list.followers[0].name}}</span>
+          <span class="meta"><time class="ts">{{swc:list.followers[0].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.followers[1].name}}">
+          <span class="who">{{swc:list.followers[1].name}}</span>
+          <span class="meta"><time class="ts">{{swc:list.followers[1].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.followers[2].name}}">
+          <span class="who">{{swc:list.followers[2].name}}</span>
+          <span class="meta"><time class="ts">{{swc:list.followers[2].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.followers[3].name}}">
+          <span class="who">{{swc:list.followers[3].name}}</span>
+          <span class="meta"><time class="ts">{{swc:list.followers[3].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.followers[4].name}}">
+          <span class="who">{{swc:list.followers[4].name}}</span>
+          <span class="meta"><time class="ts">{{swc:list.followers[4].at}}</time></span>
+        </li>
+      </ol>
+    </section>
+
+    <!-- Subs -->
+    <section class="ledger" data-tint="subs" aria-label="Recent subscribers">
+      <header class="head">
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        <h2>Subs</h2>
+      </header>
+      <ol class="rows">
+        <li class="row" data-who="{{swc:list.subs[0].name}}">
+          <span class="who">{{swc:list.subs[0].name}}</span>
+          <span class="meta"><time class="ts">{{swc:list.subs[0].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.subs[1].name}}">
+          <span class="who">{{swc:list.subs[1].name}}</span>
+          <span class="meta"><time class="ts">{{swc:list.subs[1].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.subs[2].name}}">
+          <span class="who">{{swc:list.subs[2].name}}</span>
+          <span class="meta"><time class="ts">{{swc:list.subs[2].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.subs[3].name}}">
+          <span class="who">{{swc:list.subs[3].name}}</span>
+          <span class="meta"><time class="ts">{{swc:list.subs[3].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.subs[4].name}}">
+          <span class="who">{{swc:list.subs[4].name}}</span>
+          <span class="meta"><time class="ts">{{swc:list.subs[4].at}}</time></span>
+        </li>
+      </ol>
+    </section>
+
+    <!-- Donors -->
+    <section class="ledger" data-tint="donors" aria-label="Recent donors">
+      <header class="head">
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        <h2>Donors</h2>
+      </header>
+      <ol class="rows">
+        <li class="row" data-who="{{swc:list.donors[0].name}}">
+          <span class="who">{{swc:list.donors[0].name}}</span>
+          <span class="meta"><span class="chip">{{swc:list.donors[0].amount}}</span><time class="ts">{{swc:list.donors[0].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.donors[1].name}}">
+          <span class="who">{{swc:list.donors[1].name}}</span>
+          <span class="meta"><span class="chip">{{swc:list.donors[1].amount}}</span><time class="ts">{{swc:list.donors[1].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.donors[2].name}}">
+          <span class="who">{{swc:list.donors[2].name}}</span>
+          <span class="meta"><span class="chip">{{swc:list.donors[2].amount}}</span><time class="ts">{{swc:list.donors[2].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.donors[3].name}}">
+          <span class="who">{{swc:list.donors[3].name}}</span>
+          <span class="meta"><span class="chip">{{swc:list.donors[3].amount}}</span><time class="ts">{{swc:list.donors[3].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.donors[4].name}}">
+          <span class="who">{{swc:list.donors[4].name}}</span>
+          <span class="meta"><span class="chip">{{swc:list.donors[4].amount}}</span><time class="ts">{{swc:list.donors[4].at}}</time></span>
+        </li>
+      </ol>
+    </section>
+
+    <!-- Redeems -->
+    <section class="ledger" data-tint="redeems" aria-label="Recent redemptions">
+      <header class="head">
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+        <h2>Redeems</h2>
+      </header>
+      <ol class="rows">
+        <li class="row" data-who="{{swc:list.redeems[0].name}}">
+          <span class="who">{{swc:list.redeems[0].name}}</span>
+          <span class="meta"><time class="ts">{{swc:list.redeems[0].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.redeems[1].name}}">
+          <span class="who">{{swc:list.redeems[1].name}}</span>
+          <span class="meta"><time class="ts">{{swc:list.redeems[1].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.redeems[2].name}}">
+          <span class="who">{{swc:list.redeems[2].name}}</span>
+          <span class="meta"><time class="ts">{{swc:list.redeems[2].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.redeems[3].name}}">
+          <span class="who">{{swc:list.redeems[3].name}}</span>
+          <span class="meta"><time class="ts">{{swc:list.redeems[3].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.redeems[4].name}}">
+          <span class="who">{{swc:list.redeems[4].name}}</span>
+          <span class="meta"><time class="ts">{{swc:list.redeems[4].at}}</time></span>
+        </li>
+      </ol>
+    </section>
+
+    <!-- Bans -->
+    <section class="ledger" data-tint="bans" aria-label="Recent bans">
+      <header class="head">
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <h2>Bans</h2>
+      </header>
+      <ol class="rows">
+        <li class="row" data-who="{{swc:list.bans[0].user}}">
+          <span class="who">{{swc:list.bans[0].user}}</span>
+          <span class="meta"><span class="why">{{swc:list.bans[0].reason}}</span><time class="ts">{{swc:list.bans[0].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.bans[1].user}}">
+          <span class="who">{{swc:list.bans[1].user}}</span>
+          <span class="meta"><span class="why">{{swc:list.bans[1].reason}}</span><time class="ts">{{swc:list.bans[1].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.bans[2].user}}">
+          <span class="who">{{swc:list.bans[2].user}}</span>
+          <span class="meta"><span class="why">{{swc:list.bans[2].reason}}</span><time class="ts">{{swc:list.bans[2].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.bans[3].user}}">
+          <span class="who">{{swc:list.bans[3].user}}</span>
+          <span class="meta"><span class="why">{{swc:list.bans[3].reason}}</span><time class="ts">{{swc:list.bans[3].at}}</time></span>
+        </li>
+        <li class="row" data-who="{{swc:list.bans[4].user}}">
+          <span class="who">{{swc:list.bans[4].user}}</span>
+          <span class="meta"><span class="why">{{swc:list.bans[4].reason}}</span><time class="ts">{{swc:list.bans[4].at}}</time></span>
+        </li>
+      </ol>
+    </section>
+
+  </main>
+</body>
+</html>

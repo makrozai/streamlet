@@ -1,0 +1,195 @@
+/* Top donors + gifters — "podium card": one featured live board beside a
+   2x2 wall of the server-side weekly/monthly boards. Palette (hardcoded, the
+   pack's lavender accent language): glass #160f29, hairline
+   rgba(200,138,226,0.22), ink #f6f2ff, muted #bcaad8, lavender #c88ae2;
+   medals gold #ffc857, silver #cfd6ea, bronze #d98a5f; the rank-one amount
+   borrows the goal bar's gradient (#f5d0fe to #e879f9 to #c084fc).
+   Type: Poppins (400/600) with system-ui fallback. */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background: transparent;
+}
+
+body {
+  font-family: "Poppins", system-ui, -apple-system, sans-serif;
+  color: #f6f2ff;
+}
+
+.stage {
+  display: flex;
+  gap: 16px;
+  width: 1080px;
+  height: 560px;
+  padding: 22px;
+  background: rgba(22, 15, 41, 0.88);
+  border: 1px solid rgba(200, 138, 226, 0.22);
+  border-radius: 18px;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 2px 4px 12px;
+  border-bottom: 1px solid rgba(200, 138, 226, 0.16);
+  margin-bottom: 8px;
+}
+
+.head h2 {
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.when {
+  font-size: 12px;
+  font-weight: 400;
+  color: #bcaad8;
+  white-space: nowrap;
+}
+
+.rows {
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 6px;
+  border-radius: 10px;
+  min-width: 0;
+}
+
+/* Empty slots hide until the bridge fills them (token-rendered attribute). */
+.row[data-name=""] {
+  display: none;
+}
+
+.rank {
+  flex: none;
+  width: 30px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #bcaad8;
+  text-align: center;
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.amt {
+  flex: none;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #e8dcff;
+}
+
+/* Top three: medal-tinted rank chips and a whisper of tint on the row. */
+.row:nth-child(1) .rank {
+  color: #ffc857;
+}
+
+.row:nth-child(2) .rank {
+  color: #cfd6ea;
+}
+
+.row:nth-child(3) .rank {
+  color: #d98a5f;
+}
+
+.row:nth-child(1) {
+  background: rgba(255, 200, 87, 0.08);
+}
+
+.row:nth-child(2) {
+  background: rgba(207, 214, 234, 0.06);
+}
+
+.row:nth-child(3) {
+  background: rgba(217, 138, 95, 0.06);
+}
+
+/* Featured live board: roomier rows, one bold moment on the leader. */
+.featured {
+  flex: none;
+  width: 420px;
+  padding: 20px 22px;
+  background: rgba(200, 138, 226, 0.09);
+  border: 1px solid rgba(200, 138, 226, 0.28);
+  border-radius: 14px;
+}
+
+.featured .head h2 {
+  font-size: 21px;
+}
+
+.featured .row {
+  gap: 14px;
+  padding: 11px 10px;
+}
+
+.featured .who {
+  font-size: 17px;
+}
+
+.featured .amt {
+  font-size: 17px;
+}
+
+.featured .row:nth-child(1) .amt {
+  font-size: 22px;
+  background: linear-gradient(120deg, #f5d0fe 0%, #e879f9 45%, #c084fc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.wall {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 16px;
+}
+
+.board {
+  padding: 16px 18px;
+  background: rgba(23, 17, 43, 0.6);
+  border: 1px solid rgba(200, 138, 226, 0.16);
+  border-radius: 14px;
+  min-width: 0;
+}
+
+.board .head h2 {
+  font-size: 15px;
+}
+
+.board .row {
+  padding: 6px 6px;
+}
+
+.board .who {
+  font-size: 14px;
+}
+
+.board .amt {
+  font-size: 14px;
+}

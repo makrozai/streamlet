@@ -1,0 +1,11 @@
+{
+  "type": "top-donors",
+  "size": { "width": 1080, "height": 560 },
+  "variables": [
+    "swc:top.donors_stream",
+    "swc:top.donors_weekly",
+    "swc:top.donors_monthly",
+    "swc:top.gifters_weekly",
+    "swc:top.gifters_monthly"
+  ]
+}

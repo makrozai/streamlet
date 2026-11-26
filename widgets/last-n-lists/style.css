@@ -1,0 +1,154 @@
+/* Last-N lists — "ledger strip": five tinted activity columns on dark glass.
+   Palette (hardcoded, the pack's lavender accent language): glass #160f29,
+   hairline rgba(200,138,226,0.22), ink #f6f2ff, muted #bcaad8; column tints
+   lavender #c88ae2, mint #7ce7d4, gold #ffc857, violet #9d7bff, pink #ff8ac2.
+   Type: Poppins (400/600) with system-ui fallback. */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background: transparent;
+}
+
+body {
+  font-family: "Poppins", system-ui, -apple-system, sans-serif;
+  color: #f6f2ff;
+}
+
+.board {
+  display: flex;
+  width: 1320px;
+  height: 320px;
+  padding: 18px 6px;
+  background: rgba(22, 15, 41, 0.88);
+  border: 1px solid rgba(200, 138, 226, 0.22);
+  border-radius: 16px;
+}
+
+.ledger {
+  flex: 1;
+  min-width: 0;
+  padding: 0 18px;
+  border-left: 1px solid rgba(200, 138, 226, 0.14);
+}
+
+.ledger:first-child {
+  border-left: 0;
+}
+
+.ledger[data-tint="follows"] {
+  --tint: #c88ae2;
+}
+
+.ledger[data-tint="subs"] {
+  --tint: #7ce7d4;
+}
+
+.ledger[data-tint="donors"] {
+  --tint: #ffc857;
+}
+
+.ledger[data-tint="redeems"] {
+  --tint: #9d7bff;
+}
+
+.ledger[data-tint="bans"] {
+  --tint: #ff8ac2;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 2px 10px;
+  border-bottom: 2px solid var(--tint);
+  margin-bottom: 6px;
+}
+
+.glyph {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: var(--tint);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+.head h2 {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rows {
+  list-style: none;
+}
+
+.row {
+  padding: 6px 2px 5px;
+  border-bottom: 1px solid rgba(200, 138, 226, 0.1);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+/* Empty slots hide until the bridge fills them (token-rendered attribute). */
+.row[data-who=""] {
+  display: none;
+}
+
+.who {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #bcaad8;
+}
+
+.ts {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  margin-left: auto;
+}
+
+.chip {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tint);
+  background: rgba(255, 200, 87, 0.14);
+  padding: 0 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.why {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-style: italic;
+}

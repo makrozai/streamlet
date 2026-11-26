@@ -1,0 +1,12 @@
+{
+  "type": "session-counters",
+  "size": { "width": 1280, "height": 210 },
+  "variables": [
+    "swc:count.follows_stream",
+    "swc:count.subs_stream",
+    "swc:count.kicks_stream",
+    "swc:count.gifts_stream",
+    "swc:count.redeems_stream",
+    "swc:count.chat_messages_stream"
+  ]
+}

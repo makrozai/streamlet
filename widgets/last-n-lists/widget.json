@@ -1,0 +1,11 @@
+{
+  "type": "last-n-lists",
+  "size": { "width": 1320, "height": 320 },
+  "variables": [
+    "swc:list.followers",
+    "swc:list.subs",
+    "swc:list.donors",
+    "swc:list.redeems",
+    "swc:list.bans"
+  ]
+}

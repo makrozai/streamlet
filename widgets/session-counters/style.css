@@ -1,0 +1,113 @@
+/* Stream session counters — a stat strip with one bold moment: the Kicks
+   cell borrows the goal bar's gradient (#f5d0fe to #e879f9 to #c084fc) while
+   the rest stays quiet. Palette (hardcoded, the pack's lavender accent
+   language): glass #160f29, hairline rgba(200,138,226,0.22), ink #f6f2ff,
+   muted #bcaad8, lavender #c88ae2. Type: Poppins (400/600/700) with
+   system-ui fallback. Motion: only the per-event pop on transform/opacity. */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background: transparent;
+}
+
+body {
+  font-family: "Poppins", system-ui, -apple-system, sans-serif;
+  color: #f6f2ff;
+}
+
+.strip {
+  display: flex;
+  align-items: stretch;
+  width: 1280px;
+  height: 210px;
+  padding: 20px 10px;
+  background: rgba(22, 15, 41, 0.88);
+  border: 1px solid rgba(200, 138, 226, 0.22);
+  border-radius: 16px;
+}
+
+.stat {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 14px;
+  border-left: 1px solid rgba(200, 138, 226, 0.14);
+}
+
+.stat:first-child {
+  border-left: 0;
+}
+
+.glyph {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: #c88ae2;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.num {
+  font-size: 46px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 400;
+  color: #bcaad8;
+}
+
+/* The hero cell: bigger numbers, the pack's gradient on the value. */
+.stat.hero {
+  flex: 1.25;
+}
+
+.stat.hero .glyph {
+  stroke: #e879f9;
+}
+
+.stat.hero .num {
+  font-size: 58px;
+  font-weight: 700;
+  background: linear-gradient(120deg, #f5d0fe 0%, #e879f9 45%, #c084fc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Per-event pop: the bridge re-adds .swc-anim on the matching live event. */
+@keyframes swc-pop {
+  from {
+    transform: scale(0.94);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.stat.swc-anim {
+  animation: swc-pop 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat.swc-anim {
+    animation: none;
+  }
+}

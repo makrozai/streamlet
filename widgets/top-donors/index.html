@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Top donors and gifters</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+  <main class="stage" id="swc-top-donors">
+
+    <!-- Featured board: the live stream leaderboard -->
+    <section class="featured" aria-label="Top donors, this stream">
+      <header class="head">
+        <h2>Top donors</h2>
+        <p class="when">this stream</p>
+      </header>
+      <ol class="rows">
+        <li class="row" data-name="{{swc:top.donors_stream[0].name}}">
+          <span class="rank">01</span>
+          <span class="who">{{swc:top.donors_stream[0].name}}</span>
+          <span class="amt">{{swc:top.donors_stream[0].amount}}</span>
+        </li>
+        <li class="row" data-name="{{swc:top.donors_stream[1].name}}">
+          <span class="rank">02</span>
+          <span class="who">{{swc:top.donors_stream[1].name}}</span>
+          <span class="amt">{{swc:top.donors_stream[1].amount}}</span>
+        </li>
+        <li class="row" data-name="{{swc:top.donors_stream[2].name}}">
+          <span class="rank">03</span>
+          <span class="who">{{swc:top.donors_stream[2].name}}</span>
+          <span class="amt">{{swc:top.donors_stream[2].amount}}</span>
+        </li>
+        <li class="row" data-name="{{swc:top.donors_stream[3].name}}">
+          <span class="rank">04</span>
+          <span class="who">{{swc:top.donors_stream[3].name}}</span>
+          <span class="amt">{{swc:top.donors_stream[3].amount}}</span>
+        </li>
+        <li class="row" data-name="{{swc:top.donors_stream[4].name}}">
+          <span class="rank">05</span>
+          <span class="who">{{swc:top.donors_stream[4].name}}</span>
+          <span class="amt">{{swc:top.donors_stream[4].amount}}</span>
+        </li>
+      </ol>
+    </section>
+
+    <!-- Board wall: the server-side weekly/monthly leaderboards -->
+    <div class="wall">
+
+      <section class="board" aria-label="Top donors, this week">
+        <header class="head">
+          <h2>Top donors</h2>
+          <p class="when">this week</p>
+        </header>
+        <ol class="rows">
+          <li class="row" data-name="{{swc:top.donors_weekly[0].name}}">
+            <span class="rank">01</span>
+            <span class="who">{{swc:top.donors_weekly[0].name}}</span>
+            <span class="amt">{{swc:top.donors_weekly[0].amount}}</span>
+          </li>
+          <li class="row" data-name="{{swc:top.donors_weekly[1].name}}">
+            <span class="rank">02</span>
+            <span class="who">{{swc:top.donors_weekly[1].name}}</span>
+            <span class="amt">{{swc:top.donors_weekly[1].amount}}</span>
+          </li>
+          <li class="row" data-name="{{swc:top.donors_weekly[2].name}}">
+            <span class="rank">03</span>
+            <span class="who">{{swc:top.donors_weekly[2].name}}</span>
+            <span class="amt">{{swc:top.donors_weekly[2].amount}}</span>
+          </li>
+          <li class="row" data-name="{{swc:top.donors_weekly[3].name}}">
+            <span class="rank">04</span>
+            <span class="who">{{swc:top.donors_weekly[3].name}}</span>
+            <span class="amt">{{swc:top.donors_weekly[3].amount}}</span>
+          </li>
+        </ol>
+      </section>
+
+      <section class="board" aria-label="Top donors, this month">
+        <header class="head">
+          <h2>Top donors</h2>
+          <p class="when">this month</p>
+        </header>
+        <ol class="rows">
+          <li class="row" data-name="{{swc:top.donors_monthly[0].name}}">
+            <span class="rank">01</span>
+            <span class="who">{{swc:top.donors_monthly[0].name}}</span>
+            <span class="amt">{{swc:top.donors_monthly[0].amount}}</span>
+          </li>
+          <li class="row" data-name="{{swc:top.donors_monthly[1].name}}">
+            <span class="rank">02</span>
+            <span class="who">{{swc:top.donors_monthly[1].name}}</span>
+            <span class="amt">{{swc:top.donors_monthly[1].amount}}</span>
+          </li>
+          <li class="row" data-name="{{swc:top.donors_monthly[2].name}}">
+            <span class="rank">03</span>
+            <span class="who">{{swc:top.donors_monthly[2].name}}</span>
+            <span class="amt">{{swc:top.donors_monthly[2].amount}}</span>
+          </li>
+          <li class="row" data-name="{{swc:top.donors_monthly[3].name}}">
+            <span class="rank">04</span>
+            <span class="who">{{swc:top.donors_monthly[3].name}}</span>
+            <span class="amt">{{swc:top.donors_monthly[3].amount}}</span>
+          </li>
+        </ol>
+      </section>
+
+      <section class="board" aria-label="Top gifters, this week">
+        <header class="head">
+          <h2>Top gifters</h2>
+          <p class="when">this week</p>
+        </header>
+        <ol class="rows">
+          <li class="row" data-name="{{swc:top.gifters_weekly[0].name}}">
+            <span class="rank">01</span>
+            <span class="who">{{swc:top.gifters_weekly[0].name}}</span>
+            <span class="amt">{{swc:top.gifters_weekly[0].amount}}</span>
+          </li>
+          <li class="row" data-name="{{swc:top.gifters_weekly[1].name}}">
+            <span class="rank">02</span>
+            <span class="who">{{swc:top.gifters_weekly[1].name}}</span>
+            <span class="amt">{{swc:top.gifters_weekly[1].amount}}</span>
+          </li>
+          <li class="row" data-name="{{swc:top.gifters_weekly[2].name}}">
+            <span class="rank">03</span>
+            <span class="who">{{swc:top.gifters_weekly[2].name}}</span>
+            <span class="amt">{{swc:top.gifters_weekly[2].amount}}</span>
+          </li>
+          <li class="row" data-name="{{swc:top.gifters_weekly[3].name}}">
+            <span class="rank">04</span>
+            <span class="who">{{swc:top.gifters_weekly[3].name}}</span>
+            <span class="amt">{{swc:top.gifters_weekly[3].amount}}</span>
+          </li>
+        </ol>
+      </section>
+
+      <section class="board" aria-label="Top gifters, this month">
+        <header class="head">
+          <h2>Top gifters</h2>
+          <p class="when">this month</p>
+        </header>
+        <ol class="rows">
+          <li class="row" data-name="{{swc:top.gifters_monthly[0].name}}">
+            <span class="rank">01</span>
+            <span class="who">{{swc:top.gifters_monthly[0].name}}</span>
+            <span class="amt">{{swc:top.gifters_monthly[0].amount}}</span>
+          </li>
+          <li class="row" data-name="{{swc:top.gifters_monthly[1].name}}">
+            <span class="rank">02</span>
+            <span class="who">{{swc:top.gifters_monthly[1].name}}</span>
+            <span class="amt">{{swc:top.gifters_monthly[1].amount}}</span>
+          </li>
+          <li class="row" data-name="{{swc:top.gifters_monthly[2].name}}">
+            <span class="rank">03</span>
+            <span class="who">{{swc:top.gifters_monthly[2].name}}</span>
+            <span class="amt">{{swc:top.gifters_monthly[2].amount}}</span>
+          </li>
+          <li class="row" data-name="{{swc:top.gifters_monthly[3].name}}">
+            <span class="rank">04</span>
+            <span class="who">{{swc:top.gifters_monthly[3].name}}</span>
+            <span class="amt">{{swc:top.gifters_monthly[3].amount}}</span>
+          </li>
+        </ol>
+      </section>
+
+    </div>
+  </main>
+</body>
+</html>
