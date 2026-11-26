@@ -118,6 +118,15 @@ Catalog (v1, all Kick):
 | Live overlays | `swc:poll.{title,options[{label,votes}],remaining}` |
 | Event hooks | `swc:on.{follow,sub,gift,donation,redeem,host,pin,poll,stream_live,stream_offline,milestone,keyword}` · `swc:on.milestone` fires on user-configured thresholds in `settings` (goal reached; every N followers/viewers/Kicks) · `swc:on.keyword` fires when chat matches a user-configured rule (`settings`: pattern → label/sound) and carries the matched `swc:last_chat.*` payload |
 
+### Runtime conventions (frozen 2026-11-26 — T5/T6 seam)
+
+- Counter names the bridge resolves: `swc:count.<x>` → `<x>` · `swc:stream.<x>` → `stream_<x>` · `swc:goal.<g>.<f>` → `goal_<g>_<f>` (`percent`/`remaining` derived) · `swc:poll.<f>` → `poll_<f>`.
+- Lists/tops ride the bus as **JSON-array-string counters** (`list_<x>`, `top_<x>`) — the SSE envelope carries primitives only; the bridge also accumulates `swc:list.*` from live events (capped by the table's `[N]`). Widget-unit data feeds (T9/T10) must emit these counters accordingly.
+- Animation: designs opt in with `.swc-anim { animation: ... }`; the bridge restarts it via class remove → forced reflow → add.
+- Snapshots never fire hooks — no alert replay when OBS reloads a source.
+- Bridge injection at serve time: `html.replace("<!--swc:bridge-->", "<script>\n" + BRIDGE_SOURCE + "\n</script>\n<script>window.swc.init(" + JSON.stringify({busUrl, channelId}) + ");</script>")`.
+- Built-in widget packages embed images inline (SVG markup or data URI) — compiled widgets stay self-contained documents.
+
 ### Widget contract and import flow
 
 A design is a folder: `widget.json` (our manifest: `type`, `size`, declared variables) + `index.html` + `style.css` + `widget.js` (all optional except HTML). Import flow:
