@@ -1,0 +1,5 @@
+{
+  "type": "poll-overlay",
+  "size": { "width": 360, "height": 280 },
+  "variables": ["swc:poll.title", "swc:poll.options", "swc:poll.remaining"]
+}

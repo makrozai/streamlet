@@ -1,0 +1,224 @@
+/* Pinned-message banner (T12) — pinned ribbon: the pack family's translucent
+   bubble idiom stretched into a wide banner. The message is the hero text,
+   its author rides the family badge line, and the meta rail carries the pin
+   length and landing time. Family contract kept: Poppins, badge 11px 600,
+   inset-only 3D relief, border 1.5px solid rgba(200, 138, 226, 0.75),
+   transparent OBS background. Palette is hardcoded design, never data. */
+
+:root {
+  /* Reference palette — part of the design, hardcoded (never data). */
+  --stream-primary: #c88ae2;
+  --stream-badge-bg: #c88ae2;
+  --stream-badge-text: #190a28;
+  --stream-text-color: #ffffff;
+  --stream-muted-color: #d7b3ef;
+
+  --stream-font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+
+  /* Translucent multicapa 3D bubble background (family) */
+  --stream-pill-bubble-bg:
+    radial-gradient(ellipse 80% 40% at 50% 0%, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.06) 60%, transparent 100%),
+    radial-gradient(ellipse 85% 55% at 50% 105%, rgba(255, 255, 255, 0.16) 0%, rgba(224, 111, 244, 0.14) 35%, transparent 80%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(20, 10, 30, 0.22) 50%, rgba(10, 5, 20, 0.42) 100%);
+
+  /* --stream-primary at 75% opacity (family spec value) */
+  --stream-pill-border: rgba(200, 138, 226, 0.75);
+
+  --stream-text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* OBS Browser Source page: transparent. */
+body {
+  background: transparent;
+  padding: 12px;
+  font-family: var(--stream-font-family);
+}
+
+/* No pin active: the ribbon steps aside entirely. */
+.pin[data-content=""] {
+  display: none;
+}
+
+/* Entrance: the bridge restarts this via class remove -> forced reflow ->
+   add whenever a message gets pinned (transform/opacity only). */
+.pin.swc-anim {
+  animation: pinRibbonIn 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes pinRibbonIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Replacement fade: widget.js dips the inner card around the moment the
+   next pin swaps in, so the change reads as a soft crossfade. */
+.pin-card.is-swap {
+  animation: pinSwapFade 0.5s ease-in-out;
+}
+
+@keyframes pinSwapFade {
+  0% {
+    opacity: 1;
+  }
+
+  45% {
+    opacity: 0.25;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pin.swc-anim {
+    animation: none;
+  }
+
+  .pin-card.is-swap {
+    animation: none;
+  }
+}
+
+.pin-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--stream-pill-bubble-bg);
+  border: 1.5px solid var(--stream-pill-border);
+  border-radius: 14px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.45),
+    inset 0 -1.5px 3px rgba(224, 111, 244, 0.20),
+    inset 0 0 12px rgba(0, 0, 0, 0.35);
+  user-select: none;
+}
+
+/* Bubble glass dome sheen */
+.pin-card::before {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 5px;
+  right: 5px;
+  height: 38%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 65%, transparent 100%);
+  border-radius: 12px 12px 14px 14px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Pushpin mark in the accent */
+.pin-glyph {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+  border-radius: 9999px;
+  background: rgba(200, 138, 226, 0.18);
+  border: 1px solid rgba(200, 138, 226, 0.55);
+  z-index: 2;
+}
+
+.pin-glyph svg {
+  width: 15px;
+  height: 15px;
+  fill: var(--stream-primary);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+
+.pin-copy {
+  flex: 1;
+  min-width: 0;
+  z-index: 2;
+}
+
+/* Badge + author line */
+.pin-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.2;
+}
+
+.pin-badge {
+  background-color: var(--stream-badge-bg);
+  color: var(--stream-badge-text);
+  font-family: var(--stream-font-family);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: normal;
+  padding: 2.5px 12px;
+  border-radius: 9px;
+  line-height: 1.25;
+  flex-shrink: 0;
+}
+
+.pin-name {
+  color: var(--stream-primary);
+  font-size: 12px;
+  font-weight: 600;
+  text-shadow: var(--stream-text-shadow);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The pinned message: the hero text of the ribbon. */
+.pin-content {
+  margin-top: 4px;
+  color: var(--stream-text-color);
+  font-family: var(--stream-font-family);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-shadow: var(--stream-text-shadow);
+  overflow-wrap: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.pin-meta {
+  margin-top: 4px;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  color: var(--stream-muted-color);
+  font-size: 11px;
+  font-weight: 400;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The mm:ss pin length is rendered by widget.js from the data attribute. */
+.pin-dur[data-swc-duration=""],
+time[data-swc-at=""] {
+  display: none;
+}
+
+.pin-dur-num {
+  font-weight: 600;
+}

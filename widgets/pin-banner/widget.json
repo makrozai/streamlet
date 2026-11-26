@@ -1,0 +1,11 @@
+{
+  "type": "pin-banner",
+  "size": { "width": 480, "height": 112 },
+  "variables": [
+    "swc:last_pin.user",
+    "swc:last_pin.content",
+    "swc:last_pin.duration",
+    "swc:last_pin.at",
+    "swc:on.pin"
+  ]
+}

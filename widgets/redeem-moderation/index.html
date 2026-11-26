@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reward redemption alerts + moderation log</title>
+  <!-- Poppins per the pack family spec (names 600, meta 400). -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- Watch desk: an ephemeral redemption card pops over the top on each
+       redeem hook, and beneath it a moderation ledger shows the latest
+       action (permanent ban vs timeout wording derived by widget.js from the
+       data attributes) over the five most recent actions. Timestamps and
+       duration text are rendered by widget.js from data attributes; it never
+       writes into token-bound text or attributes. -->
+  <main class="stage" id="swc-redeem-mod">
+
+    <!-- Redemption alert -->
+    <section class="alert" data-swc-anim="redeem"
+             data-status="{{swc:last_redeem.status}}" data-input="{{swc:last_redeem.user_input}}"
+             aria-label="Reward redemption">
+      <div class="alert-copy">
+        <p class="alert-kicker">reward redeemed</p>
+        <p class="alert-user">{{swc:last_redeem.user}}</p>
+        <p class="alert-reward"><span class="reward-name">{{swc:last_redeem.reward}}</span><span class="cost"><b class="num">{{swc:last_redeem.cost}}</b> Kicks</span></p>
+        <p class="line-input">{{swc:last_redeem.user_input}}</p>
+      </div>
+      <div class="alert-side">
+        <span class="chip chip-status">{{swc:last_redeem.status}}</span>
+        <time class="ts" data-swc-at="{{swc:last_redeem.at}}"></time>
+      </div>
+    </section>
+
+    <!-- Moderation ledger -->
+    <section class="mod" aria-label="Moderation log">
+      <header class="mod-head"
+              data-user="{{swc:last_ban.user}}" data-permanent="{{swc:last_ban.permanent}}"
+              data-duration="{{swc:last_ban.duration}}" data-expires="{{swc:last_ban.expires_at}}"
+              data-reason="{{swc:last_ban.reason}}">
+        <span class="mod-glyph" aria-hidden="true">
+          <svg class="glyph-shield" viewBox="0 0 24 24"><path d="M12 2l8 3.5v5.6c0 5-3.4 8.6-8 10.9-4.6-2.3-8-5.9-8-10.9V5.5L12 2z"/><path d="M8.5 12l2.4 2.4 4.6-4.8" fill="none" stroke="#190a28" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg class="glyph-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
+        </span>
+        <div class="mod-copy">
+          <p class="mod-line"><span class="mod-user">{{swc:last_ban.user}}</span> <span class="mod-verb"></span> <span class="mod-dur"></span></p>
+          <p class="mod-sub">
+            <span class="mod-by">by <span class="mod-mod">{{swc:last_ban.moderator}}</span></span>
+            <span class="mod-until"></span>
+            <time class="ts" data-swc-at="{{swc:last_ban.at}}"></time>
+          </p>
+          <p class="line-reason">{{swc:last_ban.reason}}</p>
+        </div>
+      </header>
+
+      <p class="mod-title">moderation log</p>
+      <ol class="rows">
+        <li class="row" data-user="{{swc:list.bans[0].user}}" data-reason="{{swc:list.bans[0].reason}}">
+          <span class="row-user">{{swc:list.bans[0].user}}</span>
+          <span class="row-reason">{{swc:list.bans[0].reason}}</span>
+          <time class="ts" data-swc-at="{{swc:list.bans[0].at}}"></time>
+        </li>
+        <li class="row" data-user="{{swc:list.bans[1].user}}" data-reason="{{swc:list.bans[1].reason}}">
+          <span class="row-user">{{swc:list.bans[1].user}}</span>
+          <span class="row-reason">{{swc:list.bans[1].reason}}</span>
+          <time class="ts" data-swc-at="{{swc:list.bans[1].at}}"></time>
+        </li>
+        <li class="row" data-user="{{swc:list.bans[2].user}}" data-reason="{{swc:list.bans[2].reason}}">
+          <span class="row-user">{{swc:list.bans[2].user}}</span>
+          <span class="row-reason">{{swc:list.bans[2].reason}}</span>
+          <time class="ts" data-swc-at="{{swc:list.bans[2].at}}"></time>
+        </li>
+        <li class="row" data-user="{{swc:list.bans[3].user}}" data-reason="{{swc:list.bans[3].reason}}">
+          <span class="row-user">{{swc:list.bans[3].user}}</span>
+          <span class="row-reason">{{swc:list.bans[3].reason}}</span>
+          <time class="ts" data-swc-at="{{swc:list.bans[3].at}}"></time>
+        </li>
+        <li class="row" data-user="{{swc:list.bans[4].user}}" data-reason="{{swc:list.bans[4].reason}}">
+          <span class="row-user">{{swc:list.bans[4].user}}</span>
+          <span class="row-reason">{{swc:list.bans[4].reason}}</span>
+          <time class="ts" data-swc-at="{{swc:list.bans[4].at}}"></time>
+        </li>
+      </ol>
+    </section>
+
+  </main>
+</body>
+</html>

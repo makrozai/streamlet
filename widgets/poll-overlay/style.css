@@ -1,0 +1,233 @@
+/* Live poll overlay (T12) — ballot glass: the pack family's translucent
+   bubble idiom around a single poll card. The question is the largest text,
+   the countdown chip floats opposite the family badge, and each option row
+   glides its bar to its share of the vote (transform only). Family contract
+   kept: Poppins, badge 11px 600, inset-only 3D relief, border 1.5px solid
+   rgba(200, 138, 226, 0.75), transparent OBS background. Palette is
+   hardcoded design, never data. */
+
+:root {
+  /* Reference palette — part of the design, hardcoded (never data). */
+  --stream-primary: #c88ae2;
+  --stream-badge-bg: #c88ae2;
+  --stream-badge-text: #190a28;
+  --stream-text-color: #ffffff;
+  --stream-muted-color: #d7b3ef;
+
+  --stream-font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+
+  /* Translucent multicapa 3D bubble background (family) */
+  --stream-pill-bubble-bg:
+    radial-gradient(ellipse 80% 40% at 50% 0%, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.06) 60%, transparent 100%),
+    radial-gradient(ellipse 85% 55% at 50% 105%, rgba(255, 255, 255, 0.16) 0%, rgba(224, 111, 244, 0.14) 35%, transparent 80%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(20, 10, 30, 0.22) 50%, rgba(10, 5, 20, 0.42) 100%);
+
+  /* --stream-primary at 75% opacity (family spec value) */
+  --stream-pill-border: rgba(200, 138, 226, 0.75);
+
+  --stream-text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --stream-bar-fill: linear-gradient(90deg, #c084fc 0%, #e879f9 55%, #f5d0fe 100%);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* OBS Browser Source page: transparent. */
+body {
+  background: transparent;
+  padding: 12px;
+  font-family: var(--stream-font-family);
+}
+
+.poll-card {
+  position: relative;
+  width: 336px;
+  padding: 14px 16px 16px;
+  background: var(--stream-pill-bubble-bg);
+  border: 1.5px solid var(--stream-pill-border);
+  border-radius: 14px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.45),
+    inset 0 -1.5px 3px rgba(224, 111, 244, 0.20),
+    inset 0 0 12px rgba(0, 0, 0, 0.35);
+  user-select: none;
+}
+
+/* Bubble glass dome sheen */
+.poll-card::before {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 5px;
+  right: 5px;
+  height: 34%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 65%, transparent 100%);
+  border-radius: 12px 12px 14px 14px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* No poll active: the card steps aside entirely. */
+.poll-card[data-title=""] {
+  display: none;
+}
+
+.poll-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  position: relative;
+  z-index: 2;
+}
+
+/* Badge: flat, Poppins 11px 600 (family) */
+.poll-badge {
+  background-color: var(--stream-badge-bg);
+  color: var(--stream-badge-text);
+  font-family: var(--stream-font-family);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: normal;
+  padding: 2.5px 12px;
+  border-radius: 9px;
+  line-height: 1.25;
+}
+
+/* Countdown chip: raw seconds live in its data attribute; the mm:ss text is
+   rendered by widget.js outside token-owned nodes. */
+.countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1px solid rgba(200, 138, 226, 0.55);
+  border-radius: 9999px;
+  background: rgba(25, 10, 40, 0.35);
+  color: var(--stream-muted-color);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--stream-text-shadow);
+}
+
+.clock-glyph {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* The poll question: the only large text in the card. */
+.poll-title {
+  position: relative;
+  z-index: 2;
+  margin-top: 10px;
+  color: var(--stream-text-color);
+  font-family: var(--stream-font-family);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-shadow: var(--stream-text-shadow);
+  overflow-wrap: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.opts {
+  list-style: none;
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* An option with no label is not part of the active poll. */
+.opt[data-label=""] {
+  display: none;
+}
+
+.opt-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  position: relative;
+  z-index: 2;
+}
+
+.opt-label {
+  color: var(--stream-text-color);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-shadow: var(--stream-text-shadow);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.opt-nums {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Share of the vote: rendered by widget.js from the votes values. */
+.opt-pct {
+  color: var(--stream-text-color);
+  font-size: 13px;
+  font-weight: 600;
+  text-shadow: var(--stream-text-shadow);
+}
+
+.opt-votes {
+  color: var(--stream-muted-color);
+  font-size: 11px;
+  font-weight: 400;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+/* Glass track with the family gradient fill. The fill's share is live data:
+   widget.js writes a scaleX transform on it (transform-only motion). */
+.opt-track {
+  position: relative;
+  z-index: 2;
+  margin-top: 5px;
+  height: 10px;
+  border-radius: 9999px;
+  background: rgba(25, 10, 40, 0.45);
+  border: 1px solid rgba(200, 138, 226, 0.35);
+  overflow: hidden;
+}
+
+.opt-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--stream-bar-fill);
+  border-radius: 9999px;
+  box-shadow:
+    0 0 8px rgba(232, 121, 249, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.8);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.6s cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opt-fill {
+    transition: none;
+  }
+}

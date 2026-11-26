@@ -1,0 +1,21 @@
+{
+  "type": "redeem-moderation",
+  "size": { "width": 420, "height": 376 },
+  "variables": [
+    "swc:last_redeem.user",
+    "swc:last_redeem.reward",
+    "swc:last_redeem.cost",
+    "swc:last_redeem.user_input",
+    "swc:last_redeem.status",
+    "swc:last_redeem.at",
+    "swc:on.redeem",
+    "swc:list.bans",
+    "swc:last_ban.user",
+    "swc:last_ban.moderator",
+    "swc:last_ban.reason",
+    "swc:last_ban.expires_at",
+    "swc:last_ban.permanent",
+    "swc:last_ban.duration",
+    "swc:last_ban.at"
+  ]
+}

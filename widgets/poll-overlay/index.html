@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live poll overlay</title>
+  <!-- Poppins per the pack family spec (headline 600, meta 400). -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- Ballot-glass poll card: the question is the only large text, a floating
+       countdown chip sits opposite the family badge, and each option is a
+       ballot row whose bar glides to its share of the vote. The countdown
+       chip carries the raw seconds in its data attribute; widget.js renders
+       the mm:ss readout beside it. -->
+  <main class="stage">
+    <section class="poll-card" data-title="{{swc:poll.title}}" aria-label="Live poll">
+      <header class="poll-head">
+        <span class="poll-badge">poll</span>
+        <span class="countdown" data-swc-remaining="{{swc:poll.remaining}}">
+          <svg class="clock-glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
+          <span class="countdown-text">—</span>
+        </span>
+      </header>
+
+      <h1 class="poll-title">{{swc:poll.title}}</h1>
+
+      <ol class="opts">
+        <li class="opt" data-label="{{swc:poll.options[0].label}}" data-votes="{{swc:poll.options[0].votes}}">
+          <div class="opt-top">
+            <span class="opt-label">{{swc:poll.options[0].label}}</span>
+            <span class="opt-nums"><span class="opt-pct"></span><span class="opt-votes"><span class="num">{{swc:poll.options[0].votes}}</span> <span class="opt-votes-word">votes</span></span></span>
+          </div>
+          <div class="opt-track"><div class="opt-fill"></div></div>
+        </li>
+        <li class="opt" data-label="{{swc:poll.options[1].label}}" data-votes="{{swc:poll.options[1].votes}}">
+          <div class="opt-top">
+            <span class="opt-label">{{swc:poll.options[1].label}}</span>
+            <span class="opt-nums"><span class="opt-pct"></span><span class="opt-votes"><span class="num">{{swc:poll.options[1].votes}}</span> <span class="opt-votes-word">votes</span></span></span>
+          </div>
+          <div class="opt-track"><div class="opt-fill"></div></div>
+        </li>
+        <li class="opt" data-label="{{swc:poll.options[2].label}}" data-votes="{{swc:poll.options[2].votes}}">
+          <div class="opt-top">
+            <span class="opt-label">{{swc:poll.options[2].label}}</span>
+            <span class="opt-nums"><span class="opt-pct"></span><span class="opt-votes"><span class="num">{{swc:poll.options[2].votes}}</span> <span class="opt-votes-word">votes</span></span></span>
+          </div>
+          <div class="opt-track"><div class="opt-fill"></div></div>
+        </li>
+        <li class="opt" data-label="{{swc:poll.options[3].label}}" data-votes="{{swc:poll.options[3].votes}}">
+          <div class="opt-top">
+            <span class="opt-label">{{swc:poll.options[3].label}}</span>
+            <span class="opt-nums"><span class="opt-pct"></span><span class="opt-votes"><span class="num">{{swc:poll.options[3].votes}}</span> <span class="opt-votes-word">votes</span></span></span>
+          </div>
+          <div class="opt-track"><div class="opt-fill"></div></div>
+        </li>
+        <li class="opt" data-label="{{swc:poll.options[4].label}}" data-votes="{{swc:poll.options[4].votes}}">
+          <div class="opt-top">
+            <span class="opt-label">{{swc:poll.options[4].label}}</span>
+            <span class="opt-nums"><span class="opt-pct"></span><span class="opt-votes"><span class="num">{{swc:poll.options[4].votes}}</span> <span class="opt-votes-word">votes</span></span></span>
+          </div>
+          <div class="opt-track"><div class="opt-fill"></div></div>
+        </li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>

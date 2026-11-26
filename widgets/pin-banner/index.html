@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pinned-message banner</title>
+  <!-- Poppins per the pack family spec (message 600, meta 400). -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- Pinned ribbon: the message is the hero, its author rides the family
+       badge line, and the meta rail carries how long the pin lasts and when
+       it landed. Duration seconds and the timestamp live in data attributes;
+       widget.js renders the mm:ss and HH:MM readouts beside them. The
+       entrance plays through the .swc-anim restart on each pin, and
+       widget.js dips the inner card for a soft fade when a new pin replaces
+       the current one. -->
+  <main class="stage">
+    <article class="pin" data-swc-anim="pin" data-content="{{swc:last_pin.content}}" aria-label="Pinned message">
+      <div class="pin-card">
+        <span class="pin-glyph" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M14.5 2.13a2 2 0 0 1 2.83 2.83l-.65.65 3.32 3.32a1 1 0 0 1-1.32 1.49l-3.6-1.2-3.9 3.9.7 3.1a1 1 0 0 1-1.72.89L7.4 14.2 3.2 18.4a1 1 0 0 1-1.42-1.42l4.2-4.2-1.08-1.68a1 1 0 0 1 .9-1.72l3.1.7 3.9-3.9-1.2-3.6a1 1 0 0 1 1.49-1.32l.65-.65z"/></svg>
+        </span>
+        <div class="pin-copy">
+          <p class="pin-user">
+            <span class="pin-badge">pinned</span>
+            <span class="pin-name">{{swc:last_pin.user}}</span>
+          </p>
+          <p class="pin-content">{{swc:last_pin.content}}</p>
+          <p class="pin-meta">
+            <span class="pin-dur" data-swc-duration="{{swc:last_pin.duration}}">pinned for <span class="pin-dur-num"></span></span>
+            <time class="ts" data-swc-at="{{swc:last_pin.at}}"></time>
+          </p>
+        </div>
+      </div>
+    </article>
+  </main>
+</body>
+</html>
