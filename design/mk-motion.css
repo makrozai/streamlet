@@ -1,0 +1,153 @@
+/* ==========================================================================
+   MAKROZAI DESIGN SYSTEM — MOTION (mk-motion.css)
+   --------------------------------------------------------------------------
+   The reusable animation set. Motion language adapted from EinUI:
+   pop (spring scale), sweep (sheen pass), glow (attention bloom), fade/rise
+   (entrances), flash (milestone), twinkle (ambient sparkle).
+
+   OBS LOW-CPU RULE: keyframes animate transform/opacity ONLY.
+
+   RESTART CONTRACT (the existing .swc-anim mechanic): one-shot motions are
+   inert until the element carries the `swc-anim` class. The widget runtime
+   bridge restarts them by removing the class, forcing a reflow and adding it
+   back (elements with `data-swc-anim="<hook>"` get this for free). For a
+   static entrance with no bridge, put `swc-anim` in the markup's class list.
+
+   COMPOSITION RULE: element motions (pop/rise/fade/flash) may not combine on
+   one element — nest elements instead. Layer motions (glow ::before,
+   sweep ::after) compose with any single element motion and with each other.
+
+   Durations and easings come from motion tokens (never hardcode them).
+   ========================================================================== */
+
+/* ===== Layer bases (reserved pseudo-elements) ===== */
+.mk-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at center, var(--mk-glow) 0%, transparent 70%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mk-sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(105deg, transparent 30%, var(--mk-glass-sheen) 50%, transparent 70%);
+  transform: translateX(-120%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ===== One-shot motions (restartable via .swc-anim) ===== */
+.swc-anim.mk-fade {
+  animation-name: mk-fade;
+  animation-duration: var(--mk-dur-base);
+  animation-timing-function: var(--mk-ease-out);
+  animation-fill-mode: both;
+}
+
+.swc-anim.mk-rise {
+  animation-name: mk-rise;
+  animation-duration: var(--mk-dur-base);
+  animation-timing-function: var(--mk-ease-out);
+  animation-fill-mode: both;
+}
+
+.swc-anim.mk-pop {
+  animation-name: mk-pop;
+  animation-duration: var(--mk-dur-slow);
+  animation-timing-function: var(--mk-ease-spring);
+  animation-fill-mode: both;
+}
+
+.swc-anim.mk-flash {
+  animation-name: mk-flash;
+  animation-duration: var(--mk-dur-base);
+  animation-timing-function: var(--mk-ease-in-out);
+  animation-fill-mode: both;
+}
+
+.swc-anim.mk-glow::before {
+  animation-name: mk-glow;
+  animation-duration: var(--mk-dur-slow);
+  animation-timing-function: var(--mk-ease-out);
+  animation-fill-mode: both;
+}
+
+.swc-anim.mk-sweep::after {
+  animation-name: mk-sweep;
+  animation-duration: var(--mk-dur-slower);
+  animation-timing-function: var(--mk-ease-out);
+  animation-fill-mode: both;
+}
+
+/* ===== Ambient loop (runs until removed; not bridge-gated) ===== */
+.mk-twinkle {
+  animation-name: mk-twinkle;
+  animation-duration: var(--mk-dur-loop);
+  animation-timing-function: var(--mk-ease-in-out);
+  animation-iteration-count: infinite;
+}
+
+/* ===== Keyframes (transform/opacity only) ===== */
+@keyframes mk-fade {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes mk-rise {
+  0% { opacity: 0; transform: translateY(12px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes mk-pop {
+  0% { transform: scale(0.95); }
+  50% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+@keyframes mk-flash {
+  0% { opacity: 1; }
+  25% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+@keyframes mk-glow {
+  0% { opacity: 0; }
+  35% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes mk-sweep {
+  0% { opacity: 0; transform: translateX(-120%); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(120%); }
+}
+
+@keyframes mk-twinkle {
+  0% { opacity: 0.72; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 0.72; transform: scale(0.92); }
+}
+
+/* ===== Accessibility: reduced motion neutralizes the set ===== */
+@media (prefers-reduced-motion: reduce) {
+  .swc-anim.mk-fade,
+  .swc-anim.mk-rise,
+  .swc-anim.mk-pop,
+  .swc-anim.mk-flash,
+  .swc-anim.mk-glow::before,
+  .swc-anim.mk-sweep::after,
+  .mk-twinkle {
+    animation: none;
+  }
+
+  .mk-glow::before,
+  .mk-sweep::after {
+    display: none;
+  }
+}

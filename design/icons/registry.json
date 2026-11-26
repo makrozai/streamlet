@@ -1,0 +1,158 @@
+{
+  "grid": 24,
+  "style": "solid",
+  "attribution": "Hand-authored MakroZai icons in the Font Awesome Free visual style (fontawesome.com), not vendored Font Awesome artwork. If exact Font Awesome Free SVGs are ever swapped into this folder, display: 'Icons: Font Awesome Free (https://fontawesome.com), (c) Fonticons Inc., CC BY 4.0'.",
+  "icons": {
+    "paw": {
+      "file": "paw.svg",
+      "label": "Follow",
+      "aliases": [
+        "follow"
+      ]
+    },
+    "star": {
+      "file": "star.svg",
+      "label": "Sub / favorite",
+      "aliases": [
+        "sub",
+        "favorite"
+      ]
+    },
+    "gift": {
+      "file": "gift.svg",
+      "label": "Gift",
+      "aliases": [
+        "gifter",
+        "gifted"
+      ]
+    },
+    "bolt": {
+      "file": "bolt.svg",
+      "label": "Kicks / energy",
+      "aliases": [
+        "kicks",
+        "energy"
+      ]
+    },
+    "gem": {
+      "file": "gem.svg",
+      "label": "Donation",
+      "aliases": [
+        "donation",
+        "donor"
+      ]
+    },
+    "heart": {
+      "file": "heart.svg",
+      "label": "Support / like",
+      "aliases": [
+        "like",
+        "support"
+      ]
+    },
+    "ticket": {
+      "file": "ticket.svg",
+      "label": "Redeem",
+      "aliases": [
+        "redeem",
+        "reward"
+      ]
+    },
+    "megaphone": {
+      "file": "megaphone.svg",
+      "label": "Host / raid",
+      "aliases": [
+        "host",
+        "raid"
+      ]
+    },
+    "shield": {
+      "file": "shield.svg",
+      "label": "Moderation",
+      "aliases": [
+        "mod",
+        "moderation"
+      ]
+    },
+    "user": {
+      "file": "user.svg",
+      "label": "User",
+      "aliases": [
+        "viewer",
+        "name"
+      ]
+    },
+    "user-slash": {
+      "file": "user-slash.svg",
+      "label": "Ban",
+      "aliases": [
+        "ban",
+        "timeout"
+      ]
+    },
+    "chat": {
+      "file": "chat.svg",
+      "label": "Chat",
+      "aliases": [
+        "message",
+        "comment"
+      ]
+    },
+    "poll": {
+      "file": "poll.svg",
+      "label": "Poll",
+      "aliases": [
+        "vote",
+        "polls"
+      ]
+    },
+    "pin": {
+      "file": "pin.svg",
+      "label": "Pinned",
+      "aliases": [
+        "pin",
+        "pinned"
+      ]
+    },
+    "medal": {
+      "file": "medal.svg",
+      "label": "Top / leaderboard",
+      "aliases": [
+        "top",
+        "leaderboard"
+      ]
+    },
+    "flame": {
+      "file": "flame.svg",
+      "label": "Hype / streak",
+      "aliases": [
+        "hype",
+        "streak"
+      ]
+    },
+    "eye": {
+      "file": "eye.svg",
+      "label": "Viewers",
+      "aliases": [
+        "viewers",
+        "watching"
+      ]
+    },
+    "clock": {
+      "file": "clock.svg",
+      "label": "Uptime",
+      "aliases": [
+        "uptime",
+        "time"
+      ]
+    },
+    "moon": {
+      "file": "moon.svg",
+      "label": "Night / theme",
+      "aliases": [
+        "night",
+        "theme"
+      ]
+    }
+  }
+}

@@ -1,0 +1,332 @@
+/* ==========================================================================
+   MAKROZAI DESIGN SYSTEM — PRIMITIVES (mk-primitives.css)
+   --------------------------------------------------------------------------
+   The composable visual primitives every widget builds from. Pure CSS, no JS.
+   Every value flows from `--mk-*` tokens (mk-design-system.css): this file
+   contains NO colors of its own. Theme or re-skin by overriding variables.
+
+   Pseudo-elements (::before / ::after) are RESERVED for mk-motion.css
+   (glow + sweep layers). Primitives build their look from background stacks,
+   borders and inset elevation only, so any primitive can carry any motion.
+
+   Component custom properties (set inline or from a bound swc: token):
+   - --mk-progress-value : unitless 0-100 fill amount for progress bars.
+   - --mk-avatar-size    : avatar diameter (default 84px).
+   ========================================================================== */
+
+/* ===== Glass card — 3 depth levels (choose by importance, never mix) ===== */
+.mk-glass {
+  position: relative;
+  box-sizing: border-box;
+  font-family: var(--mk-font);
+  color: var(--mk-text);
+}
+
+/* Level 1 — subtle slab: nested rows, chips, list interiors. */
+.mk-glass-1 {
+  background: var(--mk-surface-1);
+  border: 1px solid var(--mk-glass-border-1);
+  border-radius: var(--mk-radius-md);
+  backdrop-filter: blur(var(--mk-glass-blur-1));
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur-1));
+  box-shadow: var(--mk-elev-1);
+}
+
+/* Level 2 — bubble glass: the default widget surface (pills, cards). */
+.mk-glass-2 {
+  background: var(--mk-surface-2);
+  border: 1.5px solid var(--mk-glass-border-2);
+  border-radius: var(--mk-radius-lg);
+  backdrop-filter: blur(var(--mk-glass-blur-2));
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur-2));
+  box-shadow: var(--mk-elev-2);
+}
+
+/* Level 3 — deep prism: hero panels and alert shells only. */
+.mk-glass-3 {
+  background: var(--mk-surface-3);
+  border: 1px solid var(--mk-glass-border-1);
+  border-radius: var(--mk-radius-xl);
+  backdrop-filter: blur(var(--mk-glass-blur-3));
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur-3));
+  box-shadow: var(--mk-elev-3);
+}
+
+/* ===== Badge — flat, uppercase, no shadow (brand rule) ===== */
+.mk-badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-xs);
+  font-weight: var(--mk-weight-semibold);
+  letter-spacing: normal;
+  text-transform: uppercase;
+  line-height: 1.25;
+  padding: 2.5px var(--mk-space-3);
+  border-radius: var(--mk-radius-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.mk-badge-cream {
+  background: var(--mk-cream);
+  color: var(--mk-on-accent);
+}
+
+.mk-badge-purple {
+  background: var(--mk-orchid);
+  color: var(--mk-on-accent);
+}
+
+/* Overhang placement: floats over the host card's top edge (host = position: relative). */
+.mk-badge-overhang {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+}
+
+/* ===== Stat / number display ===== */
+.mk-stat {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mk-space-1);
+}
+
+.mk-stat-value {
+  font-size: var(--mk-font-size-2xl);
+  font-weight: var(--mk-weight-bold);
+  line-height: var(--mk-leading-tight);
+  text-shadow: var(--mk-text-shadow);
+}
+
+.mk-stat-label {
+  font-size: var(--mk-font-size-xs);
+  font-weight: var(--mk-weight-semibold);
+  color: var(--mk-text-muted);
+}
+
+/* ===== List row ===== */
+.mk-row {
+  display: flex;
+  align-items: center;
+  gap: var(--mk-space-3);
+  padding: var(--mk-space-2) var(--mk-space-3);
+  border-radius: var(--mk-radius-sm);
+}
+
+.mk-row-lead {
+  flex: none;
+  display: inline-flex;
+  color: var(--mk-tint);
+}
+
+.mk-row-label {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mk-row-value {
+  flex: none;
+  font-weight: var(--mk-weight-semibold);
+  color: var(--mk-tint);
+}
+
+/* ===== Progress bar — vertical (fills bottom-up) and horizontal ===== */
+.mk-progress {
+  position: relative;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--mk-surface-1);
+  border: 1.5px solid var(--mk-glass-border-2);
+  border-radius: var(--mk-radius-full);
+  box-shadow: var(--mk-elev-1);
+}
+
+.mk-progress-v {
+  width: 13px;
+  min-width: 13px;
+  height: var(--mk-size-pill-h);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 1.5px;
+}
+
+.mk-progress-h {
+  width: 100%;
+  height: 13px;
+  padding: 1.5px;
+}
+
+.mk-progress-fill {
+  border-radius: var(--mk-radius-full);
+  background: linear-gradient(180deg, var(--mk-accent) 0%, var(--mk-glow-strong) 45%, var(--mk-accent-strong) 100%);
+  box-shadow: 0 0 8px var(--mk-glow);
+  pointer-events: none;
+  transition: transform var(--mk-dur-slow) var(--mk-ease-spring);
+}
+
+.mk-progress-v .mk-progress-fill {
+  width: 100%;
+  height: 100%;
+  transform-origin: bottom center;
+  transform: scaleY(calc(var(--mk-progress-value, 0) / 100));
+}
+
+.mk-progress-h .mk-progress-fill {
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transform: scaleX(calc(var(--mk-progress-value, 0) / 100));
+}
+
+/* ===== Pill — the classic 189x50 bubble-glass widget shell ===== */
+.mk-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: var(--mk-size-pill-w);
+  min-width: var(--mk-size-pill-w);
+  height: var(--mk-size-pill-h);
+  min-height: var(--mk-size-pill-h);
+  padding: 5px var(--mk-space-6) 0 var(--mk-space-3);
+  background: var(--mk-surface-2);
+  border: 1.5px solid var(--mk-glass-border-3);
+  border-radius: var(--mk-radius-md);
+  backdrop-filter: blur(var(--mk-glass-blur-2));
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur-2));
+  box-shadow: var(--mk-elev-2);
+  overflow: visible;
+  user-select: none;
+}
+
+.mk-pill-icon {
+  flex: none;
+  width: var(--mk-size-icon);
+  height: var(--mk-size-icon);
+  margin-right: var(--mk-space-2);
+  z-index: 2;
+}
+
+.mk-pill-text {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-md);
+  font-weight: var(--mk-weight-regular);
+  line-height: var(--mk-leading-tight);
+  text-shadow: var(--mk-text-shadow);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  padding-right: 2px;
+  z-index: 2;
+}
+
+/* ===== Alert card shell — one event slab, tinted by --mk-tint ===== */
+.mk-alert {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--mk-space-5);
+  padding: 0 var(--mk-space-6);
+  overflow: hidden;
+}
+
+.mk-alert-spine {
+  position: absolute;
+  left: 0;
+  top: var(--mk-space-5);
+  bottom: var(--mk-space-5);
+  width: 4px;
+  border-radius: var(--mk-radius-full);
+  background: linear-gradient(180deg, transparent, var(--mk-tint), transparent);
+}
+
+.mk-alert-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.mk-alert-title {
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-xl);
+  font-weight: var(--mk-weight-semibold);
+  line-height: var(--mk-leading-tight);
+  text-shadow: var(--mk-text-shadow);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mk-alert-sub {
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-sm);
+  color: var(--mk-text-muted);
+  line-height: var(--mk-leading-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ===== Avatar / monogram ===== */
+.mk-avatar {
+  position: relative;
+  flex: none;
+  width: var(--mk-avatar-size, 84px);
+  height: var(--mk-avatar-size, 84px);
+  border-radius: var(--mk-radius-full);
+  overflow: hidden;
+  background: var(--mk-surface-1);
+  border: 1.5px solid var(--mk-glass-border-2);
+}
+
+.mk-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mk-monogram {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-2xl);
+  font-weight: var(--mk-weight-bold);
+  color: var(--mk-tint);
+  background: var(--mk-surface-2);
+}
+
+/* ===== Icon — 24px grid, currentColor, tinted by --mk-tint ===== */
+.mk-icon {
+  display: inline-flex;
+  flex: none;
+  width: var(--mk-size-icon);
+  height: var(--mk-size-icon);
+  color: var(--mk-tint);
+}
+
+.mk-icon-sm {
+  width: var(--mk-size-icon-sm);
+  height: var(--mk-size-icon-sm);
+}
+
+.mk-icon svg,
+svg.mk-icon {
+  width: 100%;
+  height: 100%;
+  display: block;
+  fill: currentColor;
+}
