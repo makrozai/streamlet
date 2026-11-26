@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ACCOUNT_CONNECTION,
   CHANNELS_SETTINGS_KEY,
+  accountConnectionState,
   channelsSettingsValue,
   normalizeChannelSlug,
   parseChannelsSettings,
@@ -34,6 +35,27 @@ describe("connection wizard logic", () => {
     expect(ACCOUNT_CONNECTION.label).toBe("Connect account");
     expect(ACCOUNT_CONNECTION.hint).toContain("Kick app credentials");
     expect(ACCOUNT_CONNECTION.hint).toContain("without logging in");
+  });
+
+  it("keeps the action disabled without credentials, with a hint override for the UI", () => {
+    expect(accountConnectionState({ hasCredentials: false })).toEqual(ACCOUNT_CONNECTION);
+    expect(
+      accountConnectionState({ hasCredentials: false, hint: "Kick app not registered." }),
+    ).toEqual({ enabled: false, label: "Connect account", hint: "Kick app not registered." });
+  });
+
+  it("enables the action when credentials load and the account is not connected", () => {
+    const state = accountConnectionState({ hasCredentials: true });
+    expect(state.enabled).toBe(true);
+    expect(state.label).toBe("Connect account");
+    expect(state.hint.length).toBeGreaterThan(0);
+  });
+
+  it("reports the connected state once tokens exist", () => {
+    const state = accountConnectionState({ hasCredentials: true, connected: true });
+    expect(state.enabled).toBe(false);
+    expect(state.label).toBe("Account connected");
+    expect(state.hint.length).toBeGreaterThan(0);
   });
 
   it("round-trips the channel list through the settings value", () => {

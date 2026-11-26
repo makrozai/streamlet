@@ -8,6 +8,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("shellApi", {
   getState: () => ipcRenderer.invoke("swc:getState"),
   addChannel: (slug) => ipcRenderer.invoke("swc:addChannel", slug),
+  beginConnect: () => ipcRenderer.invoke("swc:beginConnect"),
   widgetTypes: () => ipcRenderer.invoke("swc:widgetTypes"),
   guide: (typeId) => ipcRenderer.invoke("swc:guide", typeId),
   pickDesignFolder: () => ipcRenderer.invoke("swc:pickDesignFolder"),

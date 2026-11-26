@@ -40,7 +40,13 @@ import {
   type WidgetServer,
 } from "../server/widget-server.js";
 import { EventStore, type AddEventInput } from "../store/event-store.js";
-import { normalizeChannelSlug } from "../ui/wizard.js";
+import {
+  accountConnectionState,
+  normalizeChannelSlug,
+  type AccountConnectionState,
+} from "../ui/wizard.js";
+import type { KickAuthorizationFlow } from "../auth/kick-oauth.js";
+import { createAccountAuth, type AccountAuth, type KickAccountOptions } from "./account-auth.js";
 import { FileWidgetStore, bridgeInjector } from "./widget-store.js";
 
 /** Default widget-server port (stable OBS URLs across restarts). */
@@ -69,6 +75,8 @@ export interface CreateAppOptions {
   host?: string;
   /** Compiled-widget directory (default `<dbPath dir>/widgets`). */
   widgetsDir?: string;
+  /** Kick account-connect wiring (T13b). Omitted = no login, everything else works. */
+  account?: KickAccountOptions;
   // Injectable seams (tests / transport evolution) — passed through unchanged.
   transportFactory?: TransportFactory;
   fetchImpl?: FetchLike;
@@ -98,6 +106,10 @@ export interface App {
   listChannels(): AppChannelInfo[];
   /** Wizard action: attach (and start, when running) a Kick channel by slug. */
   addChannel(slug: string, credentials?: KickCredentials): Promise<void>;
+  /** Account action state for the wizard (credentials/connected aware). */
+  accountState(): AccountConnectionState;
+  /** Starts the OAuth connect flow; returns the pending flow (authorize URL). */
+  beginAccountFlow(): KickAuthorizationFlow;
   /** Replaces the keyword rules (settings `keyword.rules` semantics). */
   setKeywordRules(rules: KeywordRulesInput): void;
   /** Starts the server and every channel (poller resync included); returns the port. */
@@ -146,6 +158,18 @@ export function createApp(options: CreateAppOptions): App {
   const report = (error: unknown): void => {
     options.onError?.(error instanceof Error ? error : new Error(String(error)));
   };
+
+  // 2b. Account-connect wiring (T13b): OAuth + token storage on the shared
+  //     server's callback route. Absent = no login, everything else works.
+  let accountAuth: AccountAuth | undefined;
+  if (options.account !== undefined) {
+    accountAuth = createAccountAuth({
+      ...options.account,
+      ...(options.fetchImpl !== undefined ? { fetchImpl: options.fetchImpl } : {}),
+      onError: report,
+    });
+    accountAuth.mountCallback(server.server);
+  }
 
   // 3. The shared sink: session-aware persist (the store's session helpers via
   //    SessionTracker) + bus publish (createEventSink semantics), then the
@@ -213,11 +237,15 @@ export function createApp(options: CreateAppOptions): App {
       ...(options.cache !== undefined ? { cache: options.cache } : {}),
       onError: report,
     });
+    // Dual-world poller priority: a connected account's token (TokenStore via
+    // the account wiring) selects the official endpoints; explicit per-channel
+    // credentials keep precedence. No token = the verified fallbacks.
+    const tokenProvider = credentials?.getToken ?? accountAuth?.getAccessToken;
     const poller = new KickPoller({
       slug: check.slug,
       sink: ingress,
       ...(options.fetchImpl !== undefined ? { fetchImpl: options.fetchImpl } : {}),
-      ...(credentials?.getToken !== undefined ? { tokenProvider: credentials.getToken } : {}),
+      ...(tokenProvider !== undefined ? { tokenProvider } : {}),
       ...(options.pollIntervalMs !== undefined ? { intervalMs: options.pollIntervalMs } : {}),
       ...(options.pollTimers !== undefined
         ? {
@@ -267,6 +295,19 @@ export function createApp(options: CreateAppOptions): App {
     async addChannel(slug, credentials) {
       const wiring = attach(slug, credentials);
       if (started) await startChannel(wiring);
+    },
+    accountState: () =>
+      accountConnectionState({
+        hasCredentials: accountAuth !== undefined,
+        connected: accountAuth?.isConnected() ?? false,
+      }),
+    beginAccountFlow() {
+      if (accountAuth === undefined) {
+        throw new Error(
+          "Connect account is unavailable: Kick app credentials are not configured (config/kick-app.local.json).",
+        );
+      }
+      return accountAuth.beginFlow();
     },
     setKeywordRules(rules) {
       matcher = new KeywordMatcher({ rules, sink, onError: report });

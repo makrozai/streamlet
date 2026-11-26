@@ -59,6 +59,7 @@ async function refreshChannels() {
   const info = await api.getState();
   state.channels = info.channels;
   state.baseUrl = `http://localhost:${info.port}`;
+  renderAccount(info.account);
 
   const list = $("channel-list");
   list.innerHTML = "";
@@ -121,7 +122,25 @@ function initChannels() {
   });
 
   const account = $("account-btn");
-  account.disabled = true; // present but disabled until Kick app credentials (T13)
+  account.addEventListener("click", async () => {
+    const hint = $("account-hint");
+    const result = await api.beginConnect();
+    if (!result.ok) {
+      hint.textContent = result.message;
+      return;
+    }
+    hint.textContent = "Finish the sign-in in the browser window that just opened.";
+    await refreshChannels();
+  });
+}
+
+/** Renders the account action from the wizard's pure state builder. */
+function renderAccount(account) {
+  if (!account) return;
+  const btn = $("account-btn");
+  btn.disabled = !account.enabled;
+  btn.textContent = account.label;
+  $("account-hint").textContent = account.hint;
 }
 
 /* ── designer ─────────────────────────────────────────────────── */

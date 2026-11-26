@@ -8,3 +8,4 @@ coverage/
 *.log
 .atl/
 tokens.json
+config/*.local.json

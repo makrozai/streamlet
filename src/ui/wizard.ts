@@ -14,9 +14,9 @@ export type SlugCheck =
 /** Settings key holding the channel list (JSON array of Kick slugs). */
 export const CHANNELS_SETTINGS_KEY = "channels";
 
-/** Disabled OAuth action state until T13 lands. */
+/** Disabled OAuth action state until credentials load (T13/T13b). */
 export interface AccountConnectionState {
-  enabled: false;
+  enabled: boolean;
   label: string;
   hint: string;
 }
@@ -26,6 +26,36 @@ export const ACCOUNT_CONNECTION: AccountConnectionState = {
   label: "Connect account",
   hint: "Coming with your Kick app credentials. Public channel data already works without logging in.",
 };
+
+/**
+ * Pure builder for the wizard's account action state: enabled once the Kick
+ * app credentials load, showing "Account connected" once tokens exist. The
+ * optional `hint` override carries a human reason (e.g. a load failure) to
+ * the UI.
+ */
+export function accountConnectionState(input: {
+  hasCredentials: boolean;
+  connected?: boolean;
+  hint?: string;
+}): AccountConnectionState {
+  if (!input.hasCredentials) {
+    return input.hint !== undefined
+      ? { enabled: false, label: "Connect account", hint: input.hint }
+      : { ...ACCOUNT_CONNECTION };
+  }
+  if (input.connected === true) {
+    return {
+      enabled: false,
+      label: "Account connected",
+      hint: "Kicks leaderboard and channel rewards are unlocked for your widgets.",
+    };
+  }
+  return {
+    enabled: true,
+    label: "Connect account",
+    hint: "Opens Kick in your browser to grant permissions.",
+  };
+}
 
 /**
  * Validates and normalizes a Kick channel slug (trimmed, lowercase — Kick

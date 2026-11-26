@@ -15,8 +15,11 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { createApp, DEFAULT_WIDGET_PORT, type App } from "../src/app/compose.ts";
+import type { KickAccountOptions } from "../src/app/account-auth.ts";
+import { loadKickCredentials } from "../src/app/credentials.ts";
+import { DEFAULT_TOKENS_FILENAME } from "../src/auth/token-store.ts";
 import {
   compileDesign,
   variableGuide,
@@ -26,8 +29,8 @@ import {
 } from "../src/ui/designer.ts";
 import { goalSettings, type GoalTargetsInput } from "../src/ui/settings.ts";
 import {
-  ACCOUNT_CONNECTION,
   CHANNELS_SETTINGS_KEY,
+  accountConnectionState,
   channelsSettingsValue,
   normalizeChannelSlug,
   parseChannelsSettings,
@@ -66,11 +69,14 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function registerIpc(runtimeApp: App): void {
+function registerIpc(runtimeApp: App, credentialsError: string | undefined): void {
   ipcMain.handle("swc:getState", () => ({
     port: runtimeApp.port() ?? DEFAULT_WIDGET_PORT,
     channels: runtimeApp.listChannels(),
-    account: ACCOUNT_CONNECTION,
+    account:
+      credentialsError !== undefined
+        ? accountConnectionState({ hasCredentials: false, hint: credentialsError })
+        : runtimeApp.accountState(),
     settings: {
       goals: {
         followers: runtimeApp.getSetting("goal.followers.target") ?? "",
@@ -100,6 +106,18 @@ function registerIpc(runtimeApp: App): void {
   });
 
   ipcMain.handle("swc:widgetTypes", () => widgetTypeOptions());
+
+  ipcMain.handle("swc:beginConnect", () => {
+    try {
+      const flow = runtimeApp.beginAccountFlow();
+      // The browser is opened here (main process); the URL is also returned
+      // so the UI can show it as a copy fallback. It carries no secrets.
+      void shell.openExternal(flow.authorizeUrl);
+      return { ok: true, authorizeUrl: flow.authorizeUrl };
+    } catch (error) {
+      return { ok: false, message: messageOf(error) };
+    }
+  });
 
   ipcMain.handle("swc:guide", (_event, typeId: unknown) => {
     try {
@@ -231,9 +249,26 @@ function createWindow(): void {
 async function bootstrap(): Promise<void> {
   await app.whenReady();
 
+  // Product-owned Kick app credentials (gitignored config; loaded at runtime,
+  // never hardcoded). A load failure keeps everything else working and shows
+  // the human message on the Connect-account action.
+  let account: KickAccountOptions | undefined;
+  let credentialsError: string | undefined;
+  try {
+    account = {
+      credentials: loadKickCredentials({
+        filePath: join(app.getAppPath(), "config", "kick-app.local.json"),
+      }),
+      tokenFile: join(app.getPath("userData"), DEFAULT_TOKENS_FILENAME),
+    };
+  } catch (error) {
+    credentialsError = messageOf(error);
+  }
+
   const runtimeApp = createApp({
     dbPath: join(app.getPath("userData"), "swc.db"),
     kick: { slug: "" }, // channels attach from stored settings below (wizard-added)
+    ...(account !== undefined ? { account } : {}),
     onError: () => {
       // Surfaced through getState; the app never dies on source errors.
     },
@@ -249,7 +284,7 @@ async function bootstrap(): Promise<void> {
     }
   }
 
-  registerIpc(runtimeApp);
+  registerIpc(runtimeApp, credentialsError);
   await runtimeApp.start();
   createWindow();
 }
