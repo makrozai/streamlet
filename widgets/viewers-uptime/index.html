@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Viewers live + peak + uptime</title>
+  <!-- Poppins per the pack family spec (big number 600, meta 400). -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- Live-stats mini-panel: the viewers count is the hero number, the
+       session stats (peak, uptime) are a two-column rail, and the stream
+       identity (title, category) closes the panel. The hero pulses when the
+       stream goes live (class restart by the bridge). -->
+  <section class="live-panel">
+    <div class="panel-hero">
+      <div class="hero-value" data-swc-anim="stream_live">{{swc:count.viewers}}</div>
+      <div class="hero-label">watching now</div>
+    </div>
+
+    <div class="panel-stats">
+      <div class="stat">
+        <div class="stat-label">peak</div>
+        <div class="stat-value">{{swc:count.viewers_peak}}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">uptime</div>
+        <!-- The uptime token binds raw seconds into the data attribute;
+             widget.js renders the H:MM:SS display next to it. -->
+        <div class="stat-value stat-uptime" data-swc-uptime="{{swc:stream.uptime}}">—</div>
+      </div>
+    </div>
+
+    <div class="panel-stream">
+      <div class="stream-title">{{swc:stream.title}}</div>
+      <div class="stream-category">{{swc:stream.category}}</div>
+    </div>
+  </section>
+</body>
+</html>

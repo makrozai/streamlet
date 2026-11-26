@@ -1,0 +1,154 @@
+/* Viewers live + peak + uptime (T10) — the pack's translucent bubble glass in
+   a quiet stat-panel layout: hero viewers number, a two-column session rail
+   (peak / uptime) and the stream identity block. Family contract kept:
+   Poppins, inset-only 3D relief, border 1.5px solid rgba(200, 138, 226, 0.75),
+   accent #c88ae2. The hero pulses via the .swc-anim restart mechanic when the
+   stream goes live (transform/opacity only). */
+
+:root {
+  /* Reference palette — part of the design, hardcoded (never data). */
+  --panel-accent: #c88ae2;
+  --panel-text-color: #ffffff;
+  --panel-muted-color: #d7b3ef;
+  --panel-border: rgba(200, 138, 226, 0.75);
+  --panel-divider: rgba(200, 138, 226, 0.28);
+
+  --panel-font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+  --panel-width: 230px;
+  --panel-radius: 14px;
+
+  /* Translucent multicapa 3D bubble background (family) */
+  --panel-bubble-bg:
+    radial-gradient(ellipse 80% 40% at 50% 0%, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.06) 60%, transparent 100%),
+    radial-gradient(ellipse 85% 55% at 50% 105%, rgba(255, 255, 255, 0.16) 0%, rgba(224, 111, 244, 0.14) 35%, transparent 80%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(20, 10, 30, 0.22) 50%, rgba(10, 5, 20, 0.42) 100%);
+
+  --panel-text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* OBS Browser Source page: transparent. */
+body {
+  background: transparent;
+  padding: 12px;
+  font-family: var(--panel-font-family);
+}
+
+.live-panel {
+  width: var(--panel-width);
+  padding: 14px 16px 12px;
+  background: var(--panel-bubble-bg);
+  border: 1.5px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.45),
+    inset 0 -1.5px 3px rgba(224, 111, 244, 0.20),
+    inset 0 0 10px rgba(0, 0, 0, 0.35);
+  user-select: none;
+}
+
+/* Hero: the live viewers count */
+.panel-hero {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--panel-divider);
+}
+
+.hero-value {
+  color: var(--panel-text-color);
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--panel-text-shadow);
+  transform-origin: left center;
+}
+
+.hero-label {
+  margin-top: 4px;
+  color: var(--panel-muted-color);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+/* Stream-live pulse: the bridge restarts this via class remove -> forced
+   reflow -> add (transform/opacity only). */
+.hero-value.swc-anim {
+  animation: heroLivePulse 0.9s ease-out;
+}
+
+@keyframes heroLivePulse {
+  0% {
+    transform: scale(1);
+  }
+
+  35% {
+    transform: scale(1.06);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-value.swc-anim {
+    animation: none;
+  }
+}
+
+/* Session stats rail: peak | uptime */
+.panel-stats {
+  display: flex;
+  gap: 28px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--panel-divider);
+}
+
+.stat-label {
+  color: var(--panel-muted-color);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.stat-value {
+  margin-top: 2px;
+  color: var(--panel-text-color);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--panel-text-shadow);
+  white-space: nowrap;
+}
+
+/* Stream identity block */
+.panel-stream {
+  padding-top: 10px;
+}
+
+.stream-title {
+  color: var(--panel-text-color);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stream-category {
+  margin-top: 2px;
+  color: var(--panel-accent);
+  font-size: 11px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

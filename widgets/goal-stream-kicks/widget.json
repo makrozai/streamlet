@@ -1,0 +1,10 @@
+{
+  "type": "goal-stream-kicks",
+  "size": { "width": 208, "height": 64 },
+  "variables": [
+    "swc:goal.kicks.current",
+    "swc:goal.kicks.target",
+    "swc:goal.kicks.percent",
+    "swc:goal.kicks.remaining"
+  ]
+}

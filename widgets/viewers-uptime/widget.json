@@ -1,0 +1,11 @@
+{
+  "type": "viewers-uptime",
+  "size": { "width": 230, "height": 150 },
+  "variables": [
+    "swc:count.viewers",
+    "swc:count.viewers_peak",
+    "swc:stream.uptime",
+    "swc:stream.title",
+    "swc:stream.category"
+  ]
+}
