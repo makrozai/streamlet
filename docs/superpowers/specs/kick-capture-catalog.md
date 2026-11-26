@@ -72,7 +72,7 @@ Boundary rule: weekly/monthly use **Kick's own leaderboard boundaries** (server-
 | Pusher `ChatMessageEvent` | `id`, `content`, `type`, `sender{id,username,slug,identity{color,badges[{type,text,count}]}}`, `metadata` |
 | Webhook `chat.message.sent` | + `profile_picture`, `emotes[{emote_id, positions}]`, `replies_to` |
 
-Emote inline format: `[emote:id:NAME]` with `positions[]` for rendering. Emote images from Kick's emote CDN (URL pattern is a builder research point) with local cache; badge images mapped from `identity.badges[].type` with text fallback.
+Emote inline format: `[emote:<id>:<name>]` with `positions[]` for rendering; image URL **`https://files.kick.com/emotes/<id>/fullsize`** (verified). Times end `+00:00` (accept `Z` too). Badges: `identity.badges[]` plus `identity.badges_v2[]` (has `image_url`; `selected:false` = user hid the badge); badge images mapped from `identity.badges[].type` with text fallback. `MessageDeletedEvent` carries `aiModerated` and `violatedRules[]`.
 → `swc:last_chat.{user,content,color,badges,at}` · `swc:count.chat_messages_stream` · `swc:on.keyword`
 
 ### poll
@@ -94,9 +94,29 @@ Pusher `UserBannedEvent` `{user, banned_by, expires_at}`, `UserUnbannedEvent`; w
 
 ## Chatroom-id resolution (required to subscribe to the socket)
 
-1. `api.kick.com/private/v1/channels/:slug` (200, no auth)
-2. `kick.com/api/v2/channels/{slug}` → `chatroom.id` (Cloudflare-protected; embedded Chromium performs it)
-3. Cache the result in the store.
+Feeds need **numeric** ids (verified live 2026-11-26: `chatrooms.<chatroomId>.v2` carried chat; string-id feeds were silent).
+
+1. **Primary**: `GET kick.com/api/v2/channels/{slug}` with a plain (non-browser) UA — verified 200 from Node: `{id, user_id, slug, chatroom{id, chatable_id}, followers_count, playback_url, ...}`. Never spoof a browser UA (403). **Strip `playback_url` — it is a signed credential.**
+2. Degraded identity fallback: `api.kick.com/private/v1/channels/:slug` (opaque string ids `user_01H…`/`channel_01H…`, no chatroom id) — cannot name feeds.
+3. Cache in the store: numeric `chatroom.id`, `chatable_id`, `followers_count`.
+
+## Realtime transport (Centrifugo — verified 2026-11-26)
+
+Kick moved its realtime feed from Pusher to **Centrifugo** in Oct 2026; both known Pusher app keys answer `pusher:error` 4001 (verified live). No login required — a guest JWT suffices. Node's global `WebSocket` works without a custom Origin (no extra dependencies).
+
+- **Discovery**: `POST web.kick.com/api/v1/realtime/connection` with `{"client":{"id":"<uuid>","type":"web"},"capabilities":{"accepted_providers":[{"provider":"pusher"},{"provider":"centrifugo"}]}}` → `data.connections[0].credentials.url` (`wss://realtime.<region>.platform.kick.com/connection/websocket`; region is load balancing — any region serves any channel).
+- **Guest JWT**: `POST web.kick.com/api/v1/realtime/auth/connection` with `{"client_id":"<the same uuid>"}` → `data.token` (ttl 2700 s). Refresh with the Centrifugo `refresh` command.
+- **Connect**: `{"id":1,"connect":{"token":"<JWT>","name":"js"}}`. **Ping**: the server sends `{}` every 25 s and the client MUST answer `{}` (else close 3012 "no pong").
+- **Subscribe**: `{"id":N,"subscribe":{"channel":"<feed>"}}`; error 103 = permission denied (skip that feed). Frames batch one JSON per line.
+- **Publications**: `{"push":{"channel":"<feed>","pub":{"data":{"event","data"},"tags":{"event"}}}}` — `data` identical to the old Pusher payloads.
+- **Feed map (numeric ids)** — subscribe all four + cross-feed dedupe:
+  | Feed | Events |
+  |---|---|
+  | `chatrooms.<chatroomId>.v2` | chat, SubscriptionEvent, StreamHostEvent (receiving side), moderation, PinnedMessageCreatedEvent, StopStreamBroadcast |
+  | `chatroom_<chatroomId>` | GiftedSubscriptionsEvent, RewardRedeemedEvent |
+  | `channel.<channelId>` | ChatMoveToSupportedChannelEvent (hosting side), StreamerIsLive, FollowersUpdated, gift leaderboards |
+  | `channel_<channelId>` | KicksGifted |
+- **Reconnect policy**: disconnect codes 3000-3499 / 4000-4499 → backoff reconnect (fresh token on error 109 "token expired"); 3500-3999 / 4500-4999 → terminal: wait 5 min, reconnect as a NEW client (new uuid + guest token).
 
 ## Enrichment
 
