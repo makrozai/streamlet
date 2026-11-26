@@ -64,23 +64,33 @@
     };
   }
 
-  // Normalized message from the token-rendered data-* attributes.
+  // Normalized message from the token-rendered data-* attributes. Values that
+  // still hold unresolved binding tokens (late or missing bridge init) are
+  // not data: they are treated as empty so a painted row can never show raw
+  // token text.
+  var UNRESOLVED_RE = /\{\{\s*swc:[^{}]*\}\}/;
+
+  function mirrorValue(name) {
+    var value = rows.getAttribute(name) || "";
+    return UNRESOLVED_RE.test(value) ? "" : value;
+  }
+
   function readChannel() {
     var badges = [];
     for (var i = 0; i < MAX_BADGES; i += 1) {
-      var src = rows.getAttribute("data-b" + i + "-src") || "";
+      var src = mirrorValue("data-b" + i + "-src");
       if (!src) continue;
       badges.push({
         src: src,
-        name: rows.getAttribute("data-b" + i + "-name") || "",
+        name: mirrorValue("data-b" + i + "-name"),
       });
     }
     return {
       id: "",
-      user: rows.getAttribute("data-user") || "",
-      content: rows.getAttribute("data-content") || "",
-      color: rows.getAttribute("data-color") || "",
-      at: rows.getAttribute("data-at") || "",
+      user: mirrorValue("data-user"),
+      content: mirrorValue("data-content"),
+      color: mirrorValue("data-color"),
+      at: mirrorValue("data-at"),
       badges: badges,
     };
   }

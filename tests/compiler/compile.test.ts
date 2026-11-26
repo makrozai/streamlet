@@ -259,6 +259,22 @@ describe("compile pipeline", () => {
     );
   });
 
+  it("keeps every output token covered by the binding table (the bridge clears them)", () => {
+    // The bridge owns placeholder-rendering at load; that is only possible if
+    // every token left in the compiled output is a binding-table target.
+    const out = compile(`<p>{{swc:last_follow.name}}</p>`, {
+      css: `div { background: url("{{swc:last_follow.avatar}}"); }`,
+      js: `const n = "{{swc:last_sub.name}}";`,
+    });
+    const inOutput = [...out.html.matchAll(/\{\{\s*(swc:[^{}]*?)\s*\}\}/g)].map((m) =>
+      (m[1] ?? "").trim(),
+    );
+    expect(inOutput.length).toBeGreaterThan(0);
+    for (const id of inOutput) {
+      expect(Object.keys(out.bindingTable.bindings), `uncovered token ${id}`).toContain(id);
+    }
+  });
+
   it("embeds resolution config initial values and validates their ids", () => {
     const out = compile(`<p>{{swc:last_follow.name}}</p>`, {
       type: "pill-last-follower",

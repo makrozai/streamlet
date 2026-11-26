@@ -14,6 +14,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { getWidgetType } from "../../src/catalog/widget-types.js";
 import { getVariable } from "../../src/catalog/variables.js";
@@ -70,6 +71,207 @@ function boundBaseIds(out: CompileResult): Set<string> {
   }
   return bases;
 }
+
+// ── Minimal DOM harness for the wall's own JS (no jsdom, no dependencies) ────
+
+class WallText {
+  readonly nodeType = 3;
+  parentNode: WallElement | null = null;
+  constructor(public nodeValue: string) {}
+  get textContent(): string {
+    return this.nodeValue;
+  }
+}
+
+class WallFragment {
+  readonly childNodes: Array<WallElement | WallText> = [];
+  appendChild(node: WallElement | WallText): WallElement | WallText {
+    this.childNodes.push(node);
+    return node;
+  }
+}
+
+class WallElement {
+  readonly nodeType = 1;
+  className = "";
+  parentNode: WallElement | null = null;
+  readonly childNodes: Array<WallElement | WallText | WallFragment> = [];
+  readonly style: Record<string, string> = {};
+  scrollTop = 0;
+  scrollHeight = 0;
+  readonly #attrs = new Map<string, string>();
+  readonly #classes = new Set<string>();
+  readonly #listeners = new Map<string, Set<() => void>>();
+
+  readonly classList = {
+    contains: (name: string): boolean => this.#classes.has(name),
+    add: (name: string): void => {
+      this.#classes.add(name);
+    },
+  };
+
+  constructor(readonly tagName: string) {}
+
+  get children(): Array<WallElement | WallText | WallFragment> {
+    return this.childNodes;
+  }
+
+  get firstElementChild(): WallElement | null {
+    return this.childNodes.find((n): n is WallElement => n instanceof WallElement) ?? null;
+  }
+
+  get textContent(): string {
+    return this.childNodes
+      .map((n) => (n instanceof WallFragment ? "" : n.textContent))
+      .join("");
+  }
+
+  set textContent(value: string) {
+    const node = new WallText(value);
+    node.parentNode = this;
+    this.childNodes.length = 0;
+    this.childNodes.push(node);
+  }
+
+  getAttribute(name: string): string | null {
+    return this.#attrs.get(name) ?? null;
+  }
+
+  setAttribute(name: string, value: string): void {
+    this.#attrs.set(name, value);
+  }
+
+  addEventListener(type: string, fn: () => void): void {
+    const set = this.#listeners.get(type) ?? new Set<() => void>();
+    set.add(fn);
+    this.#listeners.set(type, set);
+  }
+
+  appendChild(node: WallElement | WallText | WallFragment): WallElement | WallText | WallFragment {
+    if (node instanceof WallFragment) {
+      for (const child of node.childNodes) {
+        child.parentNode = this;
+        this.childNodes.push(child);
+      }
+      return node;
+    }
+    node.parentNode = this;
+    this.childNodes.push(node);
+    return node;
+  }
+
+  removeChild(node: WallElement | WallText | WallFragment): void {
+    const at = this.childNodes.indexOf(node);
+    if (at >= 0) this.childNodes.splice(at, 1);
+  }
+
+  replaceChild(next: WallElement | WallText, prev: WallElement | WallText): void {
+    const at = this.childNodes.indexOf(prev);
+    if (at >= 0) {
+      next.parentNode = this;
+      this.childNodes[at] = next;
+    }
+  }
+
+  querySelector(selector: string): WallElement | null {
+    const want = selector.startsWith(".") ? selector.slice(1) : null;
+    const walk = (node: WallElement): WallElement | null => {
+      for (const child of node.childNodes) {
+        if (!(child instanceof WallElement)) continue;
+        const classes = child.className.split(/\s+/);
+        if (want !== null && classes.includes(want)) return child;
+        const nested = walk(child);
+        if (nested) return nested;
+      }
+      return null;
+    };
+    return walk(this);
+  }
+}
+
+class WallDocument {
+  constructor(readonly root: WallElement) {}
+
+  getElementById(id: string): WallElement | null {
+    const walk = (node: WallElement): WallElement | null => {
+      if (node.getAttribute("id") === id) return node;
+      for (const child of node.childNodes) {
+        if (child instanceof WallElement) {
+          const hit = walk(child);
+          if (hit) return hit;
+        }
+      }
+      return null;
+    };
+    return walk(this.root);
+  }
+
+  createElement(tagName: string): WallElement {
+    return new WallElement(tagName);
+  }
+
+  createTextNode(value: string): WallText {
+    return new WallText(value);
+  }
+
+  createDocumentFragment(): WallFragment {
+    return new WallFragment();
+  }
+}
+
+class WallMutationObserver {
+  constructor(readonly callback: () => void) {}
+  observe(): void {
+    // The fallback feed is exercised through its seeding call; live mutation
+    // delivery is not needed to assert what the wall paints.
+  }
+}
+
+interface WallHarness {
+  rows: WallElement;
+  doc: WallDocument;
+  runWidget(): void;
+  rowTexts(): string[];
+}
+
+function wallHarness(mirrorAttrs: Record<string, string>): WallHarness {
+  const rows = new WallElement("ol");
+  rows.className = "rows";
+  rows.setAttribute("id", "swc-chat-rows");
+  for (const [name, value] of Object.entries(mirrorAttrs)) rows.setAttribute(name, value);
+  const hint = new WallElement("li");
+  hint.className = "hint";
+  hint.textContent = "Chat messages will appear here";
+  rows.appendChild(hint);
+
+  const doc = new WallDocument(rows);
+  return {
+    rows,
+    doc,
+    runWidget(): void {
+      const sandbox = {
+        window: { swc: { on() {} } },
+        document: doc,
+        MutationObserver: WallMutationObserver,
+      };
+      runInNewContext(readFileSync(join(WIDGET_DIR, "widget.js"), "utf8"), sandbox);
+    },
+    rowTexts(): string[] {
+      return rows.childNodes
+        .filter((n): n is WallElement => n instanceof WallElement && n.className === "row")
+        .map((row) => row.textContent);
+    },
+  };
+}
+
+const RAW_MIRROR = {
+  "data-user": "{{swc:last_chat.user}}",
+  "data-content": "{{swc:last_chat.content}}",
+  "data-color": "{{swc:last_chat.color}}",
+  "data-at": "{{swc:last_chat.at}}",
+  "data-b0-src": "{{swc:last_chat.badges[0].image_url}}",
+  "data-b0-name": "{{swc:last_chat.badges[0].name}}",
+};
 
 describe("chat-overlay widget package", () => {
   it("compiles via compileWidget without errors as a 420x720 chat-overlay", () => {
@@ -161,5 +363,46 @@ describe("chat-overlay widget package", () => {
       expect(allowed, `ref "${ref}" must be https, a swc: token, or a fragment`).toBe(true);
     }
     expect(out.html).not.toMatch(/\b(?:src|href)="(?:file:|\.|\.\.|[A-Za-z]:|\/)/);
+  });
+});
+
+describe("chat wall seeding (owner bug: no visible token text)", () => {
+  it("never paints a row from unresolved mirror attributes", () => {
+    // Reproduction: the wall seeds its first row from the list element's
+    // rendered data-* attributes. If those still hold raw template tokens
+    // (late or missing bridge init), the row must not show them.
+    const wall = wallHarness(RAW_MIRROR);
+    wall.runWidget();
+    for (const text of wall.rowTexts()) {
+      expect(text, `row leaked token text: ${text}`).not.toContain("{{");
+    }
+  });
+
+  it("seeds nothing from empty mirrors and renders real rows from values", () => {
+    const wall = wallHarness({
+      "data-user": "",
+      "data-content": "",
+      "data-color": "",
+      "data-at": "",
+      "data-b0-src": "",
+      "data-b0-name": "",
+    });
+    wall.runWidget();
+    expect(wall.rowTexts()).toHaveLength(0);
+
+    const filled = wallHarness({
+      "data-user": "caro",
+      "data-content": "hello",
+      "data-color": "#123456",
+      "data-at": "2026-11-26T12:00:00.000Z",
+      "data-b0-src": "https://files.kick.com/badges/mod",
+      "data-b0-name": "mod",
+    });
+    filled.runWidget();
+    const rows = filled.rowTexts();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toContain("caro");
+    expect(rows[0]).toContain("hello");
+    expect(rows[0]).not.toContain("{{");
   });
 });

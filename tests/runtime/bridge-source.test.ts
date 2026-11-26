@@ -57,6 +57,18 @@ describe("BRIDGE_SOURCE", () => {
     expect(BRIDGE_SOURCE.toLowerCase()).not.toContain("<!--swc:bridge-->");
   });
 
+  it("clears every token at load, before init and any envelope", () => {
+    const fixture = widgetFixture();
+    boot(fixture.doc);
+    // No init(): a late or missing init must never leave tokens on screen.
+    expect(fixture.textOf("name")).toBe("");
+    expect(fixture.textOf("donor0")).toBe(" ()");
+    expect(fixture.byKey("avatar").getAttribute("src")).toBe("");
+    // swc:stream.uptime is NOT in the fixture table: unknown ids render the
+    // placeholder too — never the token.
+    expect(fixture.textOf("uptime")).toBe("Uptime: ");
+  });
+
   it("wires init to a fake EventSource: snapshot then event", () => {
     const fixture = widgetFixture();
     const { win, sources } = boot(fixture.doc);

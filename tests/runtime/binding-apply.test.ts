@@ -78,9 +78,11 @@ describe("substituteTokens", () => {
     );
   });
 
-  it("leaves non-swc tokens and unknown swc ids untouched", () => {
+  it("leaves non-swc tokens untouched and placeholders unknown swc ids", () => {
+    // Acceptance (owner bug fix): a swc: token is NEVER left visible — an id
+    // with no value renders the placeholder (empty string).
     expect(substituteTokens("{{other.thing}} {{swc:nope}}", values)).toBe(
-      "{{other.thing}} {{swc:nope}}",
+      "{{other.thing}} ",
     );
   });
 });

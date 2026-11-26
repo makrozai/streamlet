@@ -65,6 +65,11 @@ export class FakeElement {
     return this.#attrs.get(name) ?? null;
   }
 
+  /** Attribute names currently set (DOM fakes cannot enumerate otherwise). */
+  attributeNames(): string[] {
+    return [...this.#attrs.keys()];
+  }
+
   setAttribute(name: string, value: string): void {
     this.attrWrites.set(name, (this.attrWrites.get(name) ?? 0) + 1);
     this.#attrs.set(name, value);

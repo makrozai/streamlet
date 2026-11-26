@@ -185,7 +185,8 @@ export const BRIDGE_SOURCE = `(function (w) {
     return template.replace(TOKEN_RE, function (match, inner) {
       var id = String(inner).trim();
       if (id.indexOf("swc:") !== 0) return match;
-      if (!values.has(id)) return match;
+      // A swc: token NEVER stays visible: an id with no resolved value renders
+      // the placeholder (empty string), never the raw token.
       return renderValue(values.get(id));
     });
   }
@@ -654,16 +655,39 @@ export const BRIDGE_SOURCE = `(function (w) {
       }
     }
 
+    // Loads table + model + state once; templates capture the original tokens.
+    function loadModel() {
+      if (model && table && state) return true;
+      try {
+        var loaded = readBindingTable(root);
+        table = loaded;
+        model = collectDom(root, loaded);
+        state = {
+          counters: {},
+          last: {},
+          lists: {},
+          initial: loaded.initialValues ? Object.assign({}, loaded.initialValues) : {},
+        };
+        return true;
+      } catch (error) {
+        // Best-effort at load: init() surfaces the precise table error later.
+        return false;
+      }
+    }
+
     function init(initOptions) {
       stopStream();
-      table = readBindingTable(root);
-      model = collectDom(root, table);
-      state = {
-        counters: {},
-        last: {},
-        lists: {},
-        initial: table.initialValues ? Object.assign({}, table.initialValues) : {},
-      };
+      if (!model || !table || !state) {
+        // Throws with the precise error when the table is missing/unparseable.
+        table = readBindingTable(root);
+        model = collectDom(root, table);
+        state = {
+          counters: {},
+          last: {},
+          lists: {},
+          initial: table.initialValues ? Object.assign({}, table.initialValues) : {},
+        };
+      }
       channelId = initOptions.channelId;
       render();
 
@@ -704,6 +728,12 @@ export const BRIDGE_SOURCE = `(function (w) {
       state = undefined;
       channelId = "";
     }
+
+    // Placeholder render at LOAD: the token-laden compiled DOM must never
+    // paint raw token text — not before init(), not without it (late or
+    // missing wiring). Every binding target renders the placeholder (or its
+    // initialValues) the moment the bridge script executes.
+    if (loadModel()) render();
 
     return { init: init, on: on, destroy: destroy };
   }
