@@ -14,18 +14,13 @@
     "typecheck": "tsc --noEmit"
   },
   "main": "dist/electron/main.js",
-  "dependencies": {
-    "better-sqlite3": "^12.2.0"
-  },
   "devDependencies": {
-    "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^24.0.0",
     "electron": "45.5.0",
     "typescript": "^5.9.0",
     "vitest": "^3.2.0"
   },
   "allowScripts": {
-    "better-sqlite3@12.11.1": true,
     "esbuild@0.28.2": true,
     "electron@45.5.0": true
   }

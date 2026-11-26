@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import Database from "better-sqlite3";
+import { DatabaseSync } from "node:sqlite";
 import type {
   EventType,
   Platform,
@@ -70,13 +70,17 @@ CREATE TABLE IF NOT EXISTS settings (
 /**
  * Channel-keyed persistence for normalized events, stream sessions and
  * settings. Every query is scoped to a single channel (multi-channel model).
+ *
+ * Storage engine: `node:sqlite` (`DatabaseSync`) — the built-in SQLite that
+ * ships inside Node and Electron, so no native addon can ever mismatch the
+ * host ABI (the better-sqlite3 crash that kept the shell from booting).
  */
 export class EventStore {
-  #db: Database.Database;
+  #db: DatabaseSync;
 
   constructor(dbPath: string) {
-    this.#db = new Database(dbPath);
-    this.#db.pragma("journal_mode = WAL");
+    this.#db = new DatabaseSync(dbPath);
+    this.#db.exec("PRAGMA journal_mode = WAL");
     this.#db.exec(SCHEMA);
   }
 
@@ -119,10 +123,16 @@ export class EventStore {
   }
 
   addEvents(inputs: AddEventInput[]): StreamEvent[] {
-    const insertMany = this.#db.transaction((items: AddEventInput[]) =>
-      items.map((item) => this.addEvent(item)),
-    );
-    return insertMany(inputs);
+    // All-or-nothing batch (was better-sqlite3's db.transaction wrapper).
+    this.#db.exec("BEGIN");
+    try {
+      const events = inputs.map((item) => this.addEvent(item));
+      this.#db.exec("COMMIT");
+      return events;
+    } catch (error) {
+      this.#db.exec("ROLLBACK");
+      throw error;
+    }
   }
 
   /** Newest first, at most `limit`, for one channel and type. */
@@ -134,7 +144,8 @@ export class EventStore {
          ORDER BY at DESC, rowid DESC
          LIMIT ?`,
       )
-      .all(channelId, type, limit) as EventRow[];
+      // node:sqlite types rows generically; the shape is enforced by #toEvent.
+      .all(channelId, type, limit) as unknown as EventRow[];
     return rows.map((row) => this.#toEvent(row));
   }
 

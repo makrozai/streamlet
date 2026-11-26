@@ -7,11 +7,17 @@
  * the entry graph touches — through the EMITTED files, exactly as the boot
  * does — and exits non-zero on any failure.
  *
+ * IMPORTING a module does not prove the database works: CONSTRUCTING does.
+ * The probe therefore also opens a real EventStore against a temp file
+ * (create → round-trip → close → delete), so a native/binding regression
+ * like the better-sqlite3 ABI crash fails the entry check instead of the app.
+ *
  * Runs under plain node and under Electron:
  *   node scripts/check-entry-graph.cjs
  *   electron scripts/check-entry-graph.cjs
  */
-const { existsSync } = require("node:fs");
+const { existsSync, rmSync } = require("node:fs");
+const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 
 const base = join(__dirname, "..");
@@ -44,6 +50,26 @@ let failures = 0;
       console.log("FAIL " + name + ": " + (e && e.message ? String(e.message).split("\n")[0] : String(e)));
     }
   }
+
+  // Construct the store against a temp file: this is what actually loads the
+  // database engine (an import alone would have hidden the ABI crash).
+  try {
+    const storeUrl = "file:///" + join(base, "dist", "src", "store", "event-store.js").replace(/\\/g, "/");
+    const { EventStore } = await import(storeUrl);
+    const dbPath = join(tmpdir(), "swc-entry-probe-" + process.pid + "-" + Date.now() + ".db");
+    const store = new EventStore(dbPath);
+    store.setSetting("probe", "ok");
+    if (store.getSetting("probe") !== "ok") throw new Error("settings round-trip failed");
+    store.close();
+    for (const suffix of ["", "-wal", "-shm", "-journal"]) {
+      rmSync(dbPath + suffix, { force: true });
+    }
+    console.log("OK   construct EventStore (temp db create + round-trip + close + delete)");
+  } catch (e) {
+    failures++;
+    console.log("FAIL construct EventStore: " + (e && e.message ? String(e.message).split("\n")[0] : String(e)));
+  }
+
   console.log("FAILURES=" + failures);
   process.exit(failures === 0 ? 0 : 1);
 })();

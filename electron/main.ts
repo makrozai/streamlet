@@ -26,6 +26,7 @@ import { loadKickCredentials } from "../src/app/credentials.js";
 import { DEFAULT_TOKENS_FILENAME } from "../src/auth/token-store.js";
 import { CHANNELS_SETTINGS_KEY, parseChannelsSettings } from "../src/ui/wizard.js";
 import { createBeforeQuitHandler, registerIpc } from "./shell-ipc.js";
+import { isSmokeMode, runSmokeExit, runStartup } from "./startup.js";
 
 /** The directory holding package.json / widgets / config (see the header). */
 function findAppRoot(startDir: string): string {
@@ -115,6 +116,18 @@ async function bootstrap(): Promise<void> {
   });
   await runtimeApp.start();
   createWindow();
+
+  // Display-attached boot verification: `--smoke` or SWC_SMOKE=1 → print
+  // SMOKE_OK and quit through the normal chain after ~2 s.
+  if (isSmokeMode(process.argv, process.env)) {
+    runSmokeExit({
+      log: (line) => console.log(line),
+      quit: () => app.quit(),
+      schedule: (fn, ms) => {
+        setTimeout(fn, ms);
+      },
+    });
+  }
 }
 
 app.on("window-all-closed", () => {
@@ -129,4 +142,14 @@ app.on(
   }),
 );
 
-void bootstrap();
+// Loud startup: any boot failure (store construction included) shows a
+// visible error and exits non-zero — the app never hangs headless again.
+runStartup({
+  boot: bootstrap,
+  showError: (title, content) => {
+    dialog.showErrorBox(title, content);
+  },
+  exit: (code) => {
+    app.exit(code);
+  },
+});
