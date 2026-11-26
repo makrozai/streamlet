@@ -372,3 +372,77 @@ export const v2ChannelResponseOpaqueIds = {
 /** Expected normalized timestamps. */
 export const expectedFollowersUpdatedAt = "2026-11-26T10:00:00.000Z"; // = 1795687200 epoch seconds
 export const fixedNow = new Date("2026-11-26T12:00:00.000Z");
+
+/** REST polling fixtures (T3). */
+
+/**
+ * `GET /public/v1/channels?slug=<slug>` (app token, Kick docs + kicksdk §3):
+ * slug, broadcaster id, `stream` {is_live, viewer_count, title, category},
+ * and the subscriber counts. `data` is a list.
+ */
+export const publicChannelsResponse = {
+  data: [
+    {
+      broadcaster_user_id: 555,
+      slug: "lunaneko",
+      active_subscribers_count: 10,
+      active_gifted_subscribers_count: 3,
+      canceled_subscribers_count: 1,
+      stream: {
+        is_live: true,
+        viewer_count: 42,
+        title: "Speedrun night",
+        category: { id: 1, name: "Gaming", thumbnail: "https://files.kick.com/cat.png" },
+      },
+    },
+  ],
+  message: "OK",
+};
+
+/**
+ * `GET /public/v1/users/livestreams?user_id=<id>` (app token): each is
+ * LivestreamV2 with `broadcaster_user` {id, username, ...} and `viewer_count`.
+ * An offline user is absent from the list.
+ */
+export const publicUsersLivestreamsResponse = {
+  data: [
+    {
+      id: "ls-1",
+      broadcaster_user: { id: 555, username: "LunaNeko", profile_picture: null },
+      channel: { slug: "lunaneko" },
+      title: "Speedrun night",
+      viewer_count: 40,
+    },
+    {
+      id: "ls-2",
+      broadcaster_user: { id: 999, username: "OtherChannel" },
+      channel: { slug: "otherchannel" },
+      title: "Other",
+      viewer_count: 5,
+    },
+  ],
+  message: "OK",
+};
+
+/**
+ * `GET https://api.kick.com/private/v1/livestreams` (no auth; parent probe
+ * 2026-11-26): all live streams, matched by
+ * `data.livestreams[].streamer.user.username` == slug (case-insensitive —
+ * usernames keep their case, slugs are lowercase).
+ */
+export const privateLivestreamsResponse = {
+  data: {
+    livestreams: [
+      {
+        livestream_id: "abc",
+        viewer_count: 17,
+        streamer: { user: { username: "LunaNeko", id: 555 } },
+      },
+      {
+        livestream_id: "def",
+        viewer_count: 3,
+        streamer: { user: { username: "OtherChannel", id: 999 } },
+      },
+    ],
+  },
+};
