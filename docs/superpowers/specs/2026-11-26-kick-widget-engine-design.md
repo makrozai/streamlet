@@ -116,7 +116,7 @@ Catalog (v1, all Kick):
 | Goals | `swc:goal.{followers,kicks,subs}.{current,target,percent,remaining}` |
 | Lists | `swc:list.{followers,subs,donors,redeems,bans}[0..N]` (each entry: `name`, `at`, plus `amount` for donors; ban entries: `user`, `reason`, `at`) · `swc:top.{donors_stream,donors_weekly,donors_monthly,gifters_weekly,gifters_monthly}[0..N]` — weekly/monthly use **Kick's own leaderboard boundaries** (server-side events); `*_stream` lists use our stream sessions; display in streamer-local time |
 | Live overlays | `swc:poll.{title,options[{label,votes}],remaining}` |
-| Event hooks | `swc:on.{follow,sub,gift,donation,redeem,host,pin,poll,stream_live,stream_offline,milestone,keyword}` · `swc:on.milestone` fires on user-configured thresholds in `settings` (goal reached; every N followers/viewers/Kicks) · `swc:on.keyword` fires when chat matches a user-configured rule (`settings`: pattern → label/sound) and carries the matched `swc:last_chat.*` payload |
+| Event hooks | `swc:on.{follow,sub,gift,donation,redeem,host,pin,poll,chat,stream_live,stream_offline,milestone,keyword}` · `swc:on.milestone` fires on user-configured thresholds in `settings` (goal reached; every N followers/viewers/Kicks) · `swc:on.keyword` fires when chat matches a user-configured rule (`settings`: pattern → label/sound) and carries the matched `swc:last_chat.*` payload · `swc:on.chat` fires per chat message (added 2026-11-26 by amendment T11b — the chat wall needs per-message events) |
 
 ### Runtime conventions (frozen 2026-11-26 — T5/T6 seam)
 
