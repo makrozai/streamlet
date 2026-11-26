@@ -1,0 +1,20 @@
+/**
+ * Copies the shell's non-TS runtime assets next to the emitted JS in dist/
+ * (tsc only emits .ts): the sandboxed preload and the plain-HTML UI files.
+ */
+const { copyFileSync, mkdirSync } = require("node:fs");
+const { join } = require("node:path");
+
+const base = join(__dirname, "..");
+const copies = [
+  ["electron/preload.cjs", "dist/electron/preload.cjs"],
+  ["src/ui/index.html", "dist/src/ui/index.html"],
+  ["src/ui/styles.css", "dist/src/ui/styles.css"],
+  ["src/ui/app.js", "dist/src/ui/app.js"],
+];
+
+for (const [from, to] of copies) {
+  mkdirSync(join(base, to, ".."), { recursive: true });
+  copyFileSync(join(base, from), join(base, to));
+}
+console.log("shell assets copied: " + copies.length);

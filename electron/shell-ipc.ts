@@ -1,0 +1,311 @@
+/**
+ * Testable Electron IPC surface (T14 + T13b wiring): every `swc:*` handler
+ * plus the before-quit shutdown chain. Electron modules are injected so the
+ * guardrails run as ordinary unit tests (tests/app/shell-ipc-guardrails.test.ts);
+ * `electron/main.ts` wires the real modules in at launch.
+ *
+ * Repo-convention `.js` specifiers: this module is compiled into `dist/` by
+ * `npm run build` (tsconfig.electron.json), where the specifiers resolve to
+ * the emitted JS — Electron's bundled Node strips TypeScript but does NOT
+ * rewrite `.js` specifiers to `.ts`, so the app boots from the emitted graph
+ * (`electron dist/electron/main.js`).
+ *
+ * Security posture: renderer input is hostile. Slugs go through
+ * `normalizeChannelSlug`, built-in names through a route-safe pattern (never
+ * a path from IPC), widget ids through the id pattern, and `shell.openExternal`
+ * only ever receives the internally generated Kick authorize URL.
+ */
+
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { basename, join } from "node:path";
+import type { App } from "../src/app/compose.js";
+import { DEFAULT_WIDGET_PORT } from "../src/app/compose.js";
+import type { KickAuthorizationFlow } from "../src/auth/kick-oauth.js";
+import type { KeywordRulesInput } from "../src/projection/keyword-matcher.js";
+import { KeywordMatcher } from "../src/projection/keyword-matcher.js";
+import type { StoredWidget } from "../src/server/widget-server.js";
+import {
+  compileDesign,
+  variableGuide,
+  widgetTypeOptions,
+  type DesignIssue,
+  type DesignSource,
+} from "../src/ui/designer.js";
+import { goalSettings, type GoalTargetsInput } from "../src/ui/settings.js";
+import {
+  CHANNELS_SETTINGS_KEY,
+  accountConnectionState,
+  channelsSettingsValue,
+  normalizeChannelSlug,
+  parseChannelsSettings,
+  type AccountConnectionState,
+} from "../src/ui/wizard.js";
+
+export type IpcHandler = (event: unknown, ...args: unknown[]) => unknown;
+
+export interface IpcRegistrar {
+  handle(channel: string, listener: IpcHandler): void;
+}
+
+export interface ShellLike {
+  openExternal(url: string): unknown;
+}
+
+export interface DialogLike {
+  showOpenDialog(options: {
+    title: string;
+    properties: ("openFile" | "openDirectory")[];
+  }): Promise<{ canceled: boolean; filePaths: string[] }>;
+}
+
+export interface WidgetRegistry {
+  get(id: string): StoredWidget | undefined;
+  put(id: string, widget: StoredWidget): void;
+  list(): { id: string; channelId: string }[];
+}
+
+/** The App surface the shell needs (structurally satisfied by `App`). */
+export interface ShellRuntime {
+  port(): number | undefined;
+  getSetting(key: string): string | undefined;
+  setSetting(key: string, value: string): void;
+  listChannels(): { slug: string; channelId?: string }[];
+  addChannel(slug: string): Promise<void>;
+  accountState(): AccountConnectionState;
+  beginAccountFlow(): KickAuthorizationFlow;
+  setKeywordRules(rules: KeywordRulesInput): void;
+  widgets: WidgetRegistry;
+  stop(): Promise<void>;
+}
+
+export interface ShellIpcDeps {
+  ipc: IpcRegistrar;
+  shell: ShellLike;
+  dialog: DialogLike;
+  /** Absolute path of the built-in widgets folder. */
+  widgetsRoot: string;
+  runtime: ShellRuntime;
+  /** Credential-load failure to surface on the account action, when any. */
+  credentialsError?: string;
+}
+
+export interface PreventableEvent {
+  preventDefault(): void;
+}
+
+export interface QuitDeps {
+  getRuntime: () => Pick<App, "stop"> | undefined;
+  quit: () => void;
+}
+
+type DesignFilesPayload = DesignSource;
+
+interface ImportOutcome {
+  ok: boolean;
+  canceled?: boolean;
+  name?: string;
+  files?: DesignFilesPayload;
+  message?: string;
+}
+
+/** Reads one design folder (widget.json + index.html + optional style.css/widget.js). */
+function readDesignFiles(dir: string): DesignFilesPayload {
+  const htmlPath = join(dir, "index.html");
+  if (!existsSync(htmlPath)) throw new Error("no index.html in the design folder");
+  const manifestPath = join(dir, "widget.json");
+  const files: DesignFilesPayload = {
+    html: readFileSync(htmlPath, "utf8"),
+    manifest: existsSync(manifestPath) ? readFileSync(manifestPath, "utf8") : "",
+  };
+  const cssPath = join(dir, "style.css");
+  if (existsSync(cssPath)) files.css = readFileSync(cssPath, "utf8");
+  const jsPath = join(dir, "widget.js");
+  if (existsSync(jsPath)) files.js = readFileSync(jsPath, "utf8");
+  return files;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function registerIpc(deps: ShellIpcDeps): void {
+  const { ipc, shell, dialog, widgetsRoot, runtime } = deps;
+
+  ipc.handle("swc:getState", () => ({
+    port: runtime.port() ?? DEFAULT_WIDGET_PORT,
+    channels: runtime.listChannels(),
+    account:
+      deps.credentialsError !== undefined
+        ? accountConnectionState({ hasCredentials: false, hint: deps.credentialsError })
+        : runtime.accountState(),
+    settings: {
+      goals: {
+        followers: runtime.getSetting("goal.followers.target") ?? "",
+        kicks: runtime.getSetting("goal.kicks.target") ?? "",
+        subs: runtime.getSetting("goal.subs.target") ?? "",
+        followersEvery: runtime.getSetting("goal.milestones.followers_every") ?? "",
+      },
+      keywordRules: runtime.getSetting("keyword.rules") ?? "",
+    },
+    widgets: runtime.widgets.list(),
+  }));
+
+  ipc.handle("swc:addChannel", async (_event, rawSlug) => {
+    const check = normalizeChannelSlug(String(rawSlug ?? ""));
+    if (!check.ok) return { ok: false, message: check.message };
+    const list = parseChannelsSettings(runtime.getSetting(CHANNELS_SETTINGS_KEY));
+    if (!list.includes(check.slug)) {
+      list.push(check.slug);
+      runtime.setSetting(CHANNELS_SETTINGS_KEY, channelsSettingsValue(list));
+    }
+    try {
+      await runtime.addChannel(check.slug);
+    } catch (error) {
+      return { ok: false, message: messageOf(error) };
+    }
+    return { ok: true };
+  });
+
+  ipc.handle("swc:widgetTypes", () => widgetTypeOptions());
+
+  ipc.handle("swc:beginConnect", (_event, ..._hostile) => {
+    try {
+      // Renderer args are ignored by design: the authorize URL is generated
+      // here (PKCE flow) and is the only URL the shell ever opens.
+      const flow = runtime.beginAccountFlow();
+      void shell.openExternal(flow.authorizeUrl);
+      return { ok: true, authorizeUrl: flow.authorizeUrl };
+    } catch (error) {
+      return { ok: false, message: messageOf(error) };
+    }
+  });
+
+  ipc.handle("swc:guide", (_event, typeId) => {
+    try {
+      return { ok: true, entries: variableGuide(String(typeId ?? "")) };
+    } catch (error) {
+      return { ok: false, message: messageOf(error) };
+    }
+  });
+
+  ipc.handle("swc:pickDesignFolder", async (): Promise<ImportOutcome> => {
+    const result = await dialog.showOpenDialog({
+      title: "Import a design folder",
+      properties: ["openDirectory"],
+    });
+    if (result.canceled || result.filePaths.length === 0) return { canceled: true, ok: false };
+    const dir = result.filePaths[0] ?? "";
+    try {
+      return { ok: true, name: basename(dir), files: readDesignFiles(dir) };
+    } catch (error) {
+      return { ok: false, message: messageOf(error) };
+    }
+  });
+
+  ipc.handle("swc:listBuiltIns", (): string[] => {
+    if (!existsSync(widgetsRoot)) return [];
+    return readdirSync(widgetsRoot, { withFileTypes: true })
+      .filter(
+        (entry) => entry.isDirectory() && existsSync(join(widgetsRoot, entry.name, "widget.json")),
+      )
+      .map((entry) => entry.name)
+      .sort();
+  });
+
+  ipc.handle("swc:importBuiltIn", (_event, rawName): ImportOutcome => {
+    const name = String(rawName ?? "");
+    // Route-safe name only: never let IPC reach outside the widgets folder.
+    if (!/^[A-Za-z0-9_-]+$/.test(name)) return { ok: false, message: "Unknown built-in design." };
+    const dir = join(widgetsRoot, name);
+    try {
+      return { ok: true, name, files: readDesignFiles(dir) };
+    } catch (error) {
+      return { ok: false, message: messageOf(error) };
+    }
+  });
+
+  ipc.handle("swc:compileDesign", (_event, payload) => {
+    const input = (payload ?? {}) as {
+      widgetId?: unknown;
+      channelId?: unknown;
+      files?: DesignSource;
+    };
+    const widgetId = String(input.widgetId ?? "").trim();
+    const channelId = String(input.channelId ?? "");
+    const issues: DesignIssue[] = [];
+    if (!/^[A-Za-z0-9_-]+$/.test(widgetId)) {
+      issues.push({
+        code: "invalid_id",
+        message: 'Widget id: use letters, digits, "_" or "-".',
+      });
+    }
+    if (channelId === "") {
+      issues.push({ code: "no_channel", message: "Add a channel before compiling a widget." });
+    }
+    if (input.files === undefined) {
+      issues.push({ code: "missing_design", message: "Import a design first." });
+    }
+    if (issues.length > 0) return { ok: false, issues };
+
+    const outcome = compileDesign(input.files as DesignSource, {
+      widgetId,
+      baseUrl: `http://localhost:${runtime.port() ?? DEFAULT_WIDGET_PORT}`,
+    });
+    if (!outcome.ok) return outcome;
+    runtime.widgets.put(widgetId, { html: outcome.html, channelId });
+    return outcome;
+  });
+
+  ipc.handle("swc:listWidgets", () => runtime.widgets.list());
+
+  ipc.handle(
+    "swc:saveSettings",
+    (_event, payload): { issues: { field: string; message: string }[] } => {
+      const input = (payload ?? {}) as { goals?: GoalTargetsInput; keywordRules?: unknown };
+      const goals = goalSettings(input.goals ?? {});
+      if (goals.issues.length > 0) return { issues: goals.issues };
+
+      const rules = String(input.keywordRules ?? "");
+      let rulesError: string | undefined;
+      // Reuse the matcher's parser as the single rules validation.
+      new KeywordMatcher({
+        rules,
+        sink: () => {},
+        onError: (error) => {
+          rulesError = error.message;
+        },
+      });
+      if (rulesError !== undefined) {
+        return { issues: [{ field: "keywordRules", message: rulesError }] };
+      }
+
+      for (const [key, value] of Object.entries(goals.settings)) {
+        runtime.setSetting(key, value);
+      }
+      runtime.setSetting("keyword.rules", rules);
+      runtime.setKeywordRules(rules);
+      return { issues: [] };
+    },
+  );
+}
+
+/**
+ * The before-quit chain: preventDefault exactly once, stop the runtime, then
+ * quit — and a rejecting `stop()` can never strand the quit (or leak an
+ * unhandled rejection).
+ */
+export function createBeforeQuitHandler(
+  deps: QuitDeps,
+): (event: PreventableEvent) => void {
+  let quitting = false;
+  return (event) => {
+    const runtime = deps.getRuntime();
+    if (quitting || runtime === undefined) return;
+    event.preventDefault();
+    quitting = true;
+    void runtime
+      .stop()
+      .catch(() => {})
+      .finally(() => deps.quit());
+  };
+}

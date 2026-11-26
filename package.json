@@ -5,19 +5,22 @@
   "type": "module",
   "description": "Local-first widget engine for OBS: connects streaming platforms, captures events and counters, and compiles HTML/CSS/JS designs into live widgets through the swc: variable catalog.",
   "scripts": {
-    "start": "electron electron/main.ts",
+    "build": "tsc -p tsconfig.electron.json && node scripts/copy-shell-assets.cjs",
+    "prestart": "npm run build",
+    "start": "electron dist/electron/main.js",
+    "check:entry": "electron scripts/check-entry-graph.cjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
   },
-  "main": "electron/main.ts",
+  "main": "dist/electron/main.js",
   "dependencies": {
     "better-sqlite3": "^12.2.0"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^24.0.0",
-    "electron": "^45.5.0",
+    "electron": "45.5.0",
     "typescript": "^5.9.0",
     "vitest": "^3.2.0"
   },
