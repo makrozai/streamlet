@@ -1,0 +1,9 @@
+{
+  "type": "goal-followers",
+  "size": { "width": 208, "height": 50 },
+  "variables": [
+    "swc:goal.followers.current",
+    "swc:goal.followers.target",
+    "swc:goal.followers.percent"
+  ]
+}
