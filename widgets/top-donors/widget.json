@@ -1,5 +1,6 @@
 {
   "type": "top-donors",
+  "designSystem": false,
   "size": { "width": 1080, "height": 560 },
   "variables": [
     "swc:top.donors_stream",

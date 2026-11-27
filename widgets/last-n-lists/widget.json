@@ -1,5 +1,6 @@
 {
   "type": "last-n-lists",
+  "designSystem": false,
   "size": { "width": 1320, "height": 320 },
   "variables": [
     "swc:list.followers",

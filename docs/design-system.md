@@ -37,6 +37,26 @@ Compiled widgets **inline** these three files and the icon sprite
 runtime beyond the documented Poppins exception (Poppins is loaded by the
 widget's own font link; T15 may vendor it).
 
+### The design system is applied by default
+
+Every design compiled by the app receives the token layer, the primitives, the
+motion classes and the icon sprite automatically — injected as
+`<style data-swc-design-system="tokens|primitives|motion">` before the design's
+own `style.css` (so a design may override any `--mk-*` token) plus
+`<svg data-swc-design-system="sprite">` at the top of the body.
+
+- A design that brings its own complete CSS opts out with
+  `"designSystem": false` in `widget.json`.
+- The built-in pack (14 packages) declares that opt-out because each package
+  already inlines the system.
+- The designer panel exposes the same switch ("Apply the MakroZai design
+  system", on by default); it applies on the next compile.
+- Sources of the injected layer: `design/mk-design-system.css`,
+  `design/mk-primitives.css`, `design/mk-motion.css`,
+  `design/icons/mk-icons.svg` → regenerated into
+  `src/compiler/design-system-assets.ts` with
+  `npm run build:design-system` (a drift test pins them).
+
 Minimal widget body:
 
 ```html

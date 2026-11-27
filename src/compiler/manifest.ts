@@ -42,6 +42,13 @@ export interface WidgetManifest {
   variables?: readonly string[];
   /** Optional owner-editable config declarations (goal defaults + text slots). */
   config?: WidgetConfigBlock;
+  /**
+   * Whether the compiler injects the MakroZai design-system layer (tokens,
+   * primitives, motion, icon sprite). Absent means ON — the system is the
+   * default. Self-contained designs (the built-in pack inlines it) declare
+   * `false` to opt out.
+   */
+  designSystem?: boolean;
 }
 
 export type ManifestErrorCode =
@@ -202,6 +209,17 @@ export function parseManifest(source: string): WidgetManifest {
     }
   }
 
+  let designSystem: boolean | undefined;
+  if (obj["designSystem"] !== undefined) {
+    if (typeof obj["designSystem"] !== "boolean") {
+      throw new ManifestError(
+        "invalid_shape",
+        'manifest "designSystem" must be true or false',
+      );
+    }
+    designSystem = obj["designSystem"];
+  }
+
   let config: WidgetConfigBlock | undefined;
   if (obj["config"] !== undefined) {
     const rawConfig = obj["config"];
@@ -219,5 +237,6 @@ export function parseManifest(source: string): WidgetManifest {
     size,
     ...(variables ? { variables } : {}),
     ...(config ? { config } : {}),
+    ...(designSystem !== undefined ? { designSystem } : {}),
   };
 }

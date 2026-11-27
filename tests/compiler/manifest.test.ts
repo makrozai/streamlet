@@ -211,4 +211,21 @@ describe("widget.json optional config block (T17b)", () => {
       expect(e.message).toContain(needle);
     }
   });
+
+  it("reads the optional designSystem flag (absent means on)", () => {
+    const base = { type: "custom", size: { width: 10, height: 10 } };
+    expect(parseManifest(JSON.stringify(base)).designSystem).toBeUndefined();
+    expect(parseManifest(JSON.stringify({ ...base, designSystem: true })).designSystem).toBe(true);
+    expect(parseManifest(JSON.stringify({ ...base, designSystem: false })).designSystem).toBe(false);
+  });
+
+  it("rejects a non-boolean designSystem flag", () => {
+    for (const designSystem of ["false", 0, null, {}, []]) {
+      const e = expectManifestError(
+        JSON.stringify({ type: "custom", size: { width: 10, height: 10 }, designSystem }),
+        "invalid_shape",
+      );
+      expect(e.message).toContain('"designSystem"');
+    }
+  });
 });

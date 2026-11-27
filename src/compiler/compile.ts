@@ -21,11 +21,24 @@
  */
 
 import { HOOK_EVENTS, getVariable } from "../catalog/variables.js";
+import {
+  DESIGN_SYSTEM_MOTION_CSS,
+  DESIGN_SYSTEM_PRIMITIVES_CSS,
+  DESIGN_SYSTEM_SPRITE,
+  DESIGN_SYSTEM_TOKENS_CSS,
+} from "./design-system-assets.js";
 import { scanHtml, scanTextSlots } from "./html-scan.js";
 import type { WidgetManifest, WidgetSize } from "./manifest.js";
 
 /** Marker the server replaces with the runtime bridge script at serve time. */
 export const BRIDGE_PLACEHOLDER = "<!--swc:bridge-->";
+
+/**
+ * Attribute identifying the injected design-system layer: three `<style>`
+ * blocks (`tokens`, `primitives`, `motion`) and the `sprite` `<svg>`. Present
+ * only when the manifest's `designSystem` is on (the default).
+ */
+export const DESIGN_SYSTEM_ATTR = "data-swc-design-system";
 
 export interface DesignFiles {
   /** index.html (required). */
@@ -310,14 +323,41 @@ export function compileWidget(input: CompileInput): CompileResult {
   const headAt = headIdx >= 0 ? headIdx : bodyIdx >= 0 ? bodyIdx : sourceHtml.length;
   const endAt = bodyIdx >= 0 ? bodyIdx : sourceHtml.length;
 
+  // Design system by default (manifest `designSystem`, absent = on): the token
+  // layer, then primitives, then motion — all BEFORE the design's own
+  // style.css so a design can override any `--mk-*` token — plus the registry
+  // sprite at the top of the body. `false` opts out byte-identically.
+  if (manifest.designSystem !== false) {
+    insertions.push({
+      at: headAt,
+      text: `<style ${DESIGN_SYSTEM_ATTR}="tokens">\n${DESIGN_SYSTEM_TOKENS_CSS}\n</style>\n`,
+    });
+    insertions.push({
+      at: headAt,
+      text: `<style ${DESIGN_SYSTEM_ATTR}="primitives">\n${DESIGN_SYSTEM_PRIMITIVES_CSS}\n</style>\n`,
+    });
+    insertions.push({
+      at: headAt,
+      text: `<style ${DESIGN_SYSTEM_ATTR}="motion">\n${DESIGN_SYSTEM_MOTION_CSS}\n</style>\n`,
+    });
+    const sprite = DESIGN_SYSTEM_SPRITE.replace(
+      /^<svg\b/,
+      `<svg ${DESIGN_SYSTEM_ATTR}="sprite"`,
+    );
+    const bodyOpen = /<body\b[^>]*>/i.exec(sourceHtml);
+    insertions.push({
+      at: bodyOpen ? bodyOpen.index + bodyOpen[0].length : headAt,
+      text: `\n${sprite}\n`,
+    });
+  }
+
   if (design.css) {
     assets.push("style.css");
     insertions.push({
       at: headAt,
       text: `<style data-swc-asset="style.css">\n${design.css}\n</style>\n`,
     });
-  }
-  insertions.push({
+  }  insertions.push({
     at: endAt,
     text: `<script type="application/json" id="swc-binding-table">${escapeScriptJson(
       JSON.stringify(bindingTable),

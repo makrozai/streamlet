@@ -85,6 +85,15 @@
           <button class="btn" id="import-folder-btn" type="button">Import design folder…</button>
           <button class="btn" id="import-builtin-btn" type="button">Pick a built-in…</button>
         </div>
+        <label class="check">
+          <input type="checkbox" id="design-system-toggle" checked />
+          <span>Apply the MakroZai design system</span>
+        </label>
+        <p class="note">
+          On by default: the design receives the <code>--mk-*</code> tokens,
+          glass primitives, motion classes and the icon sprite. Uncheck it when
+          the design already brings its own CSS. Applies on the next compile.
+        </p>
         <p class="note" id="design-status">No design loaded yet.</p>
         <p class="error" id="design-error" role="alert"></p>
 

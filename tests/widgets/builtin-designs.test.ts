@@ -111,6 +111,12 @@ describe("built-in widget packages (ported designs)", () => {
         expect(out.bindingTable.size).toEqual(pkg.size);
       });
 
+      it("opts out of the injected design system (the package inlines it)", () => {
+        const { manifest } = loadPackage(pkg.dir);
+        expect(manifest.designSystem).toBe(false);
+        expect(compilePackage(pkg.dir).html).not.toContain("data-swc-design-system");
+      });
+
       it("binds exactly the expected swc: ids", () => {
         const out = compilePackage(pkg.dir);
         expect(Object.keys(out.bindingTable.bindings).sort()).toEqual(

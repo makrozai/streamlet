@@ -1,5 +1,6 @@
 {
   "type": "goal-followers",
+  "designSystem": false,
   "size": { "width": 208, "height": 50 },
   "variables": [
     "swc:goal.followers.current",

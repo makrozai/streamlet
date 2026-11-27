@@ -26,6 +26,7 @@ import { KeywordMatcher } from "../src/projection/keyword-matcher.js";
 import type { StoredWidget } from "../src/server/widget-server.js";
 import {
   compileDesign,
+  designSystemEnabled,
   variableGuide,
   widgetTypeOptions,
   type DesignIssue,
@@ -118,6 +119,8 @@ interface ImportOutcome {
   canceled?: boolean;
   name?: string;
   files?: DesignFilesPayload;
+  /** Whether the loaded design applies the MakroZai design system. */
+  designSystem?: boolean;
   message?: string;
 }
 
@@ -209,7 +212,13 @@ export function registerIpc(deps: ShellIpcDeps): void {
     if (result.canceled || result.filePaths.length === 0) return { canceled: true, ok: false };
     const dir = result.filePaths[0] ?? "";
     try {
-      return { ok: true, name: basename(dir), files: readDesignFiles(dir) };
+      const files = readDesignFiles(dir);
+      return {
+        ok: true,
+        name: basename(dir),
+        files,
+        designSystem: designSystemEnabled(files.manifest),
+      };
     } catch (error) {
       return { ok: false, message: messageOf(error) };
     }
@@ -231,7 +240,13 @@ export function registerIpc(deps: ShellIpcDeps): void {
     if (!/^[A-Za-z0-9_-]+$/.test(name)) return { ok: false, message: "Unknown built-in design." };
     const dir = join(widgetsRoot, name);
     try {
-      return { ok: true, name, files: readDesignFiles(dir) };
+      const files = readDesignFiles(dir);
+      return {
+        ok: true,
+        name,
+        files,
+        designSystem: designSystemEnabled(files.manifest),
+      };
     } catch (error) {
       return { ok: false, message: messageOf(error) };
     }
@@ -242,6 +257,7 @@ export function registerIpc(deps: ShellIpcDeps): void {
       widgetId?: unknown;
       channelId?: unknown;
       files?: DesignSource;
+      designSystem?: unknown;
     };
     const widgetId = String(input.widgetId ?? "").trim();
     const channelId = String(input.channelId ?? "");
@@ -268,6 +284,11 @@ export function registerIpc(deps: ShellIpcDeps): void {
       instanceConfig: parseWidgetInstanceConfig(
         runtime.getSetting(widgetConfigSettingKey(widgetId)),
       ),
+      // The designer panel's "Apply MakroZai design system" toggle; absent
+      // keeps the design's manifest flag (default on).
+      ...(typeof input.designSystem === "boolean"
+        ? { designSystem: input.designSystem }
+        : {}),
     });
     if (!outcome.ok) return outcome;
     runtime.widgets.put(widgetId, { html: outcome.html, channelId });
@@ -324,14 +345,14 @@ export function registerIpc(deps: ShellIpcDeps): void {
   });
 
   ipc.handle("swc:saveWidgetConfig", (_event, payload) => {
-    const source =
-      typeof payload === "string"
-        ? { widgetId: payload }
-        : ((payload ?? {}) as {
-            widgetId?: unknown;
-            files?: DesignSource;
-            config?: WidgetConfigFormInput;
-          });
+    const source = (
+      typeof payload === "string" ? { widgetId: payload } : (payload ?? {})
+    ) as {
+      widgetId?: unknown;
+      files?: DesignSource;
+      config?: WidgetConfigFormInput;
+      designSystem?: unknown;
+    };
     const widgetId = String(source.widgetId ?? "");
     if (!/^[A-Za-z0-9_-]+$/.test(widgetId)) {
       return {
@@ -367,6 +388,9 @@ export function registerIpc(deps: ShellIpcDeps): void {
       widgetId,
       baseUrl: `http://localhost:${runtime.port() ?? DEFAULT_WIDGET_PORT}`,
       instanceConfig: form.config,
+      ...(typeof source.designSystem === "boolean"
+        ? { designSystem: source.designSystem }
+        : {}),
     });
     if (!outcome.ok) {
       return {

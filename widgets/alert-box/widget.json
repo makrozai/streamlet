@@ -1,5 +1,6 @@
 {
   "type": "alert-box",
+  "designSystem": false,
   "size": { "width": 480, "height": 160 },
   "variables": [
     "swc:on.follow",

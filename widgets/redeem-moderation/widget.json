@@ -1,5 +1,6 @@
 {
   "type": "redeem-moderation",
+  "designSystem": false,
   "size": { "width": 420, "height": 376 },
   "variables": [
     "swc:last_redeem.user",

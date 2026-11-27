@@ -58,6 +58,8 @@ export type DesignOutcome =
       html: string;
       bindingTable: BindingTable;
       assets: string[];
+      /** Whether the compiled output carries the design-system layer. */
+      designSystem: boolean;
       /** The config panel's text editor entries (`data-mk-text` slots). */
       textSlots: TextSlotEntry[];
       /** The goal the design drives, when it binds goal variables. */
@@ -68,6 +70,21 @@ export type DesignOutcome =
 /** The widget types the guided flow offers (14 pack types + custom). */
 export function widgetTypeOptions(): readonly WidgetType[] {
   return WIDGET_TYPES;
+}
+
+/**
+ * Whether a design applies the MakroZai design system: the manifest's
+ * `designSystem` flag, defaulting to true when it is absent, malformed or the
+ * manifest itself is unreadable (compile surfaces the real error inline).
+ */
+export function designSystemEnabled(manifestSource: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(manifestSource);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return true;
+    return (parsed as Record<string, unknown>)["designSystem"] !== false;
+  } catch {
+    return true;
+  }
 }
 
 /** Ordered variable guide with insertion guidance for one widget type. */
@@ -102,7 +119,17 @@ function issueFrom(error: unknown): DesignIssue {
  */
 export function compileDesign(
   source: DesignSource,
-  options: { widgetId: string; baseUrl: string; instanceConfig?: WidgetInstanceConfig },
+  options: {
+    widgetId: string;
+    baseUrl: string;
+    instanceConfig?: WidgetInstanceConfig;
+    /**
+     * Panel toggle override for the manifest's `designSystem` flag. Absent
+     * keeps the manifest (default on) — the panel only overrides what the
+     * owner changed.
+     */
+    designSystem?: boolean;
+  },
 ): DesignOutcome {
   if (source.html.trim() === "") {
     return {
@@ -116,7 +143,11 @@ export function compileDesign(
     };
   }
   try {
-    const manifest = parseManifest(source.manifest);
+    const parsed = parseManifest(source.manifest);
+    const manifest =
+      options.designSystem === undefined
+        ? parsed
+        : { ...parsed, designSystem: options.designSystem };
     const result = compileWidget({
       design: {
         html: source.html,
@@ -136,6 +167,7 @@ export function compileDesign(
       html: result.html,
       bindingTable: result.bindingTable,
       assets: result.assets,
+      designSystem: manifest.designSystem !== false,
       textSlots: textSlotEntries(source.html, manifest),
       ...(goal !== undefined ? { goal } : {}),
     };

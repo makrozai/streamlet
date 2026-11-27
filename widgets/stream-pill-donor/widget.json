@@ -1,5 +1,6 @@
 {
   "type": "pill-last-donor",
+  "designSystem": false,
   "size": { "width": 189, "height": 50 },
   "variables": ["swc:last_donor.name"],
   "config": {

@@ -201,6 +201,7 @@ async function onDesignLoaded(result, errorTarget) {
   }
   $(errorTarget).textContent = "";
   state.design = { name: result.name, files: result.files };
+  $("design-system-toggle").checked = result.designSystem !== false;
   $("design-status").textContent =
     `Loaded “${result.name}” — ${result.files.manifest ? "widget.json" : "no manifest"}, ` +
     `index.html, ${result.files.css ? "style.css" : "no css"}, ${result.files.js ? "widget.js" : "no js"}.`;
@@ -259,6 +260,7 @@ function initDesigner() {
       widgetId: $("widget-id").value.trim(),
       channelId: $("widget-channel").value,
       files: state.design.files,
+      designSystem: $("design-system-toggle").checked,
     });
     if (!result.ok) {
       for (const issue of result.issues) {
@@ -386,6 +388,7 @@ function initConfig() {
     const result = await api.saveWidgetConfig({
       widgetId: $("widget-id").value.trim(),
       files: state.design.files,
+      designSystem: $("design-system-toggle").checked,
       config: {
         goalTarget: $("config-goal-target").value,
         goalMode: $("config-goal-mode").value,

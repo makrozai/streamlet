@@ -6,6 +6,7 @@
   "description": "Local-first widget engine for OBS: connects streaming platforms, captures events and counters, and compiles HTML/CSS/JS designs into live widgets through the swc: variable catalog.",
   "scripts": {
     "build": "tsc -p tsconfig.electron.json && node scripts/copy-shell-assets.cjs",
+    "build:design-system": "node scripts/embed-design-system.mjs",
     "prestart": "npm run build",
     "start": "electron dist/electron/main.js",
     "check:entry": "electron scripts/check-entry-graph.cjs",
