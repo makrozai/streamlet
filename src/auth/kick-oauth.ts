@@ -135,7 +135,11 @@ export interface KickAuthorizationFlow {
   codeVerifier: string;
   /** Resolves after the callback + code exchange; typed errors on failure. */
   tokens: Promise<KickTokenSet>;
-  /** Abandons the pending flow (rejects `tokens` with KickOAuthAbortedError). */
+  /**
+   * Abandons the flow at ANY phase: rejects `tokens` with
+   * KickOAuthAbortedError and aborts an in-flight code exchange. A no-op
+   * once the outcome has settled.
+   */
   cancel(): void;
 }
 
@@ -151,7 +155,12 @@ function safeDescription(value: string | null): string | undefined {
 interface PendingFlow {
   state: string;
   codeVerifier: string;
+  /** The callback has been consumed (code path started or terminal error). */
   settled: boolean;
+  /** The tokens outcome has been delivered (resolve/reject fired once). */
+  done: boolean;
+  /** Cancels the in-flight code exchange when the flow is abandoned. */
+  controller: AbortController;
   resolve(tokens: KickTokenSet): void;
   reject(error: unknown): void;
 }
@@ -199,9 +208,10 @@ export class KickOAuth {
   beginFlow(): KickAuthorizationFlow {
     const options = this.#options;
     const previous = this.#pending;
-    if (previous !== undefined && !previous.settled) {
+    if (previous !== undefined && !previous.done) {
       previous.settled = true;
       previous.reject(new KickOAuthAbortedError());
+      previous.controller.abort();
     }
 
     const state = generateState();
@@ -229,12 +239,25 @@ export class KickOAuth {
     // A cancelled/aborted flow must never surface as an unhandled rejection.
     tokens.catch(() => {});
 
+    const controller = new AbortController();
     const pending: PendingFlow = {
       state,
       codeVerifier,
       settled: false,
-      resolve: resolveTokens,
-      reject: rejectTokens,
+      done: false,
+      controller,
+      resolve: (tokens) => {
+        if (pending.done) return;
+        pending.done = true;
+        if (this.#pending === pending) this.#pending = undefined;
+        resolveTokens(tokens);
+      },
+      reject: (error) => {
+        if (pending.done) return;
+        pending.done = true;
+        if (this.#pending === pending) this.#pending = undefined;
+        rejectTokens(error);
+      },
     };
     this.#pending = pending;
 
@@ -245,10 +268,11 @@ export class KickOAuth {
       codeVerifier,
       tokens,
       cancel: () => {
-        if (pending.settled) return;
-        pending.settled = true;
+        if (pending.done) return;
         if (this.#pending === pending) this.#pending = undefined;
+        pending.settled = true;
         pending.reject(new KickOAuthAbortedError());
+        pending.controller.abort();
       },
     };
   }
@@ -339,14 +363,17 @@ export class KickOAuth {
       return;
     }
 
-    // Verified state: consume the flow and exchange the code (PKCE).
+    // Verified state: consume the flow and exchange the code (PKCE). The
+    // exchange is cancelable: `cancel()` aborts the in-flight request. The
+    // pending record stays live until the outcome settles so a newer
+    // beginFlow() can supersede (and abort) a mid-exchange flow.
     pending.settled = true;
-    this.#pending = undefined;
     respond(200, SUCCESS_PAGE);
     void exchangeCode(this.#options, {
       code,
       redirectUri: this.redirectUri,
       codeVerifier: pending.codeVerifier,
+      signal: pending.controller.signal,
     }).then(pending.resolve, pending.reject);
   }
 }
@@ -417,6 +444,7 @@ function parseTokenSet(payload: unknown, now: () => number): KickTokenSet {
 async function requestToken(
   client: KickOAuthClientOptions,
   form: Record<string, string>,
+  signal?: AbortSignal,
 ): Promise<KickTokenSet> {
   if (!client.clientId) {
     throw new KickOAuthError("clientId is required (injected config; never defaulted)");
@@ -437,6 +465,7 @@ async function requestToken(
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body,
+      signal,
     });
   } catch (error) {
     throw new KickOAuthTokenError(0, "network_error", { cause: error });
@@ -456,7 +485,7 @@ async function requestToken(
 /** Exchanges an authorization code for tokens (PKCE, form-encoded). */
 export async function exchangeCode(
   client: KickOAuthClientOptions,
-  params: { code: string; redirectUri: string; codeVerifier: string },
+  params: { code: string; redirectUri: string; codeVerifier: string; signal?: AbortSignal },
 ): Promise<KickTokenSet> {
   const form: Record<string, string> = {
     grant_type: "authorization_code",
@@ -466,7 +495,7 @@ export async function exchangeCode(
     code_verifier: params.codeVerifier,
   };
   if (client.clientSecret) form["client_secret"] = client.clientSecret;
-  return requestToken(client, form);
+  return requestToken(client, form, params.signal);
 }
 
 /** Exchanges a refresh token for a fresh token set (form-encoded). */

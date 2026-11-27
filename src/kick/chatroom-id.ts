@@ -41,6 +41,8 @@ export interface HttpResponseLike {
 
 /** Minimal request init so POST clients (realtime auth) can share the type. */
 export interface RequestInitLike {
+  /** Optional abort signal for cancellable requests (flow cancel/supersede). */
+  signal?: AbortSignal;
   method?: string;
   headers?: Record<string, string>;
   body?: string;
