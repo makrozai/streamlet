@@ -258,7 +258,10 @@ function wallHarness(mirrorAttrs: Record<string, string>): WallHarness {
     },
     rowTexts(): string[] {
       return rows.childNodes
-        .filter((n): n is WallElement => n instanceof WallElement && n.className === "row")
+        .filter(
+          (n): n is WallElement =>
+            n instanceof WallElement && n.className.split(/\s+/).includes("row"),
+        )
         .map((row) => row.textContent);
     },
   };

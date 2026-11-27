@@ -1,50 +1,299 @@
-/* Reward redemption alerts + moderation log (T12) — watch desk: the pack
-   family's translucent bubble idiom split into an ephemeral redemption card
-   (reserved slot, pop entrance) over a moderation ledger. The latest-action
-   header derives its wording (permanent ban vs timeout) from the data
-   attributes in widget.js. Family contract kept: Poppins, badge 11px 600,
-   inset-only 3D relief, border 1.5px solid rgba(200, 138, 226, 0.75),
-   transparent OBS background. Palette is hardcoded design, never data. */
+/* Reward redemption alerts + moderation log (420x376). MakroZai design
+   system (T19). Self-contained stylesheet in four parts:
+   1. the --mk-* token layer (values pinned to design/mk-design-system.css),
+   2. the mk- primitives it composes (verbatim subset of design/mk-primitives.css),
+   3. the mk- motion it plays (verbatim subset of design/mk-motion.css),
+   4. layout-only rules; every value comes from the tokens.
+   tests/widgets/design-conformance.test.ts pins parts 1-3 to the canonical
+   sources. Widget size is frozen: 420x376. */
 
+/* ===== 1. Token layer (design/mk-design-system.css) ===== */
 :root {
-  /* Reference palette — part of the design, hardcoded (never data). */
-  --stream-primary: #c88ae2;
-  --stream-badge-bg: #c88ae2;
-  --stream-badge-text: #190a28;
-  --stream-text-color: #ffffff;
-  --stream-muted-color: #d7b3ef;
+  /* Brand ladder — the 5 official swatches (canonical). */
+  --mk-cream: #fffaca;
+  --mk-orchid: #eb99ff;
+  --mk-purple: #b342e8;
+  --mk-deep: #5e1d89;
+  --mk-abyss: #250d3a;
 
-  --stream-font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+  /* Derived neutrals + alpha steps (glass ingredients). */
+  --mk-white: #ffffff;
+  --mk-cream-72: rgba(255, 250, 202, 0.72);
+  --mk-cream-48: rgba(255, 250, 202, 0.48);
+  --mk-white-32: rgba(255, 255, 255, 0.32);
+  --mk-white-16: rgba(255, 255, 255, 0.16);
+  --mk-abyss-55: rgba(37, 13, 58, 0.55);
+  --mk-abyss-72: rgba(37, 13, 58, 0.72);
+  --mk-abyss-92: rgba(37, 13, 58, 0.92);
+  --mk-purple-22: rgba(179, 66, 232, 0.22);
+  --mk-purple-45: rgba(179, 66, 232, 0.45);
+  --mk-purple-75: rgba(179, 66, 232, 0.75);
+  --mk-orchid-20: rgba(235, 153, 255, 0.2);
+  --mk-orchid-55: rgba(235, 153, 255, 0.55);
+  --mk-orchid-85: rgba(235, 153, 255, 0.85);
 
-  /* Translucent multicapa 3D bubble background (family) */
-  --stream-pill-bubble-bg:
-    radial-gradient(ellipse 80% 40% at 50% 0%, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.06) 60%, transparent 100%),
-    radial-gradient(ellipse 85% 55% at 50% 105%, rgba(255, 255, 255, 0.16) 0%, rgba(224, 111, 244, 0.14) 35%, transparent 80%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(20, 10, 30, 0.22) 50%, rgba(10, 5, 20, 0.42) 100%);
+  /* Semantic layer — what widgets reference. */
+  --mk-accent: var(--mk-orchid);
+  --mk-accent-strong: var(--mk-purple);
+  --mk-accent-deep: var(--mk-deep);
+  --mk-text: var(--mk-cream);
+  --mk-text-muted: var(--mk-cream-72);
+  --mk-text-dim: var(--mk-cream-48);
+  --mk-on-accent: var(--mk-abyss);
+  --mk-tint: var(--mk-accent);
 
-  /* --stream-primary at 75% opacity (family spec value) */
-  --stream-pill-border: rgba(200, 138, 226, 0.75);
+  /* Event tint family (pack accents). */
+  --mk-tint-follow: #c88ae2;
+  --mk-tint-sub: #7ce7d4;
+  --mk-tint-gift: #ff8ac2;
+  --mk-tint-donation: #ffc857;
+  --mk-tint-redeem: #9d7bff;
+  --mk-tint-host: #6eb6ff;
 
-  --stream-text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  /* Glass surfaces — the multi-layer depth scale. */
+  --mk-surface-base: var(--mk-abyss);
+  --mk-surface-1: linear-gradient(180deg, var(--mk-white-16) 0%, var(--mk-abyss-55) 100%);
+  --mk-surface-2:
+    radial-gradient(ellipse 80% 40% at 50% 0%, var(--mk-white-32) 0%, var(--mk-white-16) 60%, transparent 100%),
+    radial-gradient(ellipse 85% 55% at 50% 105%, var(--mk-white-16) 0%, var(--mk-orchid-20) 35%, transparent 80%),
+    linear-gradient(180deg, var(--mk-white-16) 0%, var(--mk-abyss-55) 50%, var(--mk-abyss-72) 100%);
+  --mk-surface-3: linear-gradient(135deg, var(--mk-abyss-92) 0%, var(--mk-abyss-72) 100%);
+
+  /* Glass ingredients. */
+  --mk-glass-border-1: var(--mk-purple-22);
+  --mk-glass-border-2: var(--mk-purple-45);
+  --mk-glass-border-3: var(--mk-purple-75);
+  --mk-glass-highlight: var(--mk-white-32);
+  --mk-glass-sheen: var(--mk-white-16);
+  --mk-glass-blur-1: 6px;
+  --mk-glass-blur-2: 10px;
+  --mk-glass-blur-3: 16px;
+  --mk-glow: var(--mk-orchid-55);
+  --mk-glow-strong: var(--mk-orchid-85);
+
+  /* Radii. */
+  --mk-radius-xs: 6px;
+  --mk-radius-sm: 9px;
+  --mk-radius-md: 12px;
+  --mk-radius-lg: 18px;
+  --mk-radius-xl: 22px;
+  --mk-radius-full: 9999px;
+
+  /* Spacing scale (4px base). */
+  --mk-space-1: 4px;
+  --mk-space-2: 8px;
+  --mk-space-3: 12px;
+  --mk-space-4: 16px;
+  --mk-space-5: 20px;
+  --mk-space-6: 24px;
+  --mk-space-8: 32px;
+  --mk-space-10: 40px;
+
+  /* Typography (Poppins is the brand face). */
+  --mk-font: 'Poppins', system-ui, -apple-system, sans-serif;
+  --mk-weight-regular: 400;
+  --mk-weight-medium: 500;
+  --mk-weight-semibold: 600;
+  --mk-weight-bold: 700;
+  --mk-weight-extrabold: 800;
+  --mk-font-size-xs: 11px;
+  --mk-font-size-sm: 13px;
+  --mk-font-size-md: 15px;
+  --mk-font-size-lg: 18px;
+  --mk-font-size-xl: 22px;
+  --mk-font-size-2xl: 28px;
+  --mk-font-size-3xl: 36px;
+  --mk-leading-tight: 1.2;
+  --mk-leading-normal: 1.4;
+
+  /* Sizes. */
+  --mk-size-icon: 24px;
+  --mk-size-icon-sm: 16px;
+  --mk-size-pill-w: 189px;
+  --mk-size-pill-h: 50px;
+
+  /* Elevation (bubble relief lives in inset shadows). */
+  --mk-elev-1: inset 0 1px 1px var(--mk-white-16);
+  --mk-elev-2:
+    inset 0 1.5px 1px var(--mk-glass-highlight),
+    inset 0 -1.5px 3px var(--mk-orchid-20),
+    inset 0 0 10px var(--mk-abyss-55);
+  --mk-elev-3:
+    inset 0 1px 1px var(--mk-white-16),
+    0 24px 48px var(--mk-abyss-55);
+  --mk-text-shadow: 0 1px 2px var(--mk-abyss-55);
+
+  /* Motion. */
+  --mk-dur-instant: 90ms;
+  --mk-dur-fast: 140ms;
+  --mk-dur-base: 240ms;
+  --mk-dur-slow: 420ms;
+  --mk-dur-slower: 700ms;
+  --mk-dur-loop: 3000ms;
+  --mk-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --mk-ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --mk-ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
 }
 
+/* ===== 2. Primitives (verbatim subset of design/mk-primitives.css) ===== */
+.mk-glass {
+  position: relative;
+  box-sizing: border-box;
+  font-family: var(--mk-font);
+  color: var(--mk-text);
+}
+
+.mk-glass-2 {
+  background: var(--mk-surface-2);
+  border: 1.5px solid var(--mk-glass-border-2);
+  border-radius: var(--mk-radius-lg);
+  backdrop-filter: blur(var(--mk-glass-blur-2));
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur-2));
+  box-shadow: var(--mk-elev-2);
+}
+
+.mk-badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-xs);
+  font-weight: var(--mk-weight-semibold);
+  letter-spacing: normal;
+  text-transform: uppercase;
+  line-height: 1.25;
+  padding: 2.5px var(--mk-space-3);
+  border-radius: var(--mk-radius-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.mk-badge-purple {
+  background: var(--mk-orchid);
+  color: var(--mk-on-accent);
+}
+
+.mk-alert {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--mk-space-5);
+  padding: 0 var(--mk-space-6);
+  overflow: hidden;
+}
+
+.mk-alert-spine {
+  position: absolute;
+  left: 0;
+  top: var(--mk-space-5);
+  bottom: var(--mk-space-5);
+  width: 4px;
+  border-radius: var(--mk-radius-full);
+  background: linear-gradient(180deg, transparent, var(--mk-tint), transparent);
+}
+
+.mk-alert-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.mk-alert-title {
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-xl);
+  font-weight: var(--mk-weight-semibold);
+  line-height: var(--mk-leading-tight);
+  text-shadow: var(--mk-text-shadow);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mk-alert-sub {
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-sm);
+  color: var(--mk-text-muted);
+  line-height: var(--mk-leading-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mk-row {
+  display: flex;
+  align-items: center;
+  gap: var(--mk-space-3);
+  padding: var(--mk-space-2) var(--mk-space-3);
+  border-radius: var(--mk-radius-sm);
+}
+
+.mk-row-label {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mk-icon {
+  display: inline-flex;
+  flex: none;
+  width: var(--mk-size-icon);
+  height: var(--mk-size-icon);
+  color: var(--mk-tint);
+}
+
+.mk-icon-sm {
+  width: var(--mk-size-icon-sm);
+  height: var(--mk-size-icon-sm);
+}
+
+.mk-icon svg,
+svg.mk-icon {
+  width: 100%;
+  height: 100%;
+  display: block;
+  fill: currentColor;
+}
+
+/* ===== 3. Motion (verbatim subset of design/mk-motion.css) ===== */
+.swc-anim.mk-pop {
+  animation-name: mk-pop;
+  animation-duration: var(--mk-dur-slow);
+  animation-timing-function: var(--mk-ease-spring);
+  animation-fill-mode: both;
+}
+
+@keyframes mk-pop {
+  0% { transform: scale(0.95); }
+  50% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swc-anim.mk-pop {
+    animation: none;
+  }
+}
+
+/* ===== 4. Widget layout (frozen geometry; values from the tokens) ===== */
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
-/* OBS Browser Source page: transparent. */
+html,
 body {
   background: transparent;
-  padding: 12px;
-  font-family: var(--stream-font-family);
+  overflow: hidden;
+  font-family: var(--mk-font);
 }
 
 .stage {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--mk-space-3);
   width: 396px;
 }
 
@@ -53,153 +302,61 @@ body {
    ========================================================================== */
 
 .alert {
-  display: flex;
+  --mk-tint: var(--mk-tint-redeem);
   align-items: stretch;
-  justify-content: space-between;
-  gap: 12px;
   height: 108px;
-  padding: 12px 16px;
-  background: var(--stream-pill-bubble-bg);
-  border: 1.5px solid var(--stream-pill-border);
-  border-radius: 14px;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.45),
-    inset 0 -1.5px 3px rgba(224, 111, 244, 0.20),
-    inset 0 0 12px rgba(0, 0, 0, 0.35);
-  user-select: none;
-  overflow: hidden;
+  padding: var(--mk-space-3) var(--mk-space-4);
   /* Space stays reserved while idle so the ledger never jumps; the fade-out
      finishes before visibility flips. */
   visibility: hidden;
   opacity: 0;
-  transition: opacity 0.4s ease, visibility 0s linear 0.4s;
+  transition: opacity var(--mk-dur-base) var(--mk-ease-out), visibility 0s linear var(--mk-dur-base);
 }
 
 .alert.is-active {
   visibility: visible;
   opacity: 1;
-  transition: opacity 0.4s ease, visibility 0s linear 0s;
-}
-
-/* Pop entrance: the bridge restarts this via class remove -> forced reflow
-   -> add on each redeem hook (transform/opacity only). */
-.alert.swc-anim {
-  animation: redeemPop 0.5s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes redeemPop {
-  0% {
-    opacity: 0;
-    transform: translateY(8px) scale(0.97);
-  }
-
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .alert {
-    transition: none;
-  }
-
-  .alert.swc-anim {
-    animation: none;
-  }
-}
-
-.alert-copy {
-  flex: 1;
-  min-width: 0;
-  line-height: 1.25;
+  transition: opacity var(--mk-dur-base) var(--mk-ease-out), visibility 0s linear 0s;
 }
 
 .alert-kicker {
-  color: var(--stream-muted-color);
-  font-size: 11px;
-  font-weight: 400;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  margin-bottom: var(--mk-space-1);
 }
 
 .alert-user {
-  margin-top: 2px;
-  color: var(--stream-primary);
-  font-size: 15px;
-  font-weight: 600;
-  text-shadow: var(--stream-text-shadow);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.alert-reward {
-  margin-top: 2px;
-  color: var(--stream-text-color);
-  font-size: 13px;
-  font-weight: 400;
-  text-shadow: var(--stream-text-shadow);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  max-width: 260px;
 }
 
 .alert-reward .reward-name {
-  font-weight: 600;
+  font-weight: var(--mk-weight-semibold);
+  color: var(--mk-text);
 }
 
 .alert-reward .cost {
-  margin-left: 8px;
-  color: var(--stream-muted-color);
-  font-size: 11px;
+  margin-left: var(--mk-space-2);
+  font-size: var(--mk-font-size-xs);
   font-variant-numeric: tabular-nums;
 }
 
 .alert-reward .num {
-  font-weight: 600;
-}
-
-.line-input {
-  margin-top: 3px;
-  color: var(--stream-muted-color);
-  font-size: 11px;
-  font-style: italic;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-weight: var(--mk-weight-semibold);
+  color: var(--mk-tint);
 }
 
 .alert-side {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
-  flex-shrink: 0;
+  gap: var(--mk-space-2);
+  flex: none;
 }
 
-.chip {
-  font-family: var(--stream-font-family);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.25;
-  padding: 2.5px 12px;
-  border-radius: 9px;
-  white-space: nowrap;
-}
-
-.chip-status {
-  background-color: var(--stream-badge-bg);
-  color: var(--stream-badge-text);
-}
-
-.alert-side .ts {
-  color: var(--stream-muted-color);
-  font-size: 11px;
+.ts {
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-xs);
+  color: var(--mk-text-dim);
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  text-shadow: var(--mk-text-shadow);
 }
 
 /* Optional lines and chips: only present when their data mirror has a value. */
@@ -208,30 +365,27 @@ body {
   display: none;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .alert,
+  .alert.is-active {
+    transition: none;
+  }
+}
+
 /* ==========================================================================
    Moderation ledger — latest action header over the recent rows
    ========================================================================== */
 
 .mod {
-  padding: 12px 16px 10px;
-  background: var(--stream-pill-bubble-bg);
-  border: 1.5px solid var(--stream-pill-border);
-  border-radius: 14px;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.45),
-    inset 0 -1.5px 3px rgba(224, 111, 244, 0.20),
-    inset 0 0 12px rgba(0, 0, 0, 0.35);
-  user-select: none;
+  padding: var(--mk-space-3) var(--mk-space-4) var(--mk-space-2);
 }
 
 .mod-head {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid rgba(200, 138, 226, 0.28);
+  gap: var(--mk-space-2);
+  padding-bottom: var(--mk-space-2);
+  border-bottom: 1px solid var(--mk-purple-22);
 }
 
 /* No moderation action yet: the header steps aside. */
@@ -240,22 +394,10 @@ body {
 }
 
 .mod-glyph {
-  flex-shrink: 0;
-  width: 24px;
-  height: 24px;
-  display: flex;
+  flex: none;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 9999px;
-  background: rgba(200, 138, 226, 0.18);
-  border: 1px solid rgba(200, 138, 226, 0.55);
-}
-
-.mod-glyph svg {
-  width: 14px;
-  height: 14px;
-  fill: var(--stream-primary);
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
 }
 
 /* Clock by default (timeout); permanent bans swap to the shield. */
@@ -264,7 +406,7 @@ body {
 }
 
 .mod-head.is-permanent .glyph-shield {
-  display: block;
+  display: inline-flex;
 }
 
 .mod-head.is-permanent .glyph-clock {
@@ -277,37 +419,53 @@ body {
 }
 
 .mod-line {
-  color: var(--stream-text-color);
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 1.3;
-  text-shadow: var(--stream-text-shadow);
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-sm);
+  line-height: var(--mk-leading-normal);
+  text-shadow: var(--mk-text-shadow);
   overflow-wrap: break-word;
 }
 
 .mod-user {
-  color: var(--stream-primary);
-  font-weight: 600;
+  color: var(--mk-tint);
+  font-weight: var(--mk-weight-semibold);
 }
 
-/* The action wording and length are derived by widget.js (permanent vs
-   timeout, minutes). */
+/* Verb wording lives in config-managed slots; the head classes pick one. */
+.verb-timeout {
+  display: none;
+}
+
+.mod-head.is-timeout .verb-permanent {
+  display: none;
+}
+
+.mod-head.is-timeout .verb-timeout {
+  display: inline;
+}
+
+.mod-head.is-permanent .verb-timeout {
+  display: none;
+}
+
+/* The action length is derived by widget.js (minutes). */
 .mod-dur {
-  color: var(--stream-muted-color);
-  font-size: 11px;
-  font-weight: 600;
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-xs);
+  font-weight: var(--mk-weight-semibold);
+  color: var(--mk-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .mod-sub {
-  margin-top: 2px;
+  margin-top: var(--mk-space-1);
   display: flex;
   align-items: baseline;
-  gap: 10px;
-  color: var(--stream-muted-color);
-  font-size: 11px;
-  font-weight: 400;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  gap: var(--mk-space-2);
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-xs);
+  color: var(--mk-text-muted);
+  text-shadow: var(--mk-text-shadow);
   font-variant-numeric: tabular-nums;
 }
 
@@ -318,20 +476,20 @@ body {
 }
 
 .mod-mod {
-  color: var(--stream-text-color);
-  font-weight: 600;
+  color: var(--mk-text);
+  font-weight: var(--mk-weight-semibold);
 }
 
-.mod-until:empty {
+.mod-until.is-empty {
   display: none;
 }
 
 .line-reason {
-  margin-top: 3px;
-  color: var(--stream-muted-color);
-  font-size: 11px;
-  font-style: italic;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  margin-top: var(--mk-space-1);
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-xs);
+  color: var(--mk-text-muted);
+  text-shadow: var(--mk-text-shadow);
   overflow-wrap: break-word;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -345,27 +503,25 @@ body {
 }
 
 .mod-title {
-  margin-top: 10px;
-  color: var(--stream-muted-color);
-  font-size: 11px;
-  font-weight: 600;
+  margin-top: var(--mk-space-2);
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-xs);
+  font-weight: var(--mk-weight-semibold);
+  color: var(--mk-text-muted);
   text-transform: uppercase;
   letter-spacing: normal;
 }
 
 .rows {
   list-style: none;
-  margin-top: 6px;
+  margin-top: var(--mk-space-1);
 }
 
 .row {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 5px 0;
-  border-bottom: 1px solid rgba(200, 138, 226, 0.16);
-  font-size: 12px;
-  line-height: 1.35;
+  border-bottom: 1px solid var(--mk-purple-22);
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-sm);
+  line-height: var(--mk-leading-normal);
 }
 
 .row:last-child {
@@ -377,22 +533,11 @@ body {
 }
 
 .row-user {
-  flex-shrink: 0;
+  flex: none;
   max-width: 38%;
-  color: var(--stream-primary);
-  font-weight: 600;
-  text-shadow: var(--stream-text-shadow);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.row-reason {
-  flex: 1;
-  min-width: 0;
-  color: var(--stream-text-color);
-  font-weight: 400;
-  text-shadow: var(--stream-text-shadow);
+  color: var(--mk-tint);
+  font-weight: var(--mk-weight-semibold);
+  text-shadow: var(--mk-text-shadow);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -403,11 +548,7 @@ body {
 }
 
 .row .ts {
-  flex-shrink: 0;
-  color: var(--stream-muted-color);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  flex: none;
 }
 
 time[data-swc-at=""] {

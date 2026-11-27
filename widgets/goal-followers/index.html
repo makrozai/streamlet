@@ -4,107 +4,96 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Goal bar — followers</title>
-  <!-- Poppins per the pixel-perfect spec (badge 11px 600, text 15px 400). -->
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+  <!-- Poppins is the brand face (design-system manual §2.8). -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
-  <!-- meta-seguidores layout port: pill + vertical progress capsule on the right
-       (the capsule fills bottom-up, like meta-seguidores.html). -->
-  <div class="stream-goal-wrapper">
-    <div class="stream-pill">
-      <div class="pill-badge">META DE SEGUIDORES</div>
-      <div class="pill-icon">
-        <!-- 3D bookmark icon, inlined from assets/icons/svg/meta-seguidores.svg -->
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 29" width="24" height="29" fill="none">
-          <defs>
-            <filter id="meta-shadow" x="-30%" y="-20%" width="160%" height="150%">
-              <feDropShadow dx="0" dy="1.4" stdDeviation="1.0" flood-color="#730e8c" flood-opacity="0.4"/>
-            </filter>
-            <linearGradient id="meta-body-grad" x1="0.1" y1="0" x2="0.9" y2="1">
-              <stop offset="0%" stop-color="#fccefc"/>
-              <stop offset="22%" stop-color="#f4a7fb"/>
-              <stop offset="65%" stop-color="#e06ff4"/>
-              <stop offset="100%" stop-color="#b835d6"/>
-            </linearGradient>
-            <radialGradient id="meta-light-glow" cx="30%" cy="22%" r="75%">
-              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.55"/>
-              <stop offset="45%" stop-color="#fbaefc" stop-opacity="0.15"/>
-              <stop offset="100%" stop-color="#931ab7" stop-opacity="0.3"/>
-            </radialGradient>
-            <linearGradient id="meta-specular-top" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
-              <stop offset="60%" stop-color="#ffffff" stop-opacity="0.75"/>
-              <stop offset="100%" stop-color="#fce4fc" stop-opacity="0.1"/>
-            </linearGradient>
-            <linearGradient id="meta-specular-left" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
-              <stop offset="45%" stop-color="#ffffff" stop-opacity="0.5"/>
-              <stop offset="90%" stop-color="#ffffff" stop-opacity="0"/>
-            </linearGradient>
-          </defs>
-          <path d="M 4.2 0.8
-                   C 1.8 0.8 0.6 2.0 0.6 4.4
-                   L 0.6 25.0
-                   C 0.6 26.4 1.8 27.5 3.0 26.8
-                   L 10.8 21.6
-                   C 11.5 21.1 12.5 21.1 13.2 21.6
-                   L 21.0 26.8
-                   C 22.2 27.5 23.4 26.4 23.4 25.0
-                   L 23.4 4.4
-                   C 23.4 2.0 22.2 0.8 19.8 0.8
-                   Z"
-                fill="url(#meta-body-grad)"
-                filter="url(#meta-shadow)"/>
-          <path d="M 4.2 0.8
-                   C 1.8 0.8 0.6 2.0 0.6 4.4
-                   L 0.6 25.0
-                   C 0.6 26.4 1.8 27.5 3.0 26.8
-                   L 10.8 21.6
-                   C 11.5 21.1 12.5 21.1 13.2 21.6
-                   L 21.0 26.8
-                   C 22.2 27.5 23.4 26.4 23.4 25.0
-                   L 23.4 4.4
-                   C 23.4 2.0 22.2 0.8 19.8 0.8
-                   Z"
-                fill="url(#meta-light-glow)"/>
-          <rect x="3.8" y="1.5" width="15.5" height="1.6" rx="0.8" fill="url(#meta-specular-top)"/>
-          <rect x="1.5" y="3.6" width="1.6" height="16.5" rx="0.8" fill="url(#meta-specular-left)"/>
-          <ellipse cx="3.8" cy="3.5" rx="1.6" ry="1.4" fill="#ffffff" opacity="0.9"/>
-          <path d="M 2.8 26.5 L 11.2 21.0 C 11.7 20.7 12.3 20.7 12.8 21.0 L 21.2 26.5"
-                stroke="#8b18a8" stroke-width="0.8" stroke-linecap="round" fill="none" opacity="0.45"/>
-        </svg>
-      </div>
-      <div class="pill-text">{{swc:goal.followers.current}} / {{swc:goal.followers.target}}</div>
-      <div class="pill-sparkles">
-        <!-- Twin neon sparkles, inlined from assets/icons/svg/sparkles.svg -->
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none">
-          <defs>
-            <linearGradient id="spk-direct-grad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#ffffff"/>
-              <stop offset="35%" stop-color="#fdf4ff"/>
-              <stop offset="70%" stop-color="#f472b6"/>
-              <stop offset="100%" stop-color="#c084fc"/>
-            </linearGradient>
-            <filter id="spk-glow-filter" x="-30%" y="-30%" width="160%" height="160%">
-              <feDropShadow dx="0" dy="0" stdDeviation="1.5" flood-color="#e879f9" flood-opacity="0.9"/>
-              <feDropShadow dx="0" dy="0" stdDeviation="0.8" flood-color="#ffffff" flood-opacity="0.8"/>
-            </filter>
-          </defs>
-          <g filter="url(#spk-glow-filter)">
-            <path d="M 9.5 6.0 Q 9.5 13.0 16.5 13.0 Q 9.5 13.0 9.5 20.0 Q 9.5 13.0 2.5 13.0 Q 9.5 13.0 9.5 6.0 Z" fill="url(#spk-direct-grad)"/>
-            <circle cx="9.5" cy="13.0" r="1.6" fill="#ffffff"/>
-            <path d="M 18.0 2.0 Q 18.0 6.5 22.5 6.5 Q 18.0 6.5 18.0 11.0 Q 18.0 6.5 13.5 6.5 Q 18.0 6.5 18.0 2.0 Z" fill="url(#spk-direct-grad)"/>
-            <circle cx="18.0" cy="6.5" r="1.1" fill="#ffffff"/>
-          </g>
-        </svg>
-      </div>
-    </div>
+  <!-- Registry icon sprite (design/icons/mk-icons.svg, inlined: self-contained). -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="mk-i-paw" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <ellipse cx="5.4" cy="10.6" rx="2.5" ry="3.2"/>
+  <ellipse cx="9.9" cy="6.9" rx="2.7" ry="3.5"/>
+  <ellipse cx="16.3" cy="6.9" rx="2.7" ry="3.5"/>
+  <ellipse cx="20.4" cy="11.2" rx="2.4" ry="3"/>
+  <path d="M13.2 11.4c3.6 0 6.4 2.6 6.4 5.6 0 2.5-2.2 4-4.5 3.6-.9-.2-1.5-.1-2.1.3-.8.6-1.8.9-2.9.6-2.5-.6-4.1-2.5-4.1-4.6 0-3 2.6-5.5 7.2-5.5z"/>
+  </symbol>
+    <symbol id="mk-i-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 2.4 14.9 9l6.6.9-4.8 4.6 1.2 6.6-5.9-3.2-5.9 3.2 1.2-6.6L2.5 9.9 9.1 9z"/>
+  </symbol>
+    <symbol id="mk-i-gift" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path fill-rule="evenodd" d="M4 10.6h16a1.6 1.6 0 0 1 1.6 1.6v7.8a2.6 2.6 0 0 1-2.6 2.6H5a2.6 2.6 0 0 1-2.6-2.6v-7.8A1.6 1.6 0 0 1 4 10.6zm7.1 0h1.8v12h-1.8zM2.6 5.4c0-.8.7-1.5 1.5-1.5h5.5c.7 0 1.3.3 1.7.8l.7.9.7-.9c.4-.5 1-.8 1.7-.8h5.5c.8 0 1.5.7 1.5 1.5v3.7H2.6z"/>
+  </symbol>
+    <symbol id="mk-i-bolt" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M13.6 2 5.4 13.4h4.3L8.9 22l8.7-11.6h-4.6z"/>
+  </symbol>
+    <symbol id="mk-i-gem" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M7.2 3.5h9.6l4.2 5.2L12 20.9 3 8.7z"/>
+  </symbol>
+    <symbol id="mk-i-heart" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 21.2c-.4 0-.8-.1-1.2-.4C7 18.5 3 15 3 10.5A5 5 0 0 1 7.9 5.4c1.7 0 3.2.9 4.1 2.2.9-1.3 2.4-2.2 4.1-2.2A5 5 0 0 1 21 10.5c0 4.5-4 8-7.8 10.3-.4.3-.8.4-1.2.4z"/>
+  </symbol>
+    <symbol id="mk-i-ticket" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path fill-rule="evenodd" d="M4.6 5.6h14.8a2 2 0 0 1 2 2v1.3a2.6 2.6 0 0 0 0 5.2v1.3a2 2 0 0 1-2 2H4.6a2 2 0 0 1-2-2v-1.3a2.6 2.6 0 0 0 0-5.2V7.6a2 2 0 0 1 2-2zm7.4 3.2v6.4h1.6V8.8z"/>
+  </symbol>
+    <symbol id="mk-i-megaphone" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M20.6 3.6v16.8l-8.2-4.1H5.5A2.5 2.5 0 0 1 3 13.8v-3.6a2.5 2.5 0 0 1 2.5-2.5h6.9z"/>
+  <rect x="5.8" y="15.2" width="3.2" height="6.4" rx="1.4"/>
+  </symbol>
+    <symbol id="mk-i-shield" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 2 3.8 5.4v5.8c0 5.4 3.5 9.1 8.2 10.8 4.7-1.7 8.2-5.4 8.2-10.8V5.4z"/>
+  </symbol>
+    <symbol id="mk-i-user" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="12" cy="7.6" r="4.1"/>
+  <path d="M4.4 20.6c0-3.8 3.4-6.2 7.6-6.2s7.6 2.4 7.6 6.2v.6H4.4z"/>
+  </symbol>
+    <symbol id="mk-i-user-slash" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="12" cy="7.6" r="4.1"/>
+  <path d="M4.4 20.6c0-3.8 3.4-6.2 7.6-6.2s7.6 2.4 7.6 6.2v.6H4.4z"/>
+  <rect x="1.8" y="10.9" width="20.4" height="2.2" rx="1.1" transform="rotate(-45 12 12)"/>
+  </symbol>
+    <symbol id="mk-i-chat" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M5 3h14a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5h-8.7l-5 3.9.9-3.9H5A2.5 2.5 0 0 1 2.5 14.5v-9A2.5 2.5 0 0 1 5 3z"/>
+  </symbol>
+    <symbol id="mk-i-poll" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <rect x="3" y="4.2" width="18" height="4.2" rx="2.1"/>
+  <rect x="3" y="10.6" width="12.6" height="4.2" rx="2.1"/>
+  <rect x="3" y="17" width="7.6" height="4.2" rx="2.1"/>
+  </symbol>
+    <symbol id="mk-i-pin" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M14.2 2.2 21.8 9.8l-1.4 1.4-1-.2-3.2 3.2.3 2.2-1.4 1.4-3.7-3.7-4.4 4.4-.9-.9 4.4-4.4-3.7-3.7 1.4-1.4 2.2.3 3.2-3.2-.2-1z"/>
+  </symbol>
+    <symbol id="mk-i-medal" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M8.6 2 5.7 8.6 9 10.4 10.6 6.9h2.8L15 10.4l3.3-1.8L15.4 2z"/>
+  <circle cx="12" cy="15.4" r="5.7"/>
+  </symbol>
+    <symbol id="mk-i-flame" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 1.8c.4 2.3-.4 3.9-1.6 5.3-1.3 1.5-3.4 3.2-3.4 6.2a5 5 0 0 0 10 0c0-1.7-.6-3.1-1.5-4.4.2.9-.1 1.7-.6 2.2-.2-2.6-.8-6.4-2.9-9.3z"/>
+  </symbol>
+    <symbol id="mk-i-eye" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path fill-rule="evenodd" d="M12 4.4c4.9 0 8.9 4 10 7.6-1.1 3.6-5.1 7.6-10 7.6S3.1 15.6 2 12c1.1-3.6 5.1-7.6 10-7.6zm0 3.1a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/>
+  <circle cx="12" cy="12" r="2.4"/>
+  </symbol>
+    <symbol id="mk-i-clock" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path fill-rule="evenodd" d="M12 2.6a9.4 9.4 0 1 0 0 18.8 9.4 9.4 0 0 0 0-18.8zm0 2a7.4 7.4 0 1 1 0 14.8 7.4 7.4 0 0 1 0-14.8z"/>
+  <path d="M11 6.4h2v6.2h4.4v2H11z"/>
+  </symbol>
+    <symbol id="mk-i-moon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M20.6 14.7A8.7 8.7 0 0 1 9.3 3.4 8.8 8.8 0 1 0 20.6 14.7z"/>
+  </symbol>
+  </svg>
 
-    <!-- Vertical glass capsule; the fill's size is live data: the percent is
-         bound in the inline style attribute (percent unit), growing
-         bottom-up exactly like meta-seguidores.html's `height` fill. -->
-    <div class="goal-progress-bar">
-      <div class="goal-progress-fill" style="height: {{swc:goal.followers.percent}}%"></div>
+  <!-- meta-seguidores layout: mk-pill (189x50) + mk-progress-v capsule beside
+       it. The progress track binds the live percent as the unitless
+       --mk-progress-value (manual §5); the fill scales with transform. -->
+  <div class="goal">
+    <div class="mk-pill">
+      <span class="mk-badge mk-badge-purple mk-badge-overhang" data-mk-text="badgeText">META DE SEGUIDORES</span>
+      <span class="mk-pill-icon"><svg class="mk-icon"><use href="#mk-i-paw"/></svg></span>
+      <span class="mk-pill-text">{{swc:goal.followers.current}} / {{swc:goal.followers.target}}</span>
+      <span class="pill-sparkle mk-twinkle" aria-hidden="true"><svg class="mk-icon mk-icon-sm"><use href="#mk-i-star"/></svg></span>
+    </div>
+    <div class="mk-progress mk-progress-v" style="--mk-progress-value: {{swc:goal.followers.percent}}">
+      <div class="mk-progress-fill"></div>
     </div>
   </div>
 </body>

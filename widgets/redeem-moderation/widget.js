@@ -49,17 +49,19 @@
   function refreshHead() {
     var head = root.querySelector(".mod-head");
     if (!head) return;
+    // The verb wording lives in config-managed slots: the is-permanent /
+    // is-timeout classes pick which slot shows (CSS only, no text writes).
     var isPermanent = head.getAttribute("data-permanent") === "true";
     head.classList.toggle("is-permanent", isPermanent);
     head.classList.toggle("is-timeout", !isPermanent);
-    var verb = head.querySelector(".mod-verb");
-    if (verb) verb.textContent = isPermanent ? "permanently banned" : "timed out";
     var dur = head.querySelector(".mod-dur");
     if (dur) dur.textContent = isPermanent ? "" : fmtMinutes(head.getAttribute("data-duration"));
     var until = head.querySelector(".mod-until");
     if (until) {
       var end = fmtTime(head.getAttribute("data-expires"));
-      until.textContent = end === "" ? "" : "until " + end;
+      var time = until.querySelector(".mod-until-time");
+      if (time) time.textContent = end;
+      until.classList.toggle("is-empty", end === "");
     }
   }
 

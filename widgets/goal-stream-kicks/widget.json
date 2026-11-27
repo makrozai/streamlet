@@ -6,5 +6,12 @@
     "swc:goal.kicks.target",
     "swc:goal.kicks.percent",
     "swc:goal.kicks.remaining"
-  ]
+  ],
+  "config": {
+    "texts": {
+      "badgeText": { "label": "Badge text", "default": "STREAM KICKS GOAL" },
+      "remainingLabel": { "label": "Remaining-line label", "default": "to go" }
+    },
+    "goal": { "target": 100, "mode": "total" }
+  }
 }

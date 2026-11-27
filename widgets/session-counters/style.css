@@ -1,113 +1,277 @@
-/* Stream session counters — a stat strip with one bold moment: the Kicks
-   cell borrows the goal bar's gradient (#f5d0fe to #e879f9 to #c084fc) while
-   the rest stays quiet. Palette (hardcoded, the pack's lavender accent
-   language): glass #160f29, hairline rgba(200,138,226,0.22), ink #f6f2ff,
-   muted #bcaad8, lavender #c88ae2. Type: Poppins (400/600/700) with
-   system-ui fallback. Motion: only the per-event pop on transform/opacity. */
+/* Stream session counters (1280x210). MakroZai design system (T19).
+   Self-contained stylesheet in four parts:
+   1. the --mk-* token layer (values pinned to design/mk-design-system.css),
+   2. the mk- primitives it composes (verbatim subset of design/mk-primitives.css),
+   3. the mk- motion it plays (verbatim subset of design/mk-motion.css),
+   4. layout-only rules; every value comes from the tokens.
+   tests/widgets/design-conformance.test.ts pins parts 1-3 to the canonical
+   sources. Widget size is frozen: 1280x210. */
 
+/* ===== 1. Token layer (design/mk-design-system.css) ===== */
+:root {
+  /* Brand ladder — the 5 official swatches (canonical). */
+  --mk-cream: #fffaca;
+  --mk-orchid: #eb99ff;
+  --mk-purple: #b342e8;
+  --mk-deep: #5e1d89;
+  --mk-abyss: #250d3a;
+
+  /* Derived neutrals + alpha steps (glass ingredients). */
+  --mk-white: #ffffff;
+  --mk-cream-72: rgba(255, 250, 202, 0.72);
+  --mk-cream-48: rgba(255, 250, 202, 0.48);
+  --mk-white-32: rgba(255, 255, 255, 0.32);
+  --mk-white-16: rgba(255, 255, 255, 0.16);
+  --mk-abyss-55: rgba(37, 13, 58, 0.55);
+  --mk-abyss-72: rgba(37, 13, 58, 0.72);
+  --mk-abyss-92: rgba(37, 13, 58, 0.92);
+  --mk-purple-22: rgba(179, 66, 232, 0.22);
+  --mk-purple-45: rgba(179, 66, 232, 0.45);
+  --mk-purple-75: rgba(179, 66, 232, 0.75);
+  --mk-orchid-20: rgba(235, 153, 255, 0.2);
+  --mk-orchid-55: rgba(235, 153, 255, 0.55);
+  --mk-orchid-85: rgba(235, 153, 255, 0.85);
+
+  /* Semantic layer — what widgets reference. */
+  --mk-accent: var(--mk-orchid);
+  --mk-accent-strong: var(--mk-purple);
+  --mk-accent-deep: var(--mk-deep);
+  --mk-text: var(--mk-cream);
+  --mk-text-muted: var(--mk-cream-72);
+  --mk-text-dim: var(--mk-cream-48);
+  --mk-on-accent: var(--mk-abyss);
+  --mk-tint: var(--mk-accent);
+
+  /* Event tint family (pack accents). */
+  --mk-tint-follow: #c88ae2;
+  --mk-tint-sub: #7ce7d4;
+  --mk-tint-gift: #ff8ac2;
+  --mk-tint-donation: #ffc857;
+  --mk-tint-redeem: #9d7bff;
+  --mk-tint-host: #6eb6ff;
+
+  /* Glass surfaces — the multi-layer depth scale. */
+  --mk-surface-base: var(--mk-abyss);
+  --mk-surface-1: linear-gradient(180deg, var(--mk-white-16) 0%, var(--mk-abyss-55) 100%);
+  --mk-surface-2:
+    radial-gradient(ellipse 80% 40% at 50% 0%, var(--mk-white-32) 0%, var(--mk-white-16) 60%, transparent 100%),
+    radial-gradient(ellipse 85% 55% at 50% 105%, var(--mk-white-16) 0%, var(--mk-orchid-20) 35%, transparent 80%),
+    linear-gradient(180deg, var(--mk-white-16) 0%, var(--mk-abyss-55) 50%, var(--mk-abyss-72) 100%);
+  --mk-surface-3: linear-gradient(135deg, var(--mk-abyss-92) 0%, var(--mk-abyss-72) 100%);
+
+  /* Glass ingredients. */
+  --mk-glass-border-1: var(--mk-purple-22);
+  --mk-glass-border-2: var(--mk-purple-45);
+  --mk-glass-border-3: var(--mk-purple-75);
+  --mk-glass-highlight: var(--mk-white-32);
+  --mk-glass-sheen: var(--mk-white-16);
+  --mk-glass-blur-1: 6px;
+  --mk-glass-blur-2: 10px;
+  --mk-glass-blur-3: 16px;
+  --mk-glow: var(--mk-orchid-55);
+  --mk-glow-strong: var(--mk-orchid-85);
+
+  /* Radii. */
+  --mk-radius-xs: 6px;
+  --mk-radius-sm: 9px;
+  --mk-radius-md: 12px;
+  --mk-radius-lg: 18px;
+  --mk-radius-xl: 22px;
+  --mk-radius-full: 9999px;
+
+  /* Spacing scale (4px base). */
+  --mk-space-1: 4px;
+  --mk-space-2: 8px;
+  --mk-space-3: 12px;
+  --mk-space-4: 16px;
+  --mk-space-5: 20px;
+  --mk-space-6: 24px;
+  --mk-space-8: 32px;
+  --mk-space-10: 40px;
+
+  /* Typography (Poppins is the brand face). */
+  --mk-font: 'Poppins', system-ui, -apple-system, sans-serif;
+  --mk-weight-regular: 400;
+  --mk-weight-medium: 500;
+  --mk-weight-semibold: 600;
+  --mk-weight-bold: 700;
+  --mk-weight-extrabold: 800;
+  --mk-font-size-xs: 11px;
+  --mk-font-size-sm: 13px;
+  --mk-font-size-md: 15px;
+  --mk-font-size-lg: 18px;
+  --mk-font-size-xl: 22px;
+  --mk-font-size-2xl: 28px;
+  --mk-font-size-3xl: 36px;
+  --mk-leading-tight: 1.2;
+  --mk-leading-normal: 1.4;
+
+  /* Sizes. */
+  --mk-size-icon: 24px;
+  --mk-size-icon-sm: 16px;
+  --mk-size-pill-w: 189px;
+  --mk-size-pill-h: 50px;
+
+  /* Elevation (bubble relief lives in inset shadows). */
+  --mk-elev-1: inset 0 1px 1px var(--mk-white-16);
+  --mk-elev-2:
+    inset 0 1.5px 1px var(--mk-glass-highlight),
+    inset 0 -1.5px 3px var(--mk-orchid-20),
+    inset 0 0 10px var(--mk-abyss-55);
+  --mk-elev-3:
+    inset 0 1px 1px var(--mk-white-16),
+    0 24px 48px var(--mk-abyss-55);
+  --mk-text-shadow: 0 1px 2px var(--mk-abyss-55);
+
+  /* Motion. */
+  --mk-dur-instant: 90ms;
+  --mk-dur-fast: 140ms;
+  --mk-dur-base: 240ms;
+  --mk-dur-slow: 420ms;
+  --mk-dur-slower: 700ms;
+  --mk-dur-loop: 3000ms;
+  --mk-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --mk-ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --mk-ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+/* ===== 2. Primitives (verbatim subset of design/mk-primitives.css) ===== */
+.mk-glass {
+  position: relative;
+  box-sizing: border-box;
+  font-family: var(--mk-font);
+  color: var(--mk-text);
+}
+
+.mk-glass-2 {
+  background: var(--mk-surface-2);
+  border: 1.5px solid var(--mk-glass-border-2);
+  border-radius: var(--mk-radius-lg);
+  backdrop-filter: blur(var(--mk-glass-blur-2));
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur-2));
+  box-shadow: var(--mk-elev-2);
+}
+
+.mk-stat {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mk-space-1);
+}
+
+.mk-stat-value {
+  font-size: var(--mk-font-size-2xl);
+  font-weight: var(--mk-weight-bold);
+  line-height: var(--mk-leading-tight);
+  text-shadow: var(--mk-text-shadow);
+}
+
+.mk-stat-label {
+  font-size: var(--mk-font-size-xs);
+  font-weight: var(--mk-weight-semibold);
+  color: var(--mk-text-muted);
+}
+
+.mk-icon {
+  display: inline-flex;
+  flex: none;
+  width: var(--mk-size-icon);
+  height: var(--mk-size-icon);
+  color: var(--mk-tint);
+}
+
+.mk-icon-sm {
+  width: var(--mk-size-icon-sm);
+  height: var(--mk-size-icon-sm);
+}
+
+.mk-icon svg,
+svg.mk-icon {
+  width: 100%;
+  height: 100%;
+  display: block;
+  fill: currentColor;
+}
+
+/* ===== 3. Motion (verbatim subset of design/mk-motion.css) ===== */
+.mk-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at center, var(--mk-glow) 0%, transparent 70%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.swc-anim.mk-pop {
+  animation-name: mk-pop;
+  animation-duration: var(--mk-dur-slow);
+  animation-timing-function: var(--mk-ease-spring);
+  animation-fill-mode: both;
+}
+
+.swc-anim.mk-glow::before {
+  animation-name: mk-glow;
+  animation-duration: var(--mk-dur-slow);
+  animation-timing-function: var(--mk-ease-out);
+  animation-fill-mode: both;
+}
+
+@keyframes mk-pop {
+  0% { transform: scale(0.95); }
+  50% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+@keyframes mk-glow {
+  0% { opacity: 0; }
+  35% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swc-anim.mk-pop,
+  .swc-anim.mk-glow::before {
+    animation: none;
+  }
+
+  .mk-glow::before {
+    display: none;
+  }
+}
+
+/* ===== 4. Widget layout (frozen geometry; values from the tokens) ===== */
 * {
+  box-sizing: border-box;
   margin: 0;
   padding: 0;
-  box-sizing: border-box;
 }
 
 html,
 body {
   background: transparent;
-}
-
-body {
-  font-family: "Poppins", system-ui, -apple-system, sans-serif;
-  color: #f6f2ff;
+  overflow: hidden;
+  font-family: var(--mk-font);
 }
 
 .strip {
-  display: flex;
-  align-items: stretch;
   width: 1280px;
   height: 210px;
-  padding: 20px 10px;
-  background: rgba(22, 15, 41, 0.88);
-  border: 1px solid rgba(200, 138, 226, 0.22);
-  border-radius: 16px;
-}
-
-.stat {
-  flex: 1;
-  min-width: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 14px;
-  border-left: 1px solid rgba(200, 138, 226, 0.14);
+  padding: var(--mk-space-5) var(--mk-space-2);
+  gap: var(--mk-space-2);
 }
 
-.stat:first-child {
-  border-left: 0;
+/* Stat slot; positioned so the mk-glow layer anchors to it. */
+.stat {
+  position: relative;
+  flex: 1;
+  padding: 0 var(--mk-space-4);
 }
 
-.glyph {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: #c88ae2;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.num {
-  font-size: 46px;
-  font-weight: 600;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-}
-
-.label {
-  font-size: 13px;
-  font-weight: 400;
-  color: #bcaad8;
-}
-
-/* The hero cell: bigger numbers, the pack's gradient on the value. */
-.stat.hero {
+.stat-hero {
   flex: 1.25;
-}
-
-.stat.hero .glyph {
-  stroke: #e879f9;
-}
-
-.stat.hero .num {
-  font-size: 58px;
-  font-weight: 700;
-  background: linear-gradient(120deg, #f5d0fe 0%, #e879f9 45%, #c084fc 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-/* Per-event pop: the bridge re-adds .swc-anim on the matching live event. */
-@keyframes swc-pop {
-  from {
-    transform: scale(0.94);
-    opacity: 0.55;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-.stat.swc-anim {
-  animation: swc-pop 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .stat.swc-anim {
-    animation: none;
-  }
+  --mk-font-size-2xl: var(--mk-font-size-3xl);
 }

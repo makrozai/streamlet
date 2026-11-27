@@ -7,5 +7,12 @@
     "swc:stream.uptime",
     "swc:stream.title",
     "swc:stream.category"
-  ]
+  ],
+  "config": {
+    "texts": {
+      "heroLabel": { "label": "Viewers hero label", "default": "watching now" },
+      "peakLabel": { "label": "Peak stat label", "default": "peak" },
+      "uptimeLabel": { "label": "Uptime stat label", "default": "uptime" }
+    }
+  }
 }

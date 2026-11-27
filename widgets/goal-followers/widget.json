@@ -5,5 +5,11 @@
     "swc:goal.followers.current",
     "swc:goal.followers.target",
     "swc:goal.followers.percent"
-  ]
+  ],
+  "config": {
+    "texts": {
+      "badgeText": { "label": "Badge text", "default": "META DE SEGUIDORES" }
+    },
+    "goal": { "target": 100, "mode": "total" }
+  }
 }

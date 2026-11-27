@@ -36,5 +36,24 @@
     "swc:last_host.viewers",
     "swc:last_host.message",
     "swc:last_host.at"
-  ]
+  ],
+  "config": {
+    "texts": {
+      "followHeadline": { "label": "Follow headline", "default": "New follower" },
+      "followDetail": { "label": "Follow detail line", "default": "joined the community" },
+      "subHeadline": { "label": "Subscriber headline", "default": "New subscriber" },
+      "subMonthsSuffix": { "label": "Months line suffix", "default": "-month subscriber" },
+      "subGiftedPrefix": { "label": "Gifted-by prefix", "default": "gifted by" },
+      "giftHeadline": { "label": "Gift headline", "default": "Gifted subs" },
+      "giftCountPrefix": { "label": "Gift count prefix", "default": "gifted" },
+      "giftCountSuffix": { "label": "Gift count suffix", "default": "subs" },
+      "giftGifteesPrefix": { "label": "Giftees prefix", "default": "to" },
+      "donationHeadline": { "label": "Donation headline", "default": "New donation" },
+      "redeemHeadline": { "label": "Redeem headline", "default": "Reward redeemed" },
+      "hostHeadline": { "label": "Host headline", "default": "Incoming host" },
+      "hostViewersPrefix": { "label": "Host viewers prefix", "default": "brought" },
+      "hostViewersSuffix": { "label": "Host viewers suffix", "default": "viewers" },
+      "unitKicks": { "label": "Kicks unit label", "default": "Kicks" }
+    }
+  }
 }

@@ -1,75 +1,264 @@
-/* Live poll overlay (T12) — ballot glass: the pack family's translucent
-   bubble idiom around a single poll card. The question is the largest text,
-   the countdown chip floats opposite the family badge, and each option row
-   glides its bar to its share of the vote (transform only). Family contract
-   kept: Poppins, badge 11px 600, inset-only 3D relief, border 1.5px solid
-   rgba(200, 138, 226, 0.75), transparent OBS background. Palette is
-   hardcoded design, never data. */
+/* Live poll overlay (360x280). MakroZai design system (T19).
+   Self-contained stylesheet in four parts:
+   1. the --mk-* token layer (values pinned to design/mk-design-system.css),
+   2. the mk- primitives it composes (verbatim subset of design/mk-primitives.css),
+   3. the mk- motion it plays (verbatim subset of design/mk-motion.css),
+   4. layout-only rules; every value comes from the tokens.
+   tests/widgets/design-conformance.test.ts pins parts 1-3 to the canonical
+   sources. Widget size is frozen: 360x280. */
 
+/* ===== 1. Token layer (design/mk-design-system.css) ===== */
 :root {
-  /* Reference palette — part of the design, hardcoded (never data). */
-  --stream-primary: #c88ae2;
-  --stream-badge-bg: #c88ae2;
-  --stream-badge-text: #190a28;
-  --stream-text-color: #ffffff;
-  --stream-muted-color: #d7b3ef;
+  /* Brand ladder — the 5 official swatches (canonical). */
+  --mk-cream: #fffaca;
+  --mk-orchid: #eb99ff;
+  --mk-purple: #b342e8;
+  --mk-deep: #5e1d89;
+  --mk-abyss: #250d3a;
 
-  --stream-font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+  /* Derived neutrals + alpha steps (glass ingredients). */
+  --mk-white: #ffffff;
+  --mk-cream-72: rgba(255, 250, 202, 0.72);
+  --mk-cream-48: rgba(255, 250, 202, 0.48);
+  --mk-white-32: rgba(255, 255, 255, 0.32);
+  --mk-white-16: rgba(255, 255, 255, 0.16);
+  --mk-abyss-55: rgba(37, 13, 58, 0.55);
+  --mk-abyss-72: rgba(37, 13, 58, 0.72);
+  --mk-abyss-92: rgba(37, 13, 58, 0.92);
+  --mk-purple-22: rgba(179, 66, 232, 0.22);
+  --mk-purple-45: rgba(179, 66, 232, 0.45);
+  --mk-purple-75: rgba(179, 66, 232, 0.75);
+  --mk-orchid-20: rgba(235, 153, 255, 0.2);
+  --mk-orchid-55: rgba(235, 153, 255, 0.55);
+  --mk-orchid-85: rgba(235, 153, 255, 0.85);
 
-  /* Translucent multicapa 3D bubble background (family) */
-  --stream-pill-bubble-bg:
-    radial-gradient(ellipse 80% 40% at 50% 0%, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.06) 60%, transparent 100%),
-    radial-gradient(ellipse 85% 55% at 50% 105%, rgba(255, 255, 255, 0.16) 0%, rgba(224, 111, 244, 0.14) 35%, transparent 80%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(20, 10, 30, 0.22) 50%, rgba(10, 5, 20, 0.42) 100%);
+  /* Semantic layer — what widgets reference. */
+  --mk-accent: var(--mk-orchid);
+  --mk-accent-strong: var(--mk-purple);
+  --mk-accent-deep: var(--mk-deep);
+  --mk-text: var(--mk-cream);
+  --mk-text-muted: var(--mk-cream-72);
+  --mk-text-dim: var(--mk-cream-48);
+  --mk-on-accent: var(--mk-abyss);
+  --mk-tint: var(--mk-accent);
 
-  /* --stream-primary at 75% opacity (family spec value) */
-  --stream-pill-border: rgba(200, 138, 226, 0.75);
+  /* Event tint family (pack accents). */
+  --mk-tint-follow: #c88ae2;
+  --mk-tint-sub: #7ce7d4;
+  --mk-tint-gift: #ff8ac2;
+  --mk-tint-donation: #ffc857;
+  --mk-tint-redeem: #9d7bff;
+  --mk-tint-host: #6eb6ff;
 
-  --stream-text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-  --stream-bar-fill: linear-gradient(90deg, #c084fc 0%, #e879f9 55%, #f5d0fe 100%);
+  /* Glass surfaces — the multi-layer depth scale. */
+  --mk-surface-base: var(--mk-abyss);
+  --mk-surface-1: linear-gradient(180deg, var(--mk-white-16) 0%, var(--mk-abyss-55) 100%);
+  --mk-surface-2:
+    radial-gradient(ellipse 80% 40% at 50% 0%, var(--mk-white-32) 0%, var(--mk-white-16) 60%, transparent 100%),
+    radial-gradient(ellipse 85% 55% at 50% 105%, var(--mk-white-16) 0%, var(--mk-orchid-20) 35%, transparent 80%),
+    linear-gradient(180deg, var(--mk-white-16) 0%, var(--mk-abyss-55) 50%, var(--mk-abyss-72) 100%);
+  --mk-surface-3: linear-gradient(135deg, var(--mk-abyss-92) 0%, var(--mk-abyss-72) 100%);
+
+  /* Glass ingredients. */
+  --mk-glass-border-1: var(--mk-purple-22);
+  --mk-glass-border-2: var(--mk-purple-45);
+  --mk-glass-border-3: var(--mk-purple-75);
+  --mk-glass-highlight: var(--mk-white-32);
+  --mk-glass-sheen: var(--mk-white-16);
+  --mk-glass-blur-1: 6px;
+  --mk-glass-blur-2: 10px;
+  --mk-glass-blur-3: 16px;
+  --mk-glow: var(--mk-orchid-55);
+  --mk-glow-strong: var(--mk-orchid-85);
+
+  /* Radii. */
+  --mk-radius-xs: 6px;
+  --mk-radius-sm: 9px;
+  --mk-radius-md: 12px;
+  --mk-radius-lg: 18px;
+  --mk-radius-xl: 22px;
+  --mk-radius-full: 9999px;
+
+  /* Spacing scale (4px base). */
+  --mk-space-1: 4px;
+  --mk-space-2: 8px;
+  --mk-space-3: 12px;
+  --mk-space-4: 16px;
+  --mk-space-5: 20px;
+  --mk-space-6: 24px;
+  --mk-space-8: 32px;
+  --mk-space-10: 40px;
+
+  /* Typography (Poppins is the brand face). */
+  --mk-font: 'Poppins', system-ui, -apple-system, sans-serif;
+  --mk-weight-regular: 400;
+  --mk-weight-medium: 500;
+  --mk-weight-semibold: 600;
+  --mk-weight-bold: 700;
+  --mk-weight-extrabold: 800;
+  --mk-font-size-xs: 11px;
+  --mk-font-size-sm: 13px;
+  --mk-font-size-md: 15px;
+  --mk-font-size-lg: 18px;
+  --mk-font-size-xl: 22px;
+  --mk-font-size-2xl: 28px;
+  --mk-font-size-3xl: 36px;
+  --mk-leading-tight: 1.2;
+  --mk-leading-normal: 1.4;
+
+  /* Sizes. */
+  --mk-size-icon: 24px;
+  --mk-size-icon-sm: 16px;
+  --mk-size-pill-w: 189px;
+  --mk-size-pill-h: 50px;
+
+  /* Elevation (bubble relief lives in inset shadows). */
+  --mk-elev-1: inset 0 1px 1px var(--mk-white-16);
+  --mk-elev-2:
+    inset 0 1.5px 1px var(--mk-glass-highlight),
+    inset 0 -1.5px 3px var(--mk-orchid-20),
+    inset 0 0 10px var(--mk-abyss-55);
+  --mk-elev-3:
+    inset 0 1px 1px var(--mk-white-16),
+    0 24px 48px var(--mk-abyss-55);
+  --mk-text-shadow: 0 1px 2px var(--mk-abyss-55);
+
+  /* Motion. */
+  --mk-dur-instant: 90ms;
+  --mk-dur-fast: 140ms;
+  --mk-dur-base: 240ms;
+  --mk-dur-slow: 420ms;
+  --mk-dur-slower: 700ms;
+  --mk-dur-loop: 3000ms;
+  --mk-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --mk-ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --mk-ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
 }
 
+/* ===== 2. Primitives (verbatim subset of design/mk-primitives.css) ===== */
+.mk-glass {
+  position: relative;
+  box-sizing: border-box;
+  font-family: var(--mk-font);
+  color: var(--mk-text);
+}
+
+.mk-glass-2 {
+  background: var(--mk-surface-2);
+  border: 1.5px solid var(--mk-glass-border-2);
+  border-radius: var(--mk-radius-lg);
+  backdrop-filter: blur(var(--mk-glass-blur-2));
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur-2));
+  box-shadow: var(--mk-elev-2);
+}
+
+.mk-badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-xs);
+  font-weight: var(--mk-weight-semibold);
+  letter-spacing: normal;
+  text-transform: uppercase;
+  line-height: 1.25;
+  padding: 2.5px var(--mk-space-3);
+  border-radius: var(--mk-radius-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.mk-badge-purple {
+  background: var(--mk-orchid);
+  color: var(--mk-on-accent);
+}
+
+.mk-progress {
+  position: relative;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--mk-surface-1);
+  border: 1.5px solid var(--mk-glass-border-2);
+  border-radius: var(--mk-radius-full);
+  box-shadow: var(--mk-elev-1);
+}
+
+.mk-progress-h {
+  width: 100%;
+  height: 13px;
+  padding: 1.5px;
+}
+
+.mk-progress-fill {
+  border-radius: var(--mk-radius-full);
+  background: linear-gradient(180deg, var(--mk-accent) 0%, var(--mk-glow-strong) 45%, var(--mk-accent-strong) 100%);
+  box-shadow: 0 0 8px var(--mk-glow);
+  pointer-events: none;
+  transition: transform var(--mk-dur-slow) var(--mk-ease-spring);
+}
+
+.mk-progress-h .mk-progress-fill {
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transform: scaleX(calc(var(--mk-progress-value, 0) / 100));
+}
+
+.mk-icon {
+  display: inline-flex;
+  flex: none;
+  width: var(--mk-size-icon);
+  height: var(--mk-size-icon);
+  color: var(--mk-tint);
+}
+
+.mk-icon-sm {
+  width: var(--mk-size-icon-sm);
+  height: var(--mk-size-icon-sm);
+}
+
+.mk-icon svg,
+svg.mk-icon {
+  width: 100%;
+  height: 100%;
+  display: block;
+  fill: currentColor;
+}
+
+/* ===== 3. Motion (verbatim subset of design/mk-motion.css) ===== */
+.swc-anim.mk-rise {
+  animation-name: mk-rise;
+  animation-duration: var(--mk-dur-base);
+  animation-timing-function: var(--mk-ease-out);
+  animation-fill-mode: both;
+}
+
+@keyframes mk-rise {
+  0% { opacity: 0; transform: translateY(12px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swc-anim.mk-rise {
+    animation: none;
+  }
+}
+
+/* ===== 4. Widget layout (frozen geometry; values from the tokens) ===== */
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
-/* OBS Browser Source page: transparent. */
+html,
 body {
   background: transparent;
-  padding: 12px;
-  font-family: var(--stream-font-family);
+  overflow: hidden;
+  font-family: var(--mk-font);
 }
 
-.poll-card {
-  position: relative;
-  width: 336px;
-  padding: 14px 16px 16px;
-  background: var(--stream-pill-bubble-bg);
-  border: 1.5px solid var(--stream-pill-border);
-  border-radius: 14px;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.45),
-    inset 0 -1.5px 3px rgba(224, 111, 244, 0.20),
-    inset 0 0 12px rgba(0, 0, 0, 0.35);
-  user-select: none;
-}
-
-/* Bubble glass dome sheen */
-.poll-card::before {
-  content: '';
-  position: absolute;
-  top: 1px;
-  left: 5px;
-  right: 5px;
-  height: 34%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 65%, transparent 100%);
-  border-radius: 12px 12px 14px 14px;
-  pointer-events: none;
-  z-index: 1;
+.stage {
+  padding: var(--mk-space-3);
 }
 
 /* No poll active: the card steps aside entirely. */
@@ -81,23 +270,9 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--mk-space-2);
   position: relative;
   z-index: 2;
-}
-
-/* Badge: flat, Poppins 11px 600 (family) */
-.poll-badge {
-  background-color: var(--stream-badge-bg);
-  color: var(--stream-badge-text);
-  font-family: var(--stream-font-family);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: normal;
-  padding: 2.5px 12px;
-  border-radius: 9px;
-  line-height: 1.25;
 }
 
 /* Countdown chip: raw seconds live in its data attribute; the mm:ss text is
@@ -105,38 +280,29 @@ body {
 .countdown {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border: 1px solid rgba(200, 138, 226, 0.55);
-  border-radius: 9999px;
-  background: rgba(25, 10, 40, 0.35);
-  color: var(--stream-muted-color);
-  font-size: 12px;
-  font-weight: 500;
+  gap: var(--mk-space-1);
+  padding: var(--mk-space-1) var(--mk-space-2);
+  border: 1px solid var(--mk-glass-border-2);
+  border-radius: var(--mk-radius-full);
+  background: var(--mk-surface-1);
+  color: var(--mk-text-muted);
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-xs);
+  font-weight: var(--mk-weight-medium);
   font-variant-numeric: tabular-nums;
-  text-shadow: var(--stream-text-shadow);
-}
-
-.clock-glyph {
-  width: 13px;
-  height: 13px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
+  text-shadow: var(--mk-text-shadow);
 }
 
 /* The poll question: the only large text in the card. */
 .poll-title {
   position: relative;
   z-index: 2;
-  margin-top: 10px;
-  color: var(--stream-text-color);
-  font-family: var(--stream-font-family);
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.25;
-  text-shadow: var(--stream-text-shadow);
+  margin-top: var(--mk-space-2);
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-lg);
+  font-weight: var(--mk-weight-semibold);
+  line-height: var(--mk-leading-tight);
+  text-shadow: var(--mk-text-shadow);
   overflow-wrap: break-word;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -146,10 +312,10 @@ body {
 
 .opts {
   list-style: none;
-  margin-top: 12px;
+  margin-top: var(--mk-space-3);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--mk-space-3);
 }
 
 /* An option with no label is not part of the active poll. */
@@ -161,17 +327,17 @@ body {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--mk-space-2);
   position: relative;
   z-index: 2;
 }
 
 .opt-label {
-  color: var(--stream-text-color);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.3;
-  text-shadow: var(--stream-text-shadow);
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-sm);
+  font-weight: var(--mk-weight-medium);
+  line-height: var(--mk-leading-normal);
+  text-shadow: var(--mk-text-shadow);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -180,54 +346,38 @@ body {
 .opt-nums {
   display: inline-flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--mk-space-2);
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
 }
 
 /* Share of the vote: rendered by widget.js from the votes values. */
 .opt-pct {
-  color: var(--stream-text-color);
-  font-size: 13px;
-  font-weight: 600;
-  text-shadow: var(--stream-text-shadow);
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-sm);
+  font-weight: var(--mk-weight-semibold);
+  text-shadow: var(--mk-text-shadow);
 }
 
 .opt-votes {
-  color: var(--stream-muted-color);
-  font-size: 11px;
-  font-weight: 400;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-xs);
+  color: var(--mk-text-muted);
+  text-shadow: var(--mk-text-shadow);
 }
 
-/* Glass track with the family gradient fill. The fill's share is live data:
-   widget.js writes a scaleX transform on it (transform-only motion). */
+.num {
+  font-weight: var(--mk-weight-semibold);
+  color: var(--mk-tint);
+}
+
+/* Vote-word slots: the singular/plural pair swaps via is-hidden (widget.js). */
+.is-hidden {
+  display: none;
+}
+
 .opt-track {
   position: relative;
   z-index: 2;
-  margin-top: 5px;
-  height: 10px;
-  border-radius: 9999px;
-  background: rgba(25, 10, 40, 0.45);
-  border: 1px solid rgba(200, 138, 226, 0.35);
-  overflow: hidden;
-}
-
-.opt-fill {
-  width: 100%;
-  height: 100%;
-  background: var(--stream-bar-fill);
-  border-radius: 9999px;
-  box-shadow:
-    0 0 8px rgba(232, 121, 249, 0.45),
-    inset 0 1px 1px rgba(255, 255, 255, 0.8);
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform 0.6s cubic-bezier(0.34, 1.3, 0.64, 1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .opt-fill {
-    transition: none;
-  }
+  margin-top: var(--mk-space-1);
 }

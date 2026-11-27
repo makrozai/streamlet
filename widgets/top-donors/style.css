@@ -1,164 +1,254 @@
-/* Top donors + gifters — "podium card": one featured live board beside a
-   2x2 wall of the server-side weekly/monthly boards. Palette (hardcoded, the
-   pack's lavender accent language): glass #160f29, hairline
-   rgba(200,138,226,0.22), ink #f6f2ff, muted #bcaad8, lavender #c88ae2;
-   medals gold #ffc857, silver #cfd6ea, bronze #d98a5f; the rank-one amount
-   borrows the goal bar's gradient (#f5d0fe to #e879f9 to #c084fc).
-   Type: Poppins (400/600) with system-ui fallback. */
+/* Top donors and gifters (1080x560). MakroZai design system (T19).
+   Self-contained stylesheet in four parts:
+   1. the --mk-* token layer (values pinned to design/mk-design-system.css),
+   2. the mk- primitives it composes (verbatim subset of design/mk-primitives.css),
+   3. the mk- motion it plays (verbatim subset of design/mk-motion.css),
+   4. layout-only rules; every value comes from the tokens.
+   tests/widgets/design-conformance.test.ts pins parts 1-3 to the canonical
+   sources. Widget size is frozen: 1080x560. */
 
-* {
-  margin: 0;
-  padding: 0;
+/* ===== 1. Token layer (design/mk-design-system.css) ===== */
+:root {
+  /* Brand ladder — the 5 official swatches (canonical). */
+  --mk-cream: #fffaca;
+  --mk-orchid: #eb99ff;
+  --mk-purple: #b342e8;
+  --mk-deep: #5e1d89;
+  --mk-abyss: #250d3a;
+
+  /* Derived neutrals + alpha steps (glass ingredients). */
+  --mk-white: #ffffff;
+  --mk-cream-72: rgba(255, 250, 202, 0.72);
+  --mk-cream-48: rgba(255, 250, 202, 0.48);
+  --mk-white-32: rgba(255, 255, 255, 0.32);
+  --mk-white-16: rgba(255, 255, 255, 0.16);
+  --mk-abyss-55: rgba(37, 13, 58, 0.55);
+  --mk-abyss-72: rgba(37, 13, 58, 0.72);
+  --mk-abyss-92: rgba(37, 13, 58, 0.92);
+  --mk-purple-22: rgba(179, 66, 232, 0.22);
+  --mk-purple-45: rgba(179, 66, 232, 0.45);
+  --mk-purple-75: rgba(179, 66, 232, 0.75);
+  --mk-orchid-20: rgba(235, 153, 255, 0.2);
+  --mk-orchid-55: rgba(235, 153, 255, 0.55);
+  --mk-orchid-85: rgba(235, 153, 255, 0.85);
+
+  /* Semantic layer — what widgets reference. */
+  --mk-accent: var(--mk-orchid);
+  --mk-accent-strong: var(--mk-purple);
+  --mk-accent-deep: var(--mk-deep);
+  --mk-text: var(--mk-cream);
+  --mk-text-muted: var(--mk-cream-72);
+  --mk-text-dim: var(--mk-cream-48);
+  --mk-on-accent: var(--mk-abyss);
+  --mk-tint: var(--mk-accent);
+
+  /* Event tint family (pack accents). */
+  --mk-tint-follow: #c88ae2;
+  --mk-tint-sub: #7ce7d4;
+  --mk-tint-gift: #ff8ac2;
+  --mk-tint-donation: #ffc857;
+  --mk-tint-redeem: #9d7bff;
+  --mk-tint-host: #6eb6ff;
+
+  /* Glass surfaces — the multi-layer depth scale. */
+  --mk-surface-base: var(--mk-abyss);
+  --mk-surface-1: linear-gradient(180deg, var(--mk-white-16) 0%, var(--mk-abyss-55) 100%);
+  --mk-surface-2:
+    radial-gradient(ellipse 80% 40% at 50% 0%, var(--mk-white-32) 0%, var(--mk-white-16) 60%, transparent 100%),
+    radial-gradient(ellipse 85% 55% at 50% 105%, var(--mk-white-16) 0%, var(--mk-orchid-20) 35%, transparent 80%),
+    linear-gradient(180deg, var(--mk-white-16) 0%, var(--mk-abyss-55) 50%, var(--mk-abyss-72) 100%);
+  --mk-surface-3: linear-gradient(135deg, var(--mk-abyss-92) 0%, var(--mk-abyss-72) 100%);
+
+  /* Glass ingredients. */
+  --mk-glass-border-1: var(--mk-purple-22);
+  --mk-glass-border-2: var(--mk-purple-45);
+  --mk-glass-border-3: var(--mk-purple-75);
+  --mk-glass-highlight: var(--mk-white-32);
+  --mk-glass-sheen: var(--mk-white-16);
+  --mk-glass-blur-1: 6px;
+  --mk-glass-blur-2: 10px;
+  --mk-glass-blur-3: 16px;
+  --mk-glow: var(--mk-orchid-55);
+  --mk-glow-strong: var(--mk-orchid-85);
+
+  /* Radii. */
+  --mk-radius-xs: 6px;
+  --mk-radius-sm: 9px;
+  --mk-radius-md: 12px;
+  --mk-radius-lg: 18px;
+  --mk-radius-xl: 22px;
+  --mk-radius-full: 9999px;
+
+  /* Spacing scale (4px base). */
+  --mk-space-1: 4px;
+  --mk-space-2: 8px;
+  --mk-space-3: 12px;
+  --mk-space-4: 16px;
+  --mk-space-5: 20px;
+  --mk-space-6: 24px;
+  --mk-space-8: 32px;
+  --mk-space-10: 40px;
+
+  /* Typography (Poppins is the brand face). */
+  --mk-font: 'Poppins', system-ui, -apple-system, sans-serif;
+  --mk-weight-regular: 400;
+  --mk-weight-medium: 500;
+  --mk-weight-semibold: 600;
+  --mk-weight-bold: 700;
+  --mk-weight-extrabold: 800;
+  --mk-font-size-xs: 11px;
+  --mk-font-size-sm: 13px;
+  --mk-font-size-md: 15px;
+  --mk-font-size-lg: 18px;
+  --mk-font-size-xl: 22px;
+  --mk-font-size-2xl: 28px;
+  --mk-font-size-3xl: 36px;
+  --mk-leading-tight: 1.2;
+  --mk-leading-normal: 1.4;
+
+  /* Sizes. */
+  --mk-size-icon: 24px;
+  --mk-size-icon-sm: 16px;
+  --mk-size-pill-w: 189px;
+  --mk-size-pill-h: 50px;
+
+  /* Elevation (bubble relief lives in inset shadows). */
+  --mk-elev-1: inset 0 1px 1px var(--mk-white-16);
+  --mk-elev-2:
+    inset 0 1.5px 1px var(--mk-glass-highlight),
+    inset 0 -1.5px 3px var(--mk-orchid-20),
+    inset 0 0 10px var(--mk-abyss-55);
+  --mk-elev-3:
+    inset 0 1px 1px var(--mk-white-16),
+    0 24px 48px var(--mk-abyss-55);
+  --mk-text-shadow: 0 1px 2px var(--mk-abyss-55);
+
+  /* Motion. */
+  --mk-dur-instant: 90ms;
+  --mk-dur-fast: 140ms;
+  --mk-dur-base: 240ms;
+  --mk-dur-slow: 420ms;
+  --mk-dur-slower: 700ms;
+  --mk-dur-loop: 3000ms;
+  --mk-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --mk-ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --mk-ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+/* ===== 2. Primitives (verbatim subset of design/mk-primitives.css) ===== */
+.mk-glass {
+  position: relative;
   box-sizing: border-box;
+  font-family: var(--mk-font);
+  color: var(--mk-text);
 }
 
-html,
-body {
-  background: transparent;
+.mk-glass-2 {
+  background: var(--mk-surface-2);
+  border: 1.5px solid var(--mk-glass-border-2);
+  border-radius: var(--mk-radius-lg);
+  backdrop-filter: blur(var(--mk-glass-blur-2));
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur-2));
+  box-shadow: var(--mk-elev-2);
 }
 
-body {
-  font-family: "Poppins", system-ui, -apple-system, sans-serif;
-  color: #f6f2ff;
+.mk-glass-3 {
+  background: var(--mk-surface-3);
+  border: 1px solid var(--mk-glass-border-1);
+  border-radius: var(--mk-radius-xl);
+  backdrop-filter: blur(var(--mk-glass-blur-3));
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur-3));
+  box-shadow: var(--mk-elev-3);
 }
 
-.stage {
-  display: flex;
-  gap: 16px;
-  width: 1080px;
-  height: 560px;
-  padding: 22px;
-  background: rgba(22, 15, 41, 0.88);
-  border: 1px solid rgba(200, 138, 226, 0.22);
-  border-radius: 18px;
-}
-
-.head {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 2px 4px 12px;
-  border-bottom: 1px solid rgba(200, 138, 226, 0.16);
-  margin-bottom: 8px;
-}
-
-.head h2 {
-  font-size: 17px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.when {
-  font-size: 12px;
-  font-weight: 400;
-  color: #bcaad8;
-  white-space: nowrap;
-}
-
-.rows {
-  list-style: none;
-}
-
-.row {
+.mk-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 7px 6px;
-  border-radius: 10px;
-  min-width: 0;
+  gap: var(--mk-space-3);
+  padding: var(--mk-space-2) var(--mk-space-3);
+  border-radius: var(--mk-radius-sm);
 }
 
-/* Empty slots hide until the bridge fills them (token-rendered attribute). */
-.row[data-name=""] {
-  display: none;
-}
-
-.rank {
+.mk-row-lead {
   flex: none;
-  width: 30px;
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: #bcaad8;
-  text-align: center;
+  display: inline-flex;
+  color: var(--mk-tint);
 }
 
-.who {
+.mk-row-label {
   flex: 1;
   min-width: 0;
-  font-size: 15px;
-  font-weight: 600;
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-sm);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.amt {
+.mk-row-value {
   flex: none;
-  font-size: 15px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: #e8dcff;
+  font-weight: var(--mk-weight-semibold);
+  color: var(--mk-tint);
 }
 
-/* Top three: medal-tinted rank chips and a whisper of tint on the row. */
-.row:nth-child(1) .rank {
-  color: #ffc857;
+.mk-icon {
+  display: inline-flex;
+  flex: none;
+  width: var(--mk-size-icon);
+  height: var(--mk-size-icon);
+  color: var(--mk-tint);
 }
 
-.row:nth-child(2) .rank {
-  color: #cfd6ea;
+.mk-icon-sm {
+  width: var(--mk-size-icon-sm);
+  height: var(--mk-size-icon-sm);
 }
 
-.row:nth-child(3) .rank {
-  color: #d98a5f;
+.mk-icon svg,
+svg.mk-icon {
+  width: 100%;
+  height: 100%;
+  display: block;
+  fill: currentColor;
 }
 
-.row:nth-child(1) {
-  background: rgba(255, 200, 87, 0.08);
+/* ===== 3. Motion (verbatim subset of design/mk-motion.css) ===== */
+/* No motion classes in this widget (live boards, motion kept sparingly). */
+
+/* ===== 4. Widget layout (frozen geometry; values from the tokens) ===== */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
-.row:nth-child(2) {
-  background: rgba(207, 214, 234, 0.06);
+html,
+body {
+  background: transparent;
+  overflow: hidden;
+  font-family: var(--mk-font);
 }
 
-.row:nth-child(3) {
-  background: rgba(217, 138, 95, 0.06);
+.stage {
+  width: 1080px;
+  height: 560px;
+  display: flex;
+  gap: var(--mk-space-4);
+  padding: var(--mk-space-5);
 }
 
-/* Featured live board: roomier rows, one bold moment on the leader. */
+/* Featured live board: the one hero (glass 3), roomier rows. */
 .featured {
   flex: none;
   width: 420px;
-  padding: 20px 22px;
-  background: rgba(200, 138, 226, 0.09);
-  border: 1px solid rgba(200, 138, 226, 0.28);
-  border-radius: 14px;
-}
-
-.featured .head h2 {
-  font-size: 21px;
+  display: flex;
+  flex-direction: column;
+  --mk-font-size-sm: var(--mk-font-size-md);
 }
 
 .featured .row {
-  gap: 14px;
-  padding: 11px 10px;
-}
-
-.featured .who {
-  font-size: 17px;
-}
-
-.featured .amt {
-  font-size: 17px;
-}
-
-.featured .row:nth-child(1) .amt {
-  font-size: 22px;
-  background: linear-gradient(120deg, #f5d0fe 0%, #e879f9 45%, #c084fc 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  gap: var(--mk-space-4);
+  padding: var(--mk-space-3) var(--mk-space-2);
 }
 
 .wall {
@@ -167,29 +257,76 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr 1fr;
-  gap: 16px;
+  gap: var(--mk-space-4);
 }
 
 .board {
-  padding: 16px 18px;
-  background: rgba(23, 17, 43, 0.6);
-  border: 1px solid rgba(200, 138, 226, 0.16);
-  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  padding: var(--mk-space-4) var(--mk-space-5);
 }
 
-.board .head h2 {
-  font-size: 15px;
+/* Per-board accents through the tint family (manual §3). */
+.featured,
+.board[data-tint="donors"] { --mk-tint: var(--mk-tint-donation); }
+.board[data-tint="gifters"] { --mk-tint: var(--mk-tint-gift); }
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--mk-space-2);
+  padding: var(--mk-space-1) var(--mk-space-1) var(--mk-space-3);
 }
 
-.board .row {
-  padding: 6px 6px;
+.head h2 {
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-md);
+  font-weight: var(--mk-weight-semibold);
+  color: var(--mk-text);
+  line-height: var(--mk-leading-tight);
 }
 
-.board .who {
-  font-size: 14px;
+.featured .head h2 {
+  font-size: var(--mk-font-size-lg);
 }
 
-.board .amt {
-  font-size: 14px;
+.when {
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-xs);
+  color: var(--mk-text-dim);
+}
+
+.rows {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mk-space-1);
+}
+
+.row[data-name=""] {
+  display: none;
+}
+
+.rank {
+  width: 30px;
+  justify-content: center;
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-sm);
+  font-weight: var(--mk-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.amt {
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One bold moment: the leader's amount in the brand accent gradient. */
+.featured .row:first-child .amt {
+  background: linear-gradient(120deg, var(--mk-glow-strong) 0%, var(--mk-accent) 45%, var(--mk-accent-strong) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }

@@ -17,5 +17,16 @@
     "swc:last_ban.permanent",
     "swc:last_ban.duration",
     "swc:last_ban.at"
-  ]
+  ],
+  "config": {
+    "texts": {
+      "redeemKicker": { "label": "Redeem card kicker", "default": "reward redeemed" },
+      "unitKicks": { "label": "Kicks unit label", "default": "Kicks" },
+      "verbPermanent": { "label": "Permanent-ban wording", "default": "permanently banned" },
+      "verbTimeout": { "label": "Timeout wording", "default": "timed out" },
+      "byLabel": { "label": "Moderator prefix", "default": "by" },
+      "untilLabel": { "label": "Expiry prefix", "default": "until" },
+      "modTitle": { "label": "Moderation log title", "default": "moderation log" }
+    }
+  }
 }

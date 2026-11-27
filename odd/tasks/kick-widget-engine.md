@@ -39,7 +39,7 @@ Objective: build the approved Kick-first, local-first widget engine (Electron) p
 | T14 | Electron shell UI (connection wizard, designer/variable inserter, preview) | S6,S8,S11 | inline | done | 9585e40 |
 | T15 | Packaging (electron-builder, auto-update) + perf budget validation | S9,S11 | inline | pending | — |
 | T16 | Docs (README, import guide) + differential checks | S6,S9 | inline | pending | — |
-| T17 | Owner feedback fixes: token/placeholder visibility ("variables raras"), goal config panel (targets + progress states, saved), per-widget text overrides | S4,S6,S14 | inline | partial | 0515244 |
+| T17 | Owner feedback fixes: token/placeholder visibility ("variables raras"), goal config panel (targets + progress states, saved), per-widget text overrides | S4,S6,S14 | inline | done | a2b98a5 |
 | T18 | MakroZai Design System: EinUI analysis, `design/` tokens+primitives+motion, Font Awesome vendored iconography, `docs/design-system.md` manual + in-repo skill | S14 | inline | pending | — |
 | T19 | Refactor the 14 widgets onto the design system (colors preserved from official palette; sizes kept) | S1,S14 | inline | pending | — |
 | T20 | Import the design system by default in the app (designer + built-ins) | S6,S14 | inline | pending | — |

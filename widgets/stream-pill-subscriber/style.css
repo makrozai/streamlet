@@ -1,43 +1,255 @@
-/* Stream pill — built-in design ported from LastComponentStream's
-   `assets/css/stream-pill.css` (fidelity contract: README
-   "Especificaciones Visuales (Pixel-Perfect)" table):
-   - 189x50 pill, padding-top 5px, border-radius 12px, inset-only shadows
-   - border 1.5px solid rgba(200, 138, 226, 0.75)
-   - badge #fef2da bg / #16121c text, Poppins 11px 600, no letter-spacing
-   - name #ffffff, Poppins 15px 400
-   - sparkles 13.5px at right: 6px; bottom: 3px with a soft star twinkle
-   - static :hover (no hover effects) */
+/* Stream pill — last follower (189x50). MakroZai design system (T19).
+   Self-contained stylesheet in four parts:
+   1. the --mk-* token layer (values pinned to design/mk-design-system.css),
+   2. the mk- primitives it composes (verbatim subset of design/mk-primitives.css),
+   3. the mk- motion it plays (verbatim subset of design/mk-motion.css),
+   4. layout-only rules; every value comes from the tokens.
+   tests/widgets/design-conformance.test.ts pins parts 1-3 to the canonical
+   sources. Widget size is frozen: 189x50 (manual §2.9). */
 
+/* ===== 1. Token layer (design/mk-design-system.css) ===== */
 :root {
-  /* Reference palette — part of the design, hardcoded (never data). */
-  --stream-primary: #c88ae2;
-  --stream-badge-bg: #fef2da;
-  --stream-badge-text: #16121c;
-  --stream-text-color: #ffffff;
+  /* Brand ladder — the 5 official swatches (canonical). */
+  --mk-cream: #fffaca;
+  --mk-orchid: #eb99ff;
+  --mk-purple: #b342e8;
+  --mk-deep: #5e1d89;
+  --mk-abyss: #250d3a;
 
-  --stream-font-family: 'Poppins', system-ui, -apple-system, sans-serif;
-  --stream-pill-width: 189px;
-  --stream-pill-height: 50px;
-  --stream-pill-radius: 12px;
+  /* Derived neutrals + alpha steps (glass ingredients). */
+  --mk-white: #ffffff;
+  --mk-cream-72: rgba(255, 250, 202, 0.72);
+  --mk-cream-48: rgba(255, 250, 202, 0.48);
+  --mk-white-32: rgba(255, 255, 255, 0.32);
+  --mk-white-16: rgba(255, 255, 255, 0.16);
+  --mk-abyss-55: rgba(37, 13, 58, 0.55);
+  --mk-abyss-72: rgba(37, 13, 58, 0.72);
+  --mk-abyss-92: rgba(37, 13, 58, 0.92);
+  --mk-purple-22: rgba(179, 66, 232, 0.22);
+  --mk-purple-45: rgba(179, 66, 232, 0.45);
+  --mk-purple-75: rgba(179, 66, 232, 0.75);
+  --mk-orchid-20: rgba(235, 153, 255, 0.2);
+  --mk-orchid-55: rgba(235, 153, 255, 0.55);
+  --mk-orchid-85: rgba(235, 153, 255, 0.85);
 
-  /* Translucent multicapa 3D bubble background, adaptable to any overlay */
-  --stream-pill-bubble-bg:
-    radial-gradient(ellipse 80% 40% at 50% 0%, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.06) 60%, transparent 100%),
-    radial-gradient(ellipse 85% 55% at 50% 105%, rgba(255, 255, 255, 0.16) 0%, rgba(224, 111, 244, 0.14) 35%, transparent 80%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(20, 10, 30, 0.22) 50%, rgba(10, 5, 20, 0.42) 100%);
+  /* Semantic layer — what widgets reference. */
+  --mk-accent: var(--mk-orchid);
+  --mk-accent-strong: var(--mk-purple);
+  --mk-accent-deep: var(--mk-deep);
+  --mk-text: var(--mk-cream);
+  --mk-text-muted: var(--mk-cream-72);
+  --mk-text-dim: var(--mk-cream-48);
+  --mk-on-accent: var(--mk-abyss);
+  --mk-tint: var(--mk-accent);
 
-  /* --stream-primary at 75% opacity (pixel-perfect spec value) */
-  --stream-pill-border: rgba(200, 138, 226, 0.75);
+  /* Event tint family (pack accents). */
+  --mk-tint-follow: #c88ae2;
+  --mk-tint-sub: #7ce7d4;
+  --mk-tint-gift: #ff8ac2;
+  --mk-tint-donation: #ffc857;
+  --mk-tint-redeem: #9d7bff;
+  --mk-tint-host: #6eb6ff;
 
-  --stream-badge-radius: 9px;
-  --stream-badge-font-size: 11px;
-  --stream-badge-font-weight: 600;
+  /* Glass surfaces — the multi-layer depth scale. */
+  --mk-surface-base: var(--mk-abyss);
+  --mk-surface-1: linear-gradient(180deg, var(--mk-white-16) 0%, var(--mk-abyss-55) 100%);
+  --mk-surface-2:
+    radial-gradient(ellipse 80% 40% at 50% 0%, var(--mk-white-32) 0%, var(--mk-white-16) 60%, transparent 100%),
+    radial-gradient(ellipse 85% 55% at 50% 105%, var(--mk-white-16) 0%, var(--mk-orchid-20) 35%, transparent 80%),
+    linear-gradient(180deg, var(--mk-white-16) 0%, var(--mk-abyss-55) 50%, var(--mk-abyss-72) 100%);
+  --mk-surface-3: linear-gradient(135deg, var(--mk-abyss-92) 0%, var(--mk-abyss-72) 100%);
 
-  --stream-text-font-size: 15px;
-  --stream-text-font-weight: 400;
-  --stream-text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  /* Glass ingredients. */
+  --mk-glass-border-1: var(--mk-purple-22);
+  --mk-glass-border-2: var(--mk-purple-45);
+  --mk-glass-border-3: var(--mk-purple-75);
+  --mk-glass-highlight: var(--mk-white-32);
+  --mk-glass-sheen: var(--mk-white-16);
+  --mk-glass-blur-1: 6px;
+  --mk-glass-blur-2: 10px;
+  --mk-glass-blur-3: 16px;
+  --mk-glow: var(--mk-orchid-55);
+  --mk-glow-strong: var(--mk-orchid-85);
+
+  /* Radii. */
+  --mk-radius-xs: 6px;
+  --mk-radius-sm: 9px;
+  --mk-radius-md: 12px;
+  --mk-radius-lg: 18px;
+  --mk-radius-xl: 22px;
+  --mk-radius-full: 9999px;
+
+  /* Spacing scale (4px base). */
+  --mk-space-1: 4px;
+  --mk-space-2: 8px;
+  --mk-space-3: 12px;
+  --mk-space-4: 16px;
+  --mk-space-5: 20px;
+  --mk-space-6: 24px;
+  --mk-space-8: 32px;
+  --mk-space-10: 40px;
+
+  /* Typography (Poppins is the brand face). */
+  --mk-font: 'Poppins', system-ui, -apple-system, sans-serif;
+  --mk-weight-regular: 400;
+  --mk-weight-medium: 500;
+  --mk-weight-semibold: 600;
+  --mk-weight-bold: 700;
+  --mk-weight-extrabold: 800;
+  --mk-font-size-xs: 11px;
+  --mk-font-size-sm: 13px;
+  --mk-font-size-md: 15px;
+  --mk-font-size-lg: 18px;
+  --mk-font-size-xl: 22px;
+  --mk-font-size-2xl: 28px;
+  --mk-font-size-3xl: 36px;
+  --mk-leading-tight: 1.2;
+  --mk-leading-normal: 1.4;
+
+  /* Sizes. */
+  --mk-size-icon: 24px;
+  --mk-size-icon-sm: 16px;
+  --mk-size-pill-w: 189px;
+  --mk-size-pill-h: 50px;
+
+  /* Elevation (bubble relief lives in inset shadows). */
+  --mk-elev-1: inset 0 1px 1px var(--mk-white-16);
+  --mk-elev-2:
+    inset 0 1.5px 1px var(--mk-glass-highlight),
+    inset 0 -1.5px 3px var(--mk-orchid-20),
+    inset 0 0 10px var(--mk-abyss-55);
+  --mk-elev-3:
+    inset 0 1px 1px var(--mk-white-16),
+    0 24px 48px var(--mk-abyss-55);
+  --mk-text-shadow: 0 1px 2px var(--mk-abyss-55);
+
+  /* Motion. */
+  --mk-dur-instant: 90ms;
+  --mk-dur-fast: 140ms;
+  --mk-dur-base: 240ms;
+  --mk-dur-slow: 420ms;
+  --mk-dur-slower: 700ms;
+  --mk-dur-loop: 3000ms;
+  --mk-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --mk-ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --mk-ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
 }
 
+/* ===== 2. Primitives (verbatim subset of design/mk-primitives.css) ===== */
+.mk-badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-xs);
+  font-weight: var(--mk-weight-semibold);
+  letter-spacing: normal;
+  text-transform: uppercase;
+  line-height: 1.25;
+  padding: 2.5px var(--mk-space-3);
+  border-radius: var(--mk-radius-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.mk-badge-cream {
+  background: var(--mk-cream);
+  color: var(--mk-on-accent);
+}
+
+.mk-badge-overhang {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+}
+
+.mk-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: var(--mk-size-pill-w);
+  min-width: var(--mk-size-pill-w);
+  height: var(--mk-size-pill-h);
+  min-height: var(--mk-size-pill-h);
+  padding: 5px var(--mk-space-6) 0 var(--mk-space-3);
+  background: var(--mk-surface-2);
+  border: 1.5px solid var(--mk-glass-border-3);
+  border-radius: var(--mk-radius-md);
+  backdrop-filter: blur(var(--mk-glass-blur-2));
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur-2));
+  box-shadow: var(--mk-elev-2);
+  overflow: visible;
+  user-select: none;
+}
+
+.mk-pill-icon {
+  flex: none;
+  width: var(--mk-size-icon);
+  height: var(--mk-size-icon);
+  margin-right: var(--mk-space-2);
+  z-index: 2;
+}
+
+.mk-pill-text {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-md);
+  font-weight: var(--mk-weight-regular);
+  line-height: var(--mk-leading-tight);
+  text-shadow: var(--mk-text-shadow);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  padding-right: 2px;
+  z-index: 2;
+}
+
+.mk-icon {
+  display: inline-flex;
+  flex: none;
+  width: var(--mk-size-icon);
+  height: var(--mk-size-icon);
+  color: var(--mk-tint);
+}
+
+.mk-icon-sm {
+  width: var(--mk-size-icon-sm);
+  height: var(--mk-size-icon-sm);
+}
+
+.mk-icon svg,
+svg.mk-icon {
+  width: 100%;
+  height: 100%;
+  display: block;
+  fill: currentColor;
+}
+
+/* ===== 3. Motion (verbatim subset of design/mk-motion.css) ===== */
+.mk-twinkle {
+  animation-name: mk-twinkle;
+  animation-duration: var(--mk-dur-loop);
+  animation-timing-function: var(--mk-ease-in-out);
+  animation-iteration-count: infinite;
+}
+
+@keyframes mk-twinkle {
+  0% { opacity: 0.72; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 0.72; transform: scale(0.92); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-twinkle {
+    animation: none;
+  }
+}
+
+/* ===== 4. Widget layout (frozen geometry; values from the tokens) ===== */
 * {
   box-sizing: border-box;
   margin: 0;
@@ -47,146 +259,16 @@
 /* OBS Browser Source page: transparent, with room for the badge overhang. */
 body {
   background: transparent;
-  padding: 12px;
-  font-family: var(--stream-font-family);
+  padding: var(--mk-space-3);
+  font-family: var(--mk-font);
 }
 
-/* Component base: 189x50, padding-top 5px, inset-only 3D relief. */
-.stream-pill {
-  position: relative;
+/* Brand sparkle accent (preview.html pattern: star + mk-twinkle). */
+.pill-sparkle {
+  position: absolute;
+  right: var(--mk-space-2);
+  bottom: var(--mk-space-1);
   display: inline-flex;
-  align-items: center;
-  width: var(--stream-pill-width);
-  min-width: var(--stream-pill-width);
-  height: var(--stream-pill-height);
-  min-height: var(--stream-pill-height);
-  padding: 5px 22px 0 10px;
-  background: var(--stream-pill-bubble-bg);
-  border: 1.5px solid var(--stream-pill-border);
-  border-radius: var(--stream-pill-radius);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.45),
-    inset 0 -1.5px 3px rgba(224, 111, 244, 0.20),
-    inset 0 0 10px rgba(0, 0, 0, 0.35);
-  user-select: none;
-  font-family: var(--stream-font-family);
-  overflow: visible;
-}
-
-/* Bubble glass dome sheen */
-.stream-pill::before {
-  content: '';
-  position: absolute;
-  top: 1px;
-  left: 4px;
-  right: 4px;
-  height: 42%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.05) 65%, transparent 100%);
-  border-radius: 10px 10px 12px 12px;
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* Badge: flat (no shadow, no letter-spacing), Poppins 11px 600 */
-.stream-pill .pill-badge {
-  position: absolute;
-  top: -10px;
-  left: 50%;
-  transform: translateX(-50%);
-  background-color: var(--stream-badge-bg);
-  color: var(--stream-badge-text);
-  font-family: var(--stream-font-family);
-  font-size: var(--stream-badge-font-size);
-  font-weight: var(--stream-badge-font-weight);
-  letter-spacing: normal;
-  text-transform: uppercase;
-  padding: 2.5px 12px;
-  border-radius: var(--stream-badge-radius);
-  box-shadow: none;
-  white-space: nowrap;
-  pointer-events: none;
-  z-index: 3;
-  line-height: 1.25;
-}
-
-/* 3D icon */
-.stream-pill .pill-icon {
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  margin-right: 8px;
-  z-index: 2;
-}
-
-.stream-pill .pill-icon svg {
-  width: 100%;
-  height: 100%;
-  max-width: 24px;
-  max-height: 24px;
-  object-fit: contain;
-  display: block;
-  overflow: visible;
-}
-
-/* Name text: Poppins 15px 400 */
-.stream-pill .pill-text {
-  flex: 1;
-  color: var(--stream-text-color);
-  font-family: var(--stream-font-family);
-  font-size: var(--stream-text-font-size);
-  font-weight: var(--stream-text-font-weight);
-  letter-spacing: normal;
-  text-shadow: var(--stream-text-shadow);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: center;
-  padding-right: 2px;
-  z-index: 2;
-  line-height: 1.2;
-}
-
-/* Sparkles: 13.5px, bottom-right corner */
-.stream-pill .pill-sparkles {
-  position: absolute;
-  right: 6px;
-  bottom: 3px;
-  width: 13.5px;
-  height: 13.5px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   pointer-events: none;
   z-index: 2;
-  transform-origin: center center;
-  animation: sparkleTwinkle 3s ease-in-out infinite;
-}
-
-.stream-pill .pill-sparkles svg {
-  width: 100%;
-  height: 100%;
-  max-width: 13.5px;
-  max-height: 13.5px;
-  object-fit: contain;
-  display: block;
-  overflow: visible;
-  filter: drop-shadow(0 0 3px rgba(224, 79, 246, 0.45)) drop-shadow(0 0 1px rgba(255, 255, 255, 0.7));
-}
-
-/* Soft, subtle star twinkle */
-@keyframes sparkleTwinkle {
-  0%, 100% {
-    opacity: 0.72;
-    transform: scale(0.92);
-  }
-
-  50% {
-    opacity: 1;
-    transform: scale(1.08);
-  }
 }

@@ -44,11 +44,13 @@
     for (var j = 0; j < rows.length; j += 1) {
       var share = total > 0 ? votes[j] / total : 0;
       var fill = rows[j].querySelector(".opt-fill");
-      if (fill) fill.style.transform = "scaleX(" + share + ")";
+      if (fill) fill.style.setProperty("--mk-progress-value", String(share * 100));
       var pct = rows[j].querySelector(".opt-pct");
       if (pct) pct.textContent = Math.round(share * 100) + "%";
       var word = rows[j].querySelector(".opt-votes-word");
-      if (word) word.textContent = votes[j] === 1 ? "vote" : "votes";
+      if (word) word.classList.toggle("is-hidden", votes[j] === 1);
+      var wordOne = rows[j].querySelector(".opt-votes-word-one");
+      if (wordOne) wordOne.classList.toggle("is-hidden", votes[j] !== 1);
     }
   }
 

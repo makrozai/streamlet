@@ -141,11 +141,14 @@ describe("goal and viewers widget packages", () => {
   }
 
   describe("goal-stream-kicks", () => {
-    it("binds the percent token to the progress fill inline style with a percent unit", () => {
+    it("binds the percent token to --mk-progress-value on the progress track", () => {
       const out = compilePackage("goal-stream-kicks");
-      const fillTag = /<div[^>]*class="goal-progress-fill"[^>]*>/.exec(out.html)?.[0] ?? "";
-      expect(fillTag).not.toBe("");
-      expect(fillTag).toMatch(/style="[^"]*\{\{swc:goal\.kicks\.percent\}\}\s*%"/);
+      const trackTag = /<div[^>]*class="mk-progress mk-progress-v"[^>]*>/.exec(out.html)?.[0] ?? "";
+      expect(trackTag).not.toBe("");
+      expect(trackTag).toMatch(
+        /style="[^"]*--mk-progress-value:\s*\{\{swc:goal\.kicks\.percent\}\}\s*"/,
+      );
+      expect(out.html).toContain('<div class="mk-progress-fill">');
 
       const targets = out.bindingTable.bindings["swc:goal.kicks.percent"] ?? [];
       expect(targets).toHaveLength(1);
@@ -154,11 +157,13 @@ describe("goal and viewers widget packages", () => {
       expect(targets[0]?.key).toBeTruthy();
     });
 
-    it("keeps the English design copy and the badge palette", () => {
+    it("keeps the English design copy and the badge primitive", () => {
       const out = compilePackage("goal-stream-kicks");
       expect(out.html).toContain("STREAM KICKS GOAL");
       expect(out.html).toContain("to go");
-      expect(out.html).toContain("#190a28");
+      // Legacy badge #c88ae2 on #190a28 maps to the purple badge variant
+      // (manual §2.12) — no raw palette in the markup.
+      expect(out.html).toContain("mk-badge-purple");
     });
 
     it("celebrates milestones through the frozen .swc-anim mechanic", () => {

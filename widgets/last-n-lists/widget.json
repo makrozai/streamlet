@@ -7,5 +7,14 @@
     "swc:list.donors",
     "swc:list.redeems",
     "swc:list.bans"
-  ]
+  ],
+  "config": {
+    "texts": {
+      "followersTitle": { "label": "Followers ledger title", "default": "Followers" },
+      "subsTitle": { "label": "Subs ledger title", "default": "Subs" },
+      "donorsTitle": { "label": "Donors ledger title", "default": "Donors" },
+      "redeemsTitle": { "label": "Redeems ledger title", "default": "Redeems" },
+      "bansTitle": { "label": "Bans ledger title", "default": "Bans" }
+    }
+  }
 }

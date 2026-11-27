@@ -84,8 +84,10 @@ function expectSelfContained(dir: string, out: CompileResult): void {
   expect(out.html).toContain(BRIDGE_PLACEHOLDER);
   expect(out.html).toContain('id="swc-binding-table"');
   for (const ref of urlRefs(out.html)) {
+    // data:/https: URLs and in-document fragments (the icon sprite's
+    // <use href="#mk-i-...">) are self-contained; local files are not.
     expect(
-      /^(data:|https:)/i.test(ref),
+      /^(data:|https:|#)/i.test(ref),
       `local reference in ${dir} output: "${ref}"`,
     ).toBe(true);
   }

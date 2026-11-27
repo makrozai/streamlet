@@ -86,8 +86,10 @@ function expectSelfContained(dir: string, out: CompileResult): void {
   expect(out.html).toContain(BRIDGE_PLACEHOLDER);
   expect(out.html).toContain('id="swc-binding-table"');
   for (const ref of urlRefs(out.html)) {
+    // data:/https: URLs and in-document fragments (the icon sprite's
+    // <use href="#mk-i-...">) are self-contained; local files are not.
     expect(
-      /^(data:|https:)/i.test(ref),
+      /^(data:|https:|#)/i.test(ref),
       `local reference in ${dir} output: "${ref}"`,
     ).toBe(true);
   }
@@ -184,14 +186,15 @@ describe("poll-overlay poll bindings", () => {
     }
   });
 
-  it("ships design JS that derives bar widths and the countdown outside token nodes", () => {
+  it("ships design JS that drives the progress bars and the countdown", () => {
     const out = compilePackage("poll-overlay");
     expect(out.assets).toContain("widget.js");
     const design = loadDesign("poll-overlay");
     expect(design.js).toMatch(/MutationObserver/);
-    // Bar widths animate through a transform the design owns, never a token
-    // node; the countdown text is likewise rendered by the design.
-    expect(design.js).toMatch(/scaleX/);
+    // Bar shares feed the mk-progress primitive through its unitless
+    // --mk-progress-value custom property (the fill scales with transform);
+    // the countdown text is likewise rendered by the design.
+    expect(design.js).toMatch(/--mk-progress-value/);
   });
 });
 

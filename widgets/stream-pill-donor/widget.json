@@ -1,5 +1,10 @@
 {
   "type": "pill-last-donor",
   "size": { "width": 189, "height": 50 },
-  "variables": ["swc:last_donor.name"]
+  "variables": ["swc:last_donor.name"],
+  "config": {
+    "texts": {
+      "badgeText": { "label": "Badge text", "default": "ÚLTIMO DONADOR" }
+    }
+  }
 }

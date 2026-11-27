@@ -126,10 +126,23 @@ describe("alert-box widget package", () => {
     expect(out.html).toContain('<style data-swc-asset="style.css">');
     expect(out.html).toContain('<script data-swc-asset="widget.js">');
     expect(out.html).toContain('id="swc-binding-table"');
-    // Self-contained: no external stylesheets, scripts or URLs.
-    expect(out.html).not.toMatch(/<link\b/i);
+    // Self-contained: no external stylesheets, scripts or URLs beyond the
+    // documented Poppins font link (manual §1) and the sprite's xmlns
+    // namespace identifier (never fetched).
     expect(out.html).not.toMatch(/<script[^>]*\bsrc\s*=/i);
-    expect(out.html).not.toMatch(/https?:\/\//i);
+    const links = [...out.html.matchAll(/<link\b[^>]*>/gi)].map((m) => m[0] ?? "");
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link, `unexpected link: ${link}`).toContain("https://fonts.googleapis.com/");
+    }
+    const urls = [...out.html.matchAll(/https?:\/\/[^"'\s<>]+/g)].map((m) => m[0] ?? "");
+    for (const url of urls) {
+      const allowed =
+        url.startsWith("https://fonts.googleapis.com/") ||
+        url.startsWith("https://fonts.gstatic.com/") ||
+        url === "http://www.w3.org/2000/svg";
+      expect(allowed, `unexpected external URL: ${url}`).toBe(true);
+    }
   });
 
   it("design logic registers all six hooks through window.swc.on", () => {

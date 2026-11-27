@@ -1,5 +1,12 @@
 {
   "type": "poll-overlay",
   "size": { "width": 360, "height": 280 },
-  "variables": ["swc:poll.title", "swc:poll.options", "swc:poll.remaining"]
+  "variables": ["swc:poll.title", "swc:poll.options", "swc:poll.remaining"],
+  "config": {
+    "texts": {
+      "pollBadge": { "label": "Poll badge", "default": "poll" },
+      "votesWord": { "label": "Votes word (plural)", "default": "votes" },
+      "votesWordOne": { "label": "Votes word (singular)", "default": "vote" }
+    }
+  }
 }

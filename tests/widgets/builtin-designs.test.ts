@@ -142,28 +142,31 @@ describe("built-in widget packages (ported designs)", () => {
         }
       });
 
-      it("hardcodes the reference palette (not data)", () => {
+      it("styles from the design-system token layer (never data)", () => {
         const out = compilePackage(pkg.dir);
-        // primary / badge background / badge text — per-package reference palette
-        const badgePalette: Record<string, [string, string]> = {
-          "stream-pill-follower": ["#fef2da", "#16121c"],
-          "stream-pill-subscriber": ["#fef2da", "#16121c"],
-          "stream-pill-donor": ["#fef2da", "#16121c"],
-          "goal-followers": ["#e99aff", "#190a28"],
-        };
-        const [badgeBg, badgeText] = badgePalette[pkg.dir] ?? ["#fef2da", "#16121c"];
-        expect(out.html).toContain("#c88ae2");
-        expect(out.html).toContain(badgeBg);
-        expect(out.html).toContain(badgeText);
+        // The legacy palette survives only as --mk-* token definitions
+        // (manual §2.12: #fef2da -> --mk-cream, #e99aff -> --mk-orchid,
+        // #16121c/#190a28 -> --mk-on-accent); the badge composes the
+        // primitive variants instead of raw hex.
+        expect(out.html).toContain("--mk-cream:");
+        expect(out.html).toContain("--mk-on-accent:");
+        const badgeVariant =
+          pkg.dir === "goal-followers" ? "mk-badge-purple" : "mk-badge-cream";
+        expect(out.html).toContain(badgeVariant);
+        expect(out.html).toMatch(/class="[^"]*mk-pill/);
       });
     });
   }
 
-  it("goal-followers binds the percent to the progress fill inline style with a percent unit", () => {
+  it("goal-followers binds the percent to --mk-progress-value (unitless 0-100)", () => {
     const out = compilePackage("goal-followers");
-    const fillTag = /<div[^>]*class="goal-progress-fill"[^>]*>/.exec(out.html)?.[0] ?? "";
+    const fillTag = /<div[^>]*class="mk-progress-fill"[^>]*>/.exec(out.html)?.[0] ?? "";
     expect(fillTag).not.toBe("");
-    expect(fillTag).toMatch(/style="[^"]*\{\{swc:goal\.followers\.percent\}\}\s*%"/);
+    // The mk-progress primitive scales its fill with transform from the
+    // unitless --mk-progress-value custom property on the track (manual §5).
+    expect(out.html).toMatch(
+      /class="mk-progress mk-progress-v"[^>]*style="[^"]*--mk-progress-value:\s*\{\{swc:goal\.followers\.percent\}\}\s*"/,
+    );
 
     const targets = out.bindingTable.bindings["swc:goal.followers.percent"] ?? [];
     expect(targets).toHaveLength(1);

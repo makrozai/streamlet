@@ -1,120 +1,401 @@
-/* Alert box — "prism slab" design.
-   Transparent stage (floats over the stream); one card is visible at a time.
-   The bridge restarts the entrance on each hook via the .swc-anim class, so
-   pop + glow + sweep + fade-out is a single transform/opacity animation.
-   Optional content rides on token-rendered data-* attributes: an empty
-   attribute hides its line, so the design needs no per-field scripting.
-   (Comments must not spell out swc: tokens literally: the compiler treats
-   every {{ }}-wrapped swc: id in css/js text as a binding.) */
+/* Alert box (480x160). MakroZai design system (T19).
+   Self-contained stylesheet in four parts:
+   1. the --mk-* token layer (values pinned to design/mk-design-system.css),
+   2. the mk- primitives it composes (verbatim subset of design/mk-primitives.css),
+   3. the mk- motion it plays (verbatim subset of design/mk-motion.css),
+   4. layout-only rules; every value comes from the tokens.
+   tests/widgets/design-conformance.test.ts pins parts 1-3 to the canonical
+   sources. Widget size is frozen: 480x160. */
 
+/* ===== 1. Token layer (design/mk-design-system.css) ===== */
 :root {
-  --glass-a: rgba(23, 17, 43, 0.94);
-  --glass-b: rgba(36, 27, 63, 0.9);
-  --ink: #f4f0ff;
-  --muted: #bcaad8;
-  --tint: #c88ae2; /* follow: lavender, the pack's anchor accent */
+  /* Brand ladder — the 5 official swatches (canonical). */
+  --mk-cream: #fffaca;
+  --mk-orchid: #eb99ff;
+  --mk-purple: #b342e8;
+  --mk-deep: #5e1d89;
+  --mk-abyss: #250d3a;
+
+  /* Derived neutrals + alpha steps (glass ingredients). */
+  --mk-white: #ffffff;
+  --mk-cream-72: rgba(255, 250, 202, 0.72);
+  --mk-cream-48: rgba(255, 250, 202, 0.48);
+  --mk-white-32: rgba(255, 255, 255, 0.32);
+  --mk-white-16: rgba(255, 255, 255, 0.16);
+  --mk-abyss-55: rgba(37, 13, 58, 0.55);
+  --mk-abyss-72: rgba(37, 13, 58, 0.72);
+  --mk-abyss-92: rgba(37, 13, 58, 0.92);
+  --mk-purple-22: rgba(179, 66, 232, 0.22);
+  --mk-purple-45: rgba(179, 66, 232, 0.45);
+  --mk-purple-75: rgba(179, 66, 232, 0.75);
+  --mk-orchid-20: rgba(235, 153, 255, 0.2);
+  --mk-orchid-55: rgba(235, 153, 255, 0.55);
+  --mk-orchid-85: rgba(235, 153, 255, 0.85);
+
+  /* Semantic layer — what widgets reference. */
+  --mk-accent: var(--mk-orchid);
+  --mk-accent-strong: var(--mk-purple);
+  --mk-accent-deep: var(--mk-deep);
+  --mk-text: var(--mk-cream);
+  --mk-text-muted: var(--mk-cream-72);
+  --mk-text-dim: var(--mk-cream-48);
+  --mk-on-accent: var(--mk-abyss);
+  --mk-tint: var(--mk-accent);
+
+  /* Event tint family (pack accents). */
+  --mk-tint-follow: #c88ae2;
+  --mk-tint-sub: #7ce7d4;
+  --mk-tint-gift: #ff8ac2;
+  --mk-tint-donation: #ffc857;
+  --mk-tint-redeem: #9d7bff;
+  --mk-tint-host: #6eb6ff;
+
+  /* Glass surfaces — the multi-layer depth scale. */
+  --mk-surface-base: var(--mk-abyss);
+  --mk-surface-1: linear-gradient(180deg, var(--mk-white-16) 0%, var(--mk-abyss-55) 100%);
+  --mk-surface-2:
+    radial-gradient(ellipse 80% 40% at 50% 0%, var(--mk-white-32) 0%, var(--mk-white-16) 60%, transparent 100%),
+    radial-gradient(ellipse 85% 55% at 50% 105%, var(--mk-white-16) 0%, var(--mk-orchid-20) 35%, transparent 80%),
+    linear-gradient(180deg, var(--mk-white-16) 0%, var(--mk-abyss-55) 50%, var(--mk-abyss-72) 100%);
+  --mk-surface-3: linear-gradient(135deg, var(--mk-abyss-92) 0%, var(--mk-abyss-72) 100%);
+
+  /* Glass ingredients. */
+  --mk-glass-border-1: var(--mk-purple-22);
+  --mk-glass-border-2: var(--mk-purple-45);
+  --mk-glass-border-3: var(--mk-purple-75);
+  --mk-glass-highlight: var(--mk-white-32);
+  --mk-glass-sheen: var(--mk-white-16);
+  --mk-glass-blur-1: 6px;
+  --mk-glass-blur-2: 10px;
+  --mk-glass-blur-3: 16px;
+  --mk-glow: var(--mk-orchid-55);
+  --mk-glow-strong: var(--mk-orchid-85);
+
+  /* Radii. */
+  --mk-radius-xs: 6px;
+  --mk-radius-sm: 9px;
+  --mk-radius-md: 12px;
+  --mk-radius-lg: 18px;
+  --mk-radius-xl: 22px;
+  --mk-radius-full: 9999px;
+
+  /* Spacing scale (4px base). */
+  --mk-space-1: 4px;
+  --mk-space-2: 8px;
+  --mk-space-3: 12px;
+  --mk-space-4: 16px;
+  --mk-space-5: 20px;
+  --mk-space-6: 24px;
+  --mk-space-8: 32px;
+  --mk-space-10: 40px;
+
+  /* Typography (Poppins is the brand face). */
+  --mk-font: 'Poppins', system-ui, -apple-system, sans-serif;
+  --mk-weight-regular: 400;
+  --mk-weight-medium: 500;
+  --mk-weight-semibold: 600;
+  --mk-weight-bold: 700;
+  --mk-weight-extrabold: 800;
+  --mk-font-size-xs: 11px;
+  --mk-font-size-sm: 13px;
+  --mk-font-size-md: 15px;
+  --mk-font-size-lg: 18px;
+  --mk-font-size-xl: 22px;
+  --mk-font-size-2xl: 28px;
+  --mk-font-size-3xl: 36px;
+  --mk-leading-tight: 1.2;
+  --mk-leading-normal: 1.4;
+
+  /* Sizes. */
+  --mk-size-icon: 24px;
+  --mk-size-icon-sm: 16px;
+  --mk-size-pill-w: 189px;
+  --mk-size-pill-h: 50px;
+
+  /* Elevation (bubble relief lives in inset shadows). */
+  --mk-elev-1: inset 0 1px 1px var(--mk-white-16);
+  --mk-elev-2:
+    inset 0 1.5px 1px var(--mk-glass-highlight),
+    inset 0 -1.5px 3px var(--mk-orchid-20),
+    inset 0 0 10px var(--mk-abyss-55);
+  --mk-elev-3:
+    inset 0 1px 1px var(--mk-white-16),
+    0 24px 48px var(--mk-abyss-55);
+  --mk-text-shadow: 0 1px 2px var(--mk-abyss-55);
+
+  /* Motion. */
+  --mk-dur-instant: 90ms;
+  --mk-dur-fast: 140ms;
+  --mk-dur-base: 240ms;
+  --mk-dur-slow: 420ms;
+  --mk-dur-slower: 700ms;
+  --mk-dur-loop: 3000ms;
+  --mk-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --mk-ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --mk-ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+/* ===== 2. Primitives (verbatim subset of design/mk-primitives.css) ===== */
+.mk-glass {
+  position: relative;
+  box-sizing: border-box;
+  font-family: var(--mk-font);
+  color: var(--mk-text);
+}
+
+.mk-glass-3 {
+  background: var(--mk-surface-3);
+  border: 1px solid var(--mk-glass-border-1);
+  border-radius: var(--mk-radius-xl);
+  backdrop-filter: blur(var(--mk-glass-blur-3));
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur-3));
+  box-shadow: var(--mk-elev-3);
+}
+
+.mk-badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-xs);
+  font-weight: var(--mk-weight-semibold);
+  letter-spacing: normal;
+  text-transform: uppercase;
+  line-height: 1.25;
+  padding: 2.5px var(--mk-space-3);
+  border-radius: var(--mk-radius-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.mk-badge-purple {
+  background: var(--mk-orchid);
+  color: var(--mk-on-accent);
+}
+
+.mk-alert {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--mk-space-5);
+  padding: 0 var(--mk-space-6);
+  overflow: hidden;
+}
+
+.mk-alert-spine {
+  position: absolute;
+  left: 0;
+  top: var(--mk-space-5);
+  bottom: var(--mk-space-5);
+  width: 4px;
+  border-radius: var(--mk-radius-full);
+  background: linear-gradient(180deg, transparent, var(--mk-tint), transparent);
+}
+
+.mk-alert-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.mk-alert-title {
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-xl);
+  font-weight: var(--mk-weight-semibold);
+  line-height: var(--mk-leading-tight);
+  text-shadow: var(--mk-text-shadow);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mk-alert-sub {
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-sm);
+  color: var(--mk-text-muted);
+  line-height: var(--mk-leading-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mk-avatar {
+  position: relative;
+  flex: none;
+  width: var(--mk-avatar-size, 84px);
+  height: var(--mk-avatar-size, 84px);
+  border-radius: var(--mk-radius-full);
+  overflow: hidden;
+  background: var(--mk-surface-1);
+  border: 1.5px solid var(--mk-glass-border-2);
+}
+
+.mk-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mk-monogram {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-2xl);
+  font-weight: var(--mk-weight-bold);
+  color: var(--mk-tint);
+  background: var(--mk-surface-2);
+}
+
+.mk-icon {
+  display: inline-flex;
+  flex: none;
+  width: var(--mk-size-icon);
+  height: var(--mk-size-icon);
+  color: var(--mk-tint);
+}
+
+.mk-icon-sm {
+  width: var(--mk-size-icon-sm);
+  height: var(--mk-size-icon-sm);
+}
+
+.mk-icon svg,
+svg.mk-icon {
+  width: 100%;
+  height: 100%;
+  display: block;
+  fill: currentColor;
+}
+
+/* ===== 3. Motion (verbatim subset of design/mk-motion.css) ===== */
+.mk-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at center, var(--mk-glow) 0%, transparent 70%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mk-sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(105deg, transparent 30%, var(--mk-glass-sheen) 50%, transparent 70%);
+  transform: translateX(-120%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.swc-anim.mk-pop {
+  animation-name: mk-pop;
+  animation-duration: var(--mk-dur-slow);
+  animation-timing-function: var(--mk-ease-spring);
+  animation-fill-mode: both;
+}
+
+.swc-anim.mk-glow::before {
+  animation-name: mk-glow;
+  animation-duration: var(--mk-dur-slow);
+  animation-timing-function: var(--mk-ease-out);
+  animation-fill-mode: both;
+}
+
+.swc-anim.mk-sweep::after {
+  animation-name: mk-sweep;
+  animation-duration: var(--mk-dur-slower);
+  animation-timing-function: var(--mk-ease-out);
+  animation-fill-mode: both;
+}
+
+@keyframes mk-pop {
+  0% { transform: scale(0.95); }
+  50% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+@keyframes mk-glow {
+  0% { opacity: 0; }
+  35% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes mk-sweep {
+  0% { opacity: 0; transform: translateX(-120%); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(120%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swc-anim.mk-pop,
+  .swc-anim.mk-glow::before,
+  .swc-anim.mk-sweep::after {
+    animation: none;
+  }
+
+  .mk-glow::before,
+  .mk-sweep::after {
+    display: none;
+  }
+}
+
+/* ===== 4. Widget layout (frozen geometry; values from the tokens) ===== */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
 html,
 body {
-  margin: 0;
   background: transparent;
   overflow: hidden;
+  font-family: var(--mk-font);
 }
 
 .stage {
-  box-sizing: border-box;
   width: 480px;
   height: 160px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
 }
 
-/* Per-event accents: one neon family, six tints. */
-.alert[data-mode="sub"] { --tint: #7ce7d4; }
-.alert[data-mode="gift"] { --tint: #ff8ac2; }
-.alert[data-mode="donation"] { --tint: #ffc857; }
-.alert[data-mode="redeem"] { --tint: #9d7bff; }
-.alert[data-mode="host"] { --tint: #6eb6ff; }
+/* Per-event accents: one tint family, six modes (manual §3). */
+.alert[data-mode="follow"] { --mk-tint: var(--mk-tint-follow); }
+.alert[data-mode="sub"] { --mk-tint: var(--mk-tint-sub); }
+.alert[data-mode="gift"] { --mk-tint: var(--mk-tint-gift); }
+.alert[data-mode="donation"] { --mk-tint: var(--mk-tint-donation); }
+.alert[data-mode="redeem"] { --mk-tint: var(--mk-tint-redeem); }
+.alert[data-mode="host"] { --mk-tint: var(--mk-tint-host); }
 
+/* One card visible at a time; mk-alert supplies the flex shell. */
 .alert {
-  position: relative;
   display: none;
-  box-sizing: border-box;
   width: 480px;
   height: 160px;
-  align-items: center;
-  gap: 18px;
-  padding: 0 22px 0 26px;
-  border-radius: 22px;
-  background: linear-gradient(135deg, var(--glass-a), var(--glass-b));
-  border: 1px solid rgba(200, 138, 226, 0.16);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 24px 48px rgba(8, 5, 22, 0.55);
-  overflow: hidden;
 }
 
 .alert.is-active {
   display: flex;
 }
 
-/* Left gradient spine in the event's tint. */
-.spine {
-  position: absolute;
-  left: 0;
-  top: 18px;
-  bottom: 18px;
-  width: 4px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, transparent, var(--tint), transparent);
-}
-
 /* Identity block: avatar (follow) or initials monogram. */
 .ident {
   position: relative;
   flex: none;
-  width: 84px;
-  height: 84px;
+  width: var(--mk-avatar-size, 84px);
+  height: var(--mk-avatar-size, 84px);
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.halo {
-  position: absolute;
-  inset: -6px;
-  border-radius: 26px;
-  background: radial-gradient(closest-side, var(--tint), transparent 72%);
-  opacity: 0.55;
-}
-
-.photo,
-.monogram {
-  position: relative;
-  width: 84px;
-  height: 84px;
-  border-radius: 20px;
 }
 
 .photo {
   display: none;
   object-fit: cover;
-  border: 2px solid var(--tint);
-}
-
-.monogram {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 30px;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-  color: var(--ink);
-  background: linear-gradient(150deg, var(--tint), #2a2047 120%);
-  border: 2px solid rgba(255, 255, 255, 0.14);
 }
 
 .alert[data-avatar]:not([data-avatar=""]) .photo {
@@ -130,68 +411,34 @@ body {
 }
 
 .alert.is-broken .monogram {
-  display: flex;
+  display: inline-flex;
 }
 
 /* Copy stack. */
-.copy {
-  min-width: 0;
-}
-
 .headline {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--tint);
-}
-
-.name {
-  margin: 2px 0 0;
-  max-width: 330px;
-  font-size: 30px;
-  font-weight: 800;
-  line-height: 1.12;
-  letter-spacing: -0.015em;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  gap: var(--mk-space-2);
+  margin-bottom: var(--mk-space-1);
 }
 
 .detail {
-  margin: 3px 0 0;
-  max-width: 330px;
-  font-size: 14.5px;
-  font-weight: 500;
-  line-height: 1.35;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  margin-top: var(--mk-space-1);
 }
 
 .num {
-  font-weight: 800;
-  color: var(--tint);
+  font-weight: var(--mk-weight-bold);
+  color: var(--mk-tint);
   font-variant-numeric: tabular-nums;
 }
 
 .strong {
-  font-weight: 700;
-  color: var(--ink);
+  font-weight: var(--mk-weight-semibold);
+  color: var(--mk-text);
 }
 
 .chip {
-  display: inline-block;
-  margin-left: 8px;
-  padding: 1px 9px 2px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--tint);
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  margin-left: var(--mk-space-2);
 }
 
 /* Optional lines: hidden unless their bound attribute carries a value. */
@@ -233,134 +480,9 @@ body {
 }
 
 .alert[data-tier]:not([data-tier=""]) .chip-tier {
-  display: inline-block;
+  display: inline-flex;
 }
 
 .alert[data-status]:not([data-status=""]) .chip-status {
-  display: inline-block;
-}
-
-/* Light sweep across the card on entry. */
-.sweep {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -60%;
-  width: 55%;
-  opacity: 0;
-  background: linear-gradient(
-    105deg,
-    transparent,
-    rgba(255, 255, 255, 0.14) 50%,
-    transparent
-  );
-  pointer-events: none;
-}
-
-/* Entrance: pop with overshoot, glow, hold, fade out (transform/opacity only). */
-@keyframes alert-pop {
-  0% {
-    opacity: 0;
-    transform: translateY(14px) scale(0.86);
-  }
-  12% {
-    opacity: 1;
-    transform: translateY(0) scale(1.04);
-  }
-  18% {
-    transform: translateY(0) scale(0.985);
-  }
-  24% {
-    transform: translateY(0) scale(1);
-  }
-  84% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-10px) scale(0.96);
-  }
-}
-
-@keyframes alert-sweep {
-  0% {
-    opacity: 0;
-    transform: translateX(0);
-  }
-  6% {
-    opacity: 1;
-  }
-  30% {
-    opacity: 0;
-    transform: translateX(320%);
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(320%);
-  }
-}
-
-@keyframes halo-pulse {
-  0% {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-  14% {
-    opacity: 0.75;
-    transform: scale(1.12);
-  }
-  40% {
-    opacity: 0.55;
-    transform: scale(1);
-  }
-  84% {
-    opacity: 0.55;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1);
-  }
-}
-
-.alert.swc-anim {
-  animation: alert-pop 5.4s cubic-bezier(0.2, 0.9, 0.25, 1) both;
-}
-
-.alert.swc-anim .sweep {
-  animation: alert-sweep 5.4s ease both;
-}
-
-.alert.swc-anim .halo {
-  animation: halo-pulse 5.4s ease both;
-}
-
-/* Reduced motion: plain fade, no sweep or pulse. */
-@keyframes alert-fade {
-  0% {
-    opacity: 0;
-  }
-  6% {
-    opacity: 1;
-  }
-  84% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .alert.swc-anim {
-    animation-name: alert-fade;
-    animation-timing-function: linear;
-  }
-
-  .alert.swc-anim .sweep,
-  .alert.swc-anim .halo {
-    animation: none;
-    opacity: 0;
-  }
+  display: inline-flex;
 }

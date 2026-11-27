@@ -8,5 +8,15 @@
     "swc:count.gifts_stream",
     "swc:count.redeems_stream",
     "swc:count.chat_messages_stream"
-  ]
+  ],
+  "config": {
+    "texts": {
+      "followsLabel": { "label": "Follows counter label", "default": "Follows" },
+      "subsLabel": { "label": "Subs counter label", "default": "Subs" },
+      "kicksLabel": { "label": "Kicks counter label", "default": "Kicks" },
+      "giftsLabel": { "label": "Gifts counter label", "default": "Gifts" },
+      "redeemsLabel": { "label": "Redeems counter label", "default": "Redeems" },
+      "messagesLabel": { "label": "Messages counter label", "default": "Messages" }
+    }
+  }
 }

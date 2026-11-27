@@ -1,41 +1,284 @@
-/* Chat overlay — "comms column" in the pack's glass family: dark-indigo
-   glass, lavender anchor accent, Poppins. Transparent stage for OBS. The
-   rows list is design-owned DOM filled by widget.js; the bridge only keeps
-   the latest-message data-* attributes on the list element current.
-   Comments must not spell out catalog tokens literally (the compiler binds
-   every token-wrapped swc: id in css/js text). */
+/* Chat overlay (420x720). MakroZai design system (T19).
+   Self-contained stylesheet in four parts:
+   1. the --mk-* token layer (values pinned to design/mk-design-system.css),
+   2. the mk- primitives it composes (verbatim subset of design/mk-primitives.css),
+   3. the mk- motion it plays (verbatim subset of design/mk-motion.css),
+   4. layout-only rules; every value comes from the tokens.
+   tests/widgets/design-conformance.test.ts pins parts 1-3 to the canonical
+   sources. Widget size is frozen: 420x720. */
 
+/* ===== 1. Token layer (design/mk-design-system.css) ===== */
 :root {
-  --glass-a: rgba(23, 17, 43, 0.94);
-  --glass-b: rgba(36, 27, 63, 0.88);
-  --ink: #f4f0ff;
-  --muted: #bcaad8;
-  --tint: #c88ae2;
+  /* Brand ladder — the 5 official swatches (canonical). */
+  --mk-cream: #fffaca;
+  --mk-orchid: #eb99ff;
+  --mk-purple: #b342e8;
+  --mk-deep: #5e1d89;
+  --mk-abyss: #250d3a;
+
+  /* Derived neutrals + alpha steps (glass ingredients). */
+  --mk-white: #ffffff;
+  --mk-cream-72: rgba(255, 250, 202, 0.72);
+  --mk-cream-48: rgba(255, 250, 202, 0.48);
+  --mk-white-32: rgba(255, 255, 255, 0.32);
+  --mk-white-16: rgba(255, 255, 255, 0.16);
+  --mk-abyss-55: rgba(37, 13, 58, 0.55);
+  --mk-abyss-72: rgba(37, 13, 58, 0.72);
+  --mk-abyss-92: rgba(37, 13, 58, 0.92);
+  --mk-purple-22: rgba(179, 66, 232, 0.22);
+  --mk-purple-45: rgba(179, 66, 232, 0.45);
+  --mk-purple-75: rgba(179, 66, 232, 0.75);
+  --mk-orchid-20: rgba(235, 153, 255, 0.2);
+  --mk-orchid-55: rgba(235, 153, 255, 0.55);
+  --mk-orchid-85: rgba(235, 153, 255, 0.85);
+
+  /* Semantic layer — what widgets reference. */
+  --mk-accent: var(--mk-orchid);
+  --mk-accent-strong: var(--mk-purple);
+  --mk-accent-deep: var(--mk-deep);
+  --mk-text: var(--mk-cream);
+  --mk-text-muted: var(--mk-cream-72);
+  --mk-text-dim: var(--mk-cream-48);
+  --mk-on-accent: var(--mk-abyss);
+  --mk-tint: var(--mk-accent);
+
+  /* Event tint family (pack accents). */
+  --mk-tint-follow: #c88ae2;
+  --mk-tint-sub: #7ce7d4;
+  --mk-tint-gift: #ff8ac2;
+  --mk-tint-donation: #ffc857;
+  --mk-tint-redeem: #9d7bff;
+  --mk-tint-host: #6eb6ff;
+
+  /* Glass surfaces — the multi-layer depth scale. */
+  --mk-surface-base: var(--mk-abyss);
+  --mk-surface-1: linear-gradient(180deg, var(--mk-white-16) 0%, var(--mk-abyss-55) 100%);
+  --mk-surface-2:
+    radial-gradient(ellipse 80% 40% at 50% 0%, var(--mk-white-32) 0%, var(--mk-white-16) 60%, transparent 100%),
+    radial-gradient(ellipse 85% 55% at 50% 105%, var(--mk-white-16) 0%, var(--mk-orchid-20) 35%, transparent 80%),
+    linear-gradient(180deg, var(--mk-white-16) 0%, var(--mk-abyss-55) 50%, var(--mk-abyss-72) 100%);
+  --mk-surface-3: linear-gradient(135deg, var(--mk-abyss-92) 0%, var(--mk-abyss-72) 100%);
+
+  /* Glass ingredients. */
+  --mk-glass-border-1: var(--mk-purple-22);
+  --mk-glass-border-2: var(--mk-purple-45);
+  --mk-glass-border-3: var(--mk-purple-75);
+  --mk-glass-highlight: var(--mk-white-32);
+  --mk-glass-sheen: var(--mk-white-16);
+  --mk-glass-blur-1: 6px;
+  --mk-glass-blur-2: 10px;
+  --mk-glass-blur-3: 16px;
+  --mk-glow: var(--mk-orchid-55);
+  --mk-glow-strong: var(--mk-orchid-85);
+
+  /* Radii. */
+  --mk-radius-xs: 6px;
+  --mk-radius-sm: 9px;
+  --mk-radius-md: 12px;
+  --mk-radius-lg: 18px;
+  --mk-radius-xl: 22px;
+  --mk-radius-full: 9999px;
+
+  /* Spacing scale (4px base). */
+  --mk-space-1: 4px;
+  --mk-space-2: 8px;
+  --mk-space-3: 12px;
+  --mk-space-4: 16px;
+  --mk-space-5: 20px;
+  --mk-space-6: 24px;
+  --mk-space-8: 32px;
+  --mk-space-10: 40px;
+
+  /* Typography (Poppins is the brand face). */
+  --mk-font: 'Poppins', system-ui, -apple-system, sans-serif;
+  --mk-weight-regular: 400;
+  --mk-weight-medium: 500;
+  --mk-weight-semibold: 600;
+  --mk-weight-bold: 700;
+  --mk-weight-extrabold: 800;
+  --mk-font-size-xs: 11px;
+  --mk-font-size-sm: 13px;
+  --mk-font-size-md: 15px;
+  --mk-font-size-lg: 18px;
+  --mk-font-size-xl: 22px;
+  --mk-font-size-2xl: 28px;
+  --mk-font-size-3xl: 36px;
+  --mk-leading-tight: 1.2;
+  --mk-leading-normal: 1.4;
+
+  /* Sizes. */
+  --mk-size-icon: 24px;
+  --mk-size-icon-sm: 16px;
+  --mk-size-pill-w: 189px;
+  --mk-size-pill-h: 50px;
+
+  /* Elevation (bubble relief lives in inset shadows). */
+  --mk-elev-1: inset 0 1px 1px var(--mk-white-16);
+  --mk-elev-2:
+    inset 0 1.5px 1px var(--mk-glass-highlight),
+    inset 0 -1.5px 3px var(--mk-orchid-20),
+    inset 0 0 10px var(--mk-abyss-55);
+  --mk-elev-3:
+    inset 0 1px 1px var(--mk-white-16),
+    0 24px 48px var(--mk-abyss-55);
+  --mk-text-shadow: 0 1px 2px var(--mk-abyss-55);
+
+  /* Motion. */
+  --mk-dur-instant: 90ms;
+  --mk-dur-fast: 140ms;
+  --mk-dur-base: 240ms;
+  --mk-dur-slow: 420ms;
+  --mk-dur-slower: 700ms;
+  --mk-dur-loop: 3000ms;
+  --mk-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --mk-ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --mk-ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+/* ===== 2. Primitives (verbatim subset of design/mk-primitives.css) ===== */
+.mk-glass {
+  position: relative;
+  box-sizing: border-box;
+  font-family: var(--mk-font);
+  color: var(--mk-text);
+}
+
+.mk-glass-3 {
+  background: var(--mk-surface-3);
+  border: 1px solid var(--mk-glass-border-1);
+  border-radius: var(--mk-radius-xl);
+  backdrop-filter: blur(var(--mk-glass-blur-3));
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur-3));
+  box-shadow: var(--mk-elev-3);
+}
+
+.mk-badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-xs);
+  font-weight: var(--mk-weight-semibold);
+  letter-spacing: normal;
+  text-transform: uppercase;
+  line-height: 1.25;
+  padding: 2.5px var(--mk-space-3);
+  border-radius: var(--mk-radius-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.mk-badge-purple {
+  background: var(--mk-orchid);
+  color: var(--mk-on-accent);
+}
+
+.mk-row {
+  display: flex;
+  align-items: center;
+  gap: var(--mk-space-3);
+  padding: var(--mk-space-2) var(--mk-space-3);
+  border-radius: var(--mk-radius-sm);
+}
+
+.mk-row-label {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mk-icon {
+  display: inline-flex;
+  flex: none;
+  width: var(--mk-size-icon);
+  height: var(--mk-size-icon);
+  color: var(--mk-tint);
+}
+
+.mk-icon-sm {
+  width: var(--mk-size-icon-sm);
+  height: var(--mk-size-icon-sm);
+}
+
+.mk-icon svg,
+svg.mk-icon {
+  width: 100%;
+  height: 100%;
+  display: block;
+  fill: currentColor;
+}
+
+/* ===== 3. Motion (verbatim subset of design/mk-motion.css) ===== */
+.mk-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at center, var(--mk-glow) 0%, transparent 70%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.swc-anim.mk-rise {
+  animation-name: mk-rise;
+  animation-duration: var(--mk-dur-base);
+  animation-timing-function: var(--mk-ease-out);
+  animation-fill-mode: both;
+}
+
+.swc-anim.mk-glow::before {
+  animation-name: mk-glow;
+  animation-duration: var(--mk-dur-slow);
+  animation-timing-function: var(--mk-ease-out);
+  animation-fill-mode: both;
+}
+
+@keyframes mk-rise {
+  0% { opacity: 0; transform: translateY(12px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes mk-glow {
+  0% { opacity: 0; }
+  35% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swc-anim.mk-rise,
+  .swc-anim.mk-glow::before {
+    animation: none;
+  }
+
+  .mk-glow::before {
+    display: none;
+  }
+}
+
+/* ===== 4. Widget layout (frozen geometry; values from the tokens) ===== */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
 html,
 body {
-  margin: 0;
   background: transparent;
   overflow: hidden;
+  font-family: var(--mk-font);
 }
 
 .wall {
-  box-sizing: border-box;
   width: 420px;
   height: 720px;
-  padding: 16px 18px;
+  padding: var(--mk-space-4) var(--mk-space-5);
   display: flex;
-  font-family: "Poppins", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
-  font-size: 17px;
-  line-height: 1.45;
-  color: var(--ink);
-  border-radius: 22px;
-  background: linear-gradient(165deg, var(--glass-a), var(--glass-b));
-  border: 1px solid rgba(200, 138, 226, 0.16);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 24px 48px rgba(8, 5, 22, 0.5);
+  font-size: var(--mk-font-size-lg);
+  line-height: var(--mk-leading-normal);
 }
 
 .rows {
@@ -55,77 +298,40 @@ body {
   height: 0;
 }
 
-/* Keyword pulse: a lavender wash fading over the column (opacity only). */
-.rows.swc-anim::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 14px;
-  pointer-events: none;
-  background: radial-gradient(120% 90% at 50% 0%, rgba(200, 138, 226, 0.22), transparent 70%);
-  animation: wall-pulse 700ms ease-out;
-}
-
-@keyframes wall-pulse {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
+/* Chat message rows: mk-row flow adapted to wrapping text. */
 .row {
   position: relative;
-  padding: 7px 10px 7px 12px;
-  margin: 2px 0;
+  flex-wrap: wrap;
+  align-items: baseline;
   border-left: 2px solid transparent;
-  border-radius: 0 10px 10px 0;
-  animation: row-in 220ms ease-out;
+  margin: var(--mk-space-1) 0;
   overflow-wrap: anywhere;
-}
-
-@keyframes row-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 
 .badge {
   width: 1.15em;
   height: 1.15em;
-  margin-right: 5px;
+  margin-right: var(--mk-space-1);
   vertical-align: -0.18em;
 }
 
 .badge-fallback {
-  display: inline-block;
-  margin-right: 5px;
-  padding: 0 6px;
-  border: 1px solid rgba(200, 138, 226, 0.35);
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 0.62em;
+  margin-right: var(--mk-space-1);
   vertical-align: 0.12em;
 }
 
 .name {
-  font-weight: 600;
+  font-weight: var(--mk-weight-semibold);
   margin-right: 2px;
 }
 
 .name::after {
   content: ":";
-  color: var(--muted);
+  color: var(--mk-text-muted);
 }
 
 .msg {
-  color: var(--ink);
+  color: var(--mk-text);
 }
 
 .emote {
@@ -134,38 +340,23 @@ body {
   vertical-align: -0.32em;
 }
 
-/* Keyword-matched row: subtle lavender edge with the rule label as a tag. */
+/* Keyword-matched row: subtle accent edge with the rule label as a tag. */
 .row.is-keyword {
-  border-left-color: var(--tint);
-  background: linear-gradient(90deg, rgba(200, 138, 226, 0.14), rgba(200, 138, 226, 0) 72%);
+  border-left-color: var(--mk-tint);
+  background: linear-gradient(90deg, var(--mk-orchid-20), transparent 72%);
 }
 
 .rule-tag {
-  display: inline-block;
-  margin-left: 8px;
-  padding: 1px 9px 2px;
-  border: 1px solid rgba(200, 138, 226, 0.5);
-  border-radius: 999px;
-  color: var(--tint);
-  font-size: 0.62em;
-  font-weight: 500;
-  letter-spacing: 0.03em;
+  margin-left: var(--mk-space-2);
   vertical-align: 0.12em;
 }
 
 .hint {
-  padding: 10px 12px;
-  color: var(--muted);
-  font-size: 0.85em;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .row {
-    animation: none;
-  }
-
-  .rows.swc-anim::after {
-    animation: none;
-    opacity: 0;
-  }
+  display: flex;
+  align-items: center;
+  gap: var(--mk-space-2);
+  padding: var(--mk-space-3);
+  color: var(--mk-text-muted);
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-sm);
 }

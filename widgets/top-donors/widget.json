@@ -7,5 +7,14 @@
     "swc:top.donors_monthly",
     "swc:top.gifters_weekly",
     "swc:top.gifters_monthly"
-  ]
+  ],
+  "config": {
+    "texts": {
+      "donorsTitle": { "label": "Donors board title", "default": "Top donors" },
+      "giftersTitle": { "label": "Gifters board title", "default": "Top gifters" },
+      "whenStream": { "label": "Stream board period", "default": "this stream" },
+      "whenWeek": { "label": "Weekly board period", "default": "this week" },
+      "whenMonth": { "label": "Monthly board period", "default": "this month" }
+    }
+  }
 }

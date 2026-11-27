@@ -54,18 +54,15 @@
     attributeFilter: ["data-swc-duration", "data-swc-at"],
   });
 
-  // Replacement fade around the pin swap. The class drops again when the
-  // dip animation ends.
+  // Replacement dip around the pin swap: restart the inner card's mk-fade
+  // through the frozen .swc-anim mechanic (remove, reflow, re-add).
   var card = root.querySelector(".pin-card");
   var swc = window.swc;
   if (card && swc && typeof swc.on === "function") {
     swc.on("pin", function () {
-      card.classList.remove("is-swap");
+      card.classList.remove("swc-anim");
       void card.offsetWidth;
-      card.classList.add("is-swap");
-    });
-    card.addEventListener("animationend", function () {
-      card.classList.remove("is-swap");
+      card.classList.add("swc-anim");
     });
   }
 })();

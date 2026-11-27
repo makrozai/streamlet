@@ -1,5 +1,10 @@
 {
   "type": "pill-last-subscriber",
   "size": { "width": 189, "height": 50 },
-  "variables": ["swc:last_sub.name"]
+  "variables": ["swc:last_sub.name"],
+  "config": {
+    "texts": {
+      "badgeText": { "label": "Badge text", "default": "ÚLTIMO SUSCRIPTOR" }
+    }
+  }
 }

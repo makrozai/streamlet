@@ -9,5 +9,10 @@
     "swc:last_chat.at",
     "swc:on.keyword",
     "swc:on.chat"
-  ]
+  ],
+  "config": {
+    "texts": {
+      "hint": { "label": "Empty-wall hint", "default": "Chat messages will appear here" }
+    }
+  }
 }

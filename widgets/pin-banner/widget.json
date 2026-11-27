@@ -7,5 +7,11 @@
     "swc:last_pin.duration",
     "swc:last_pin.at",
     "swc:on.pin"
-  ]
+  ],
+  "config": {
+    "texts": {
+      "pinBadge": { "label": "Pin badge", "default": "pinned" },
+      "durLabel": { "label": "Pin-duration prefix", "default": "pinned for" }
+    }
+  }
 }

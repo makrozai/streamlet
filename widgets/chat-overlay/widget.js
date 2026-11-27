@@ -104,7 +104,7 @@
       if (!img.parentNode) return;
       if (badge.name) {
         var chip = document.createElement("span");
-        chip.className = "badge-fallback";
+        chip.className = "badge-fallback mk-badge mk-badge-purple";
         chip.textContent = badge.name;
         img.parentNode.replaceChild(chip, img);
       } else {
@@ -156,7 +156,7 @@
     row.classList.add("is-keyword");
     if (rule) {
       var tag = document.createElement("span");
-      tag.className = "rule-tag";
+      tag.className = "rule-tag mk-badge mk-badge-purple";
       tag.textContent = rule;
       row.appendChild(tag);
     }
@@ -176,7 +176,7 @@
     if (hint) rows.removeChild(hint);
 
     var row = document.createElement("li");
-    row.className = "row";
+    row.className = "row mk-row mk-rise swc-anim";
     if (msg.id) row.setAttribute("data-msg-id", msg.id);
 
     if (msg.badges.length) {

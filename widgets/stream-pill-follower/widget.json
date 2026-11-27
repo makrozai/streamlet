@@ -1,5 +1,10 @@
 {
   "type": "pill-last-follower",
   "size": { "width": 189, "height": 50 },
-  "variables": ["swc:last_follow.name"]
+  "variables": ["swc:last_follow.name"],
+  "config": {
+    "texts": {
+      "badgeText": { "label": "Badge text", "default": "ÚLTIMO SEGUIDOR" }
+    }
+  }
 }
