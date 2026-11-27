@@ -24,6 +24,13 @@ import {
 } from "../compiler/compile.js";
 import { ManifestError, parseManifest } from "../compiler/manifest.js";
 import { widgetUrl } from "../app/widget-store.js";
+import {
+  goalKeyOfHtml,
+  textSlotEntries,
+  type GoalKey,
+  type TextSlotEntry,
+  type WidgetInstanceConfig,
+} from "./widget-config.js";
 
 export interface DesignSource {
   /** index.html (required). */
@@ -51,6 +58,10 @@ export type DesignOutcome =
       html: string;
       bindingTable: BindingTable;
       assets: string[];
+      /** The config panel's text editor entries (`data-mk-text` slots). */
+      textSlots: TextSlotEntry[];
+      /** The goal the design drives, when it binds goal variables. */
+      goal?: GoalKey;
     }
   | { ok: false; issues: DesignIssue[] };
 
@@ -85,11 +96,13 @@ function issueFrom(error: unknown): DesignIssue {
 
 /**
  * Compiles one imported design: manifest + files → self-contained widget and
- * its OBS URL, or the validation issues to show inline (never thrown).
+ * its OBS URL, or the validation issues to show inline (never thrown). The
+ * optional instance config resolves `data-mk-text` slots into static text at
+ * compile time (T17b).
  */
 export function compileDesign(
   source: DesignSource,
-  options: { widgetId: string; baseUrl: string },
+  options: { widgetId: string; baseUrl: string; instanceConfig?: WidgetInstanceConfig },
 ): DesignOutcome {
   if (source.html.trim() === "") {
     return {
@@ -111,7 +124,11 @@ export function compileDesign(
         ...(source.js !== undefined ? { js: source.js } : {}),
       },
       manifest,
+      ...(options.instanceConfig !== undefined
+        ? { instanceConfig: options.instanceConfig }
+        : {}),
     });
+    const goal = goalKeyOfHtml(result.html);
     return {
       ok: true,
       widgetId: options.widgetId,
@@ -119,6 +136,8 @@ export function compileDesign(
       html: result.html,
       bindingTable: result.bindingTable,
       assets: result.assets,
+      textSlots: textSlotEntries(source.html, manifest),
+      ...(goal !== undefined ? { goal } : {}),
     };
   } catch (error) {
     return { ok: false, issues: [issueFrom(error)] };

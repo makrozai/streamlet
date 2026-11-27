@@ -16,5 +16,7 @@ contextBridge.exposeInMainWorld("shellApi", {
   importBuiltIn: (name) => ipcRenderer.invoke("swc:importBuiltIn", name),
   compileDesign: (payload) => ipcRenderer.invoke("swc:compileDesign", payload),
   listWidgets: () => ipcRenderer.invoke("swc:listWidgets"),
+  widgetConfig: (widgetId, goalTarget) => ipcRenderer.invoke("swc:widgetConfig", widgetId, goalTarget),
+  saveWidgetConfig: (payload) => ipcRenderer.invoke("swc:saveWidgetConfig", payload),
   saveSettings: (payload) => ipcRenderer.invoke("swc:saveSettings", payload),
 });

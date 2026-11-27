@@ -21,7 +21,7 @@
  */
 
 import { HOOK_EVENTS, getVariable } from "../catalog/variables.js";
-import { scanHtml } from "./html-scan.js";
+import { scanHtml, scanTextSlots } from "./html-scan.js";
 import type { WidgetManifest, WidgetSize } from "./manifest.js";
 
 /** Marker the server replaces with the runtime bridge script at serve time. */
@@ -44,6 +44,15 @@ export interface VariableResolutionConfig {
    * render (catalog variable id → value).
    */
   initialValues?: Record<string, VariableValue>;
+}
+
+export interface CompileInstanceConfig {
+  /**
+   * Text overrides per `data-mk-text="<slotKey>"` slot (T17b). Resolved at
+   * compile/serve time as STATIC text: the instance value, else the manifest's
+   * declared default, else the element's current text stays.
+   */
+  texts?: Record<string, string>;
 }
 
 export interface BindingTarget {
@@ -84,6 +93,8 @@ export interface CompileInput {
   design: DesignFiles;
   manifest: WidgetManifest;
   resolution?: VariableResolutionConfig;
+  /** Per-instance config (T17b); absent keeps the design's text as-is. */
+  instanceConfig?: CompileInstanceConfig;
   writer?: OutputWriter;
 }
 
@@ -167,11 +178,59 @@ function escapeScriptJson(json: string): string {
   return json.replace(/<\//g, "<\\/");
 }
 
+/**
+ * Renders a slot value as inert text: markup is escaped and `{` is entity
+ * encoded, so an override can never introduce a `{{...}}` token (the compile
+ * pin: every token left in the output is a binding-table target) nor markup.
+ */
+function escapeSlotText(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/\{/g, "&#123;");
+}
+
+/**
+ * Substitutes every `data-mk-text` slot whose value resolves (instance value,
+ * else the manifest's declared default) into the design HTML. Runs BEFORE the
+ * token scan so the binding table reflects exactly what the document carries;
+ * slots without a resolved value keep their current text untouched.
+ */
+function resolveTextSlots(
+  html: string,
+  manifest: WidgetManifest,
+  instanceConfig: CompileInstanceConfig | undefined,
+): string {
+  const replacements: Array<{ start: number; end: number; text: string }> = [];
+  for (const slot of scanTextSlots(html)) {
+    const value =
+      instanceConfig?.texts?.[slot.key] ?? manifest.config?.texts?.[slot.key]?.default;
+    if (value === undefined) continue;
+    replacements.push({
+      start: slot.contentStart,
+      end: slot.contentEnd,
+      text: escapeSlotText(value),
+    });
+  }
+  replacements.sort((a, b) => b.start - a.start);
+  let out = html;
+  for (const replacement of replacements) {
+    out = out.slice(0, replacement.start) + replacement.text + out.slice(replacement.end);
+  }
+  return out;
+}
+
 export function compileWidget(input: CompileInput): CompileResult {
-  const { design, manifest, resolution, writer } = input;
+  const { design, manifest, resolution, instanceConfig, writer } = input;
+
+  // 0. T17b: resolve `data-mk-text` slots into static text first, so the scan
+  //    and the binding table reflect exactly what the document carries.
+  const sourceHtml = resolveTextSlots(design.html, manifest, instanceConfig);
 
   // 1. Scan the design HTML and validate its tokens and animation hooks.
-  const scan = scanHtml(design.html);
+  const scan = scanHtml(sourceHtml);
   const bindings: Record<string, BindingTarget[]> = {};
   for (const token of scan.tokens) {
     const id = resolveTokenId(token.inner);
@@ -242,14 +301,14 @@ export function compileWidget(input: CompileInput): CompileResult {
   };
 
   // 5. Assemble the self-contained document. All insertions are computed
-  //    against the original HTML and applied in one stable pass.
+  //    against the slot-resolved HTML and applied in one stable pass.
   const insertions = [...scan.insertions];
   const assets: string[] = [];
-  const lower = design.html.toLowerCase();
+  const lower = sourceHtml.toLowerCase();
   const headIdx = lower.indexOf("</head>");
   const bodyIdx = lower.indexOf("</body>");
-  const headAt = headIdx >= 0 ? headIdx : bodyIdx >= 0 ? bodyIdx : design.html.length;
-  const endAt = bodyIdx >= 0 ? bodyIdx : design.html.length;
+  const headAt = headIdx >= 0 ? headIdx : bodyIdx >= 0 ? bodyIdx : sourceHtml.length;
+  const endAt = bodyIdx >= 0 ? bodyIdx : sourceHtml.length;
 
   if (design.css) {
     assets.push("style.css");
@@ -277,10 +336,10 @@ export function compileWidget(input: CompileInput): CompileResult {
   let html = "";
   let cursor = 0;
   for (const ins of insertions) {
-    html += design.html.slice(cursor, ins.at) + ins.text;
+    html += sourceHtml.slice(cursor, ins.at) + ins.text;
     cursor = ins.at;
   }
-  html += design.html.slice(cursor);
+  html += sourceHtml.slice(cursor);
 
   if (writer) {
     writer.write("widget.html", html);

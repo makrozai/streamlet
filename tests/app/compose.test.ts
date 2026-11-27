@@ -203,6 +203,33 @@ describe("app composition", () => {
     });
   });
 
+  it("applies per-widget instance goal config to the projector wiring (T17b)", async () => {
+    const { app, transport } = harness({
+      "goal.followers.target": "1000",
+      "widget.goal-a.config": JSON.stringify({ goal: { target: 50, mode: "session" } }),
+    });
+    // The instance drives the followers goal (its compiled bindings say so).
+    app.widgets.put("goal-a", {
+      html: "<p>{{swc:goal.followers.current}}</p>",
+      channelId: "42",
+    });
+    await app.start(); // startup resync: absolute followers 1234
+
+    const value = (name: string) =>
+      app.store
+        .lastByType("counter_update", "42", 50)
+        .find((event) => event.payload["counter"] === name)
+        ?.payload["value"];
+    // The instance target (50) overrides the settings target (1000)…
+    expect(value("goal_followers_target")).toBe(50);
+    // …and session mode ignores the absolute counter until a session input.
+    expect(value("goal_followers_current")).toBeUndefined();
+
+    // A follow makes ListProjector emit follows_stream — the session source.
+    transport.emit("FollowEvent", followEvent);
+    expect(value("goal_followers_current")).toBe(1);
+  });
+
   it("annotates chat through the keyword matcher and passes it through exactly once", async () => {
     const { app, transport } = harness({
       "keyword.rules": '[{"pattern":"hello","label":"greeting"}]',

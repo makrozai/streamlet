@@ -14,11 +14,34 @@ export interface WidgetSize {
   height: number;
 }
 
+/** Goal counting mode: absolute counter (`total`) vs session growth (`session`). */
+export type GoalMode = "total" | "session";
+
+/** Declared goal defaults for a goal-carrying design (`config.goal`). */
+export interface ManifestGoalConfig {
+  target: number;
+  mode: GoalMode;
+}
+
+/** One declared overridable text slot (`config.texts.<slotKey>`). */
+export interface ManifestTextSlot {
+  label: string;
+  default: string;
+}
+
+/** The optional `config` block of widget.json (T17b). */
+export interface WidgetConfigBlock {
+  goal?: ManifestGoalConfig;
+  texts?: Record<string, ManifestTextSlot>;
+}
+
 export interface WidgetManifest {
   type: string;
   size: WidgetSize;
   /** Catalog variable ids the design declares (validated against the catalog). */
   variables?: readonly string[];
+  /** Optional owner-editable config declarations (goal defaults + text slots). */
+  config?: WidgetConfigBlock;
 }
 
 export type ManifestErrorCode =
@@ -26,7 +49,8 @@ export type ManifestErrorCode =
   | "invalid_shape"
   | "unknown_type"
   | "invalid_size"
-  | "unknown_variable";
+  | "unknown_variable"
+  | "invalid_config";
 
 export class ManifestError extends Error {
   readonly code: ManifestErrorCode;
@@ -51,6 +75,74 @@ function parseSize(value: unknown): WidgetSize {
     );
   }
   return { width, height };
+}
+
+/** Validates `config.goal`: `{ target, mode }` with a positive number and mode. */
+function parseGoalConfig(value: unknown): ManifestGoalConfig {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new ManifestError(
+      "invalid_config",
+      'manifest "config.goal" must be { target, mode }',
+    );
+  }
+  const goal = value as Partial<Record<keyof ManifestGoalConfig, unknown>>;
+  const target = goal.target;
+  if (typeof target !== "number" || !Number.isFinite(target) || target <= 0) {
+    throw new ManifestError(
+      "invalid_config",
+      'manifest "config.goal.target" must be a positive number',
+    );
+  }
+  const mode = goal.mode;
+  if (mode !== "total" && mode !== "session") {
+    throw new ManifestError(
+      "invalid_config",
+      'manifest "config.goal.mode" must be "total" or "session"',
+    );
+  }
+  return { target, mode };
+}
+
+/** Validates `config.texts`: slotKey → `{ label, default }` plain-text entries. */
+function parseTexts(value: unknown): Record<string, ManifestTextSlot> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new ManifestError(
+      "invalid_config",
+      'manifest "config.texts" must be an object of slot entries',
+    );
+  }
+  const texts: Record<string, ManifestTextSlot> = {};
+  for (const [key, raw] of Object.entries(value)) {
+    if (key.trim() === "") {
+      throw new ManifestError(
+        "invalid_config",
+        'manifest "config.texts" slot keys must be non-empty strings',
+      );
+    }
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+      throw new ManifestError(
+        "invalid_config",
+        `manifest "config.texts.${key}" must be { label, default }`,
+      );
+    }
+    const entry = raw as Partial<Record<keyof ManifestTextSlot, unknown>>;
+    const label = entry.label;
+    if (typeof label !== "string" || label.trim().length === 0) {
+      throw new ManifestError(
+        "invalid_config",
+        `manifest "config.texts.${key}.label" must be a non-empty string`,
+      );
+    }
+    const def = entry.default;
+    if (typeof def !== "string") {
+      throw new ManifestError(
+        "invalid_config",
+        `manifest "config.texts.${key}.default" must be a string`,
+      );
+    }
+    texts[key] = { label, default: def };
+  }
+  return texts;
 }
 
 /**
@@ -110,5 +202,22 @@ export function parseManifest(source: string): WidgetManifest {
     }
   }
 
-  return variables ? { type, size, variables } : { type, size };
+  let config: WidgetConfigBlock | undefined;
+  if (obj["config"] !== undefined) {
+    const rawConfig = obj["config"];
+    if (typeof rawConfig !== "object" || rawConfig === null || Array.isArray(rawConfig)) {
+      throw new ManifestError("invalid_config", 'manifest "config" must be a JSON object');
+    }
+    const block = rawConfig as Record<string, unknown>;
+    config = {};
+    if (block["goal"] !== undefined) config.goal = parseGoalConfig(block["goal"]);
+    if (block["texts"] !== undefined) config.texts = parseTexts(block["texts"]);
+  }
+
+  return {
+    type,
+    size,
+    ...(variables ? { variables } : {}),
+    ...(config ? { config } : {}),
+  };
 }

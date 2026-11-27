@@ -112,6 +112,42 @@
           <button class="btn" id="copy-url-btn" type="button">Copy OBS URL</button>
         </div>
 
+        <h2>5 · Widget configuration</h2>
+        <p class="note">
+          Goal and texts for this widget instance — saved in the app
+          (<code>widget.&lt;id&gt;.config</code>) and recompiled live at the
+          same OBS URL. Blank fields fall back to the design's defaults.
+        </p>
+        <div class="panel config-panel" id="config-panel" hidden>
+          <div id="config-goal" hidden>
+            <div class="row">
+              <div class="field">
+                <label for="config-goal-target">Goal target</label>
+                <input class="mono" id="config-goal-target" type="number" min="1" step="1"
+                       inputmode="numeric" aria-describedby="goal-config-error" />
+              </div>
+              <div class="field">
+                <label for="config-goal-mode">Counting</label>
+                <select id="config-goal-mode">
+                  <option value="total">Total (absolute count)</option>
+                  <option value="session">This stream (session)</option>
+                </select>
+              </div>
+            </div>
+            <p class="readout mono" id="goal-readout" aria-live="polite"></p>
+            <p class="error" id="goal-config-error" role="alert"></p>
+          </div>
+          <div id="config-texts" hidden></div>
+          <div class="actions">
+            <button class="btn-primary" id="save-config-btn" type="button">Save widget configuration</button>
+          </div>
+          <p class="error" id="config-error" role="alert"></p>
+          <div class="ok-line" id="config-ok" hidden>
+            <span class="lamp" data-state="live" aria-hidden="true"></span>
+            <span>Saved — the widget updated live at the same OBS URL.</span>
+          </div>
+        </div>
+
         <div class="preview" id="preview-wrap" hidden>
           <iframe id="preview-frame" title="Widget preview"></iframe>
         </div>

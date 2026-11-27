@@ -208,6 +208,7 @@ async function onDesignLoaded(result, errorTarget) {
   show($("compile-ok"), false);
   show($("url-strip"), false);
   show($("preview-wrap"), false);
+  show($("config-panel"), false);
   $("compile-issues").innerHTML = "";
 }
 
@@ -276,6 +277,7 @@ function initDesigner() {
     const frame = $("preview-frame");
     frame.src = `${result.url}?preview=${state.compileCount}`;
     show($("preview-wrap"), true);
+    await renderConfigPanel(result);
   });
 
   $("copy-url-btn").addEventListener("click", async () => {
@@ -299,6 +301,118 @@ async function refreshWidgetsNote() {
     $("design-status").textContent =
       `Serving ${widgets.length} compiled widget(s): ${widgets.map((w) => w.id).join(", ")}.`;
   }
+}
+
+/* ── widget configuration (goal + texts, T17b) ────────────────── */
+
+const configPanel = {
+  slots: [],
+  goal: null,
+};
+
+function slotInputId(key) {
+  return `slot-${key.replace(/[^A-Za-z0-9_-]+/g, "-")}`;
+}
+
+/** Builds the panel for the compiled instance and seeds it from settings. */
+async function renderConfigPanel(compileResult) {
+  configPanel.slots = compileResult.textSlots ?? [];
+  configPanel.goal = compileResult.goal ?? null;
+  show($("config-goal"), Boolean(configPanel.goal));
+
+  const wrap = $("config-texts");
+  wrap.innerHTML = "";
+  for (const slot of configPanel.slots) {
+    const field = document.createElement("div");
+    field.className = "field";
+    const label = document.createElement("label");
+    label.textContent = slot.label;
+    label.htmlFor = slotInputId(slot.key);
+    const input = document.createElement("input");
+    input.type = "text";
+    input.id = slotInputId(slot.key);
+    input.dataset.slotKey = slot.key;
+    input.value = slot.default;
+    input.placeholder = slot.default;
+    field.append(label, input);
+    wrap.append(field);
+  }
+  show(wrap, configPanel.slots.length > 0);
+
+  $("config-error").textContent = "";
+  $("goal-config-error").textContent = "";
+  show($("config-ok"), false);
+  show($("config-panel"), true);
+
+  const saved = await api.widgetConfig($("widget-id").value.trim());
+  if (saved && saved.ok) {
+    const goal = saved.config && saved.config.goal;
+    $("config-goal-target").value = goal ? goal.target : "";
+    $("config-goal-mode").value = goal && goal.mode ? goal.mode : "total";
+    for (const input of wrap.querySelectorAll("input")) {
+      const value = saved.config && saved.config.texts && saved.config.texts[input.dataset.slotKey];
+      input.value = value !== undefined ? value : "";
+    }
+    if (configPanel.goal) $("goal-readout").textContent = saved.readout.label;
+  }
+}
+
+/** Live readout: recompute against the target currently typed in. */
+async function refreshReadout() {
+  if ($("config-panel").hidden || !configPanel.goal) return;
+  const result = await api.widgetConfig(
+    $("widget-id").value.trim(),
+    $("config-goal-target").value,
+  );
+  if (result && result.ok) $("goal-readout").textContent = result.readout.label;
+}
+
+function initConfig() {
+  $("config-goal-target").addEventListener("input", () => void refreshReadout());
+
+  $("save-config-btn").addEventListener("click", async () => {
+    $("config-error").textContent = "";
+    $("goal-config-error").textContent = "";
+    show($("config-ok"), false);
+    if (!state.design) {
+      $("config-error").textContent = "Import a design folder or pick a built-in first.";
+      return;
+    }
+
+    const texts = {};
+    for (const input of document.querySelectorAll("#config-texts input")) {
+      texts[input.dataset.slotKey] = input.value;
+    }
+    const result = await api.saveWidgetConfig({
+      widgetId: $("widget-id").value.trim(),
+      files: state.design.files,
+      config: {
+        goalTarget: $("config-goal-target").value,
+        goalMode: $("config-goal-mode").value,
+        texts,
+      },
+    });
+
+    if (!result.ok) {
+      for (const issue of result.issues || []) {
+        const target =
+          issue.field === "goalTarget" || issue.field === "goalMode"
+            ? "goal-config-error"
+            : "config-error";
+        $(target).textContent = issue.message;
+      }
+      return;
+    }
+
+    show($("config-ok"), true);
+    if (configPanel.goal) $("goal-readout").textContent = result.readout.label;
+    // The instance recompiled in place: the preview refreshes at the same URL.
+    state.compileCount += 1;
+    $("preview-frame").src = `${result.url}?preview=${state.compileCount}`;
+  });
+
+  // Keep the readout live while the panel sits open (in-process snapshot).
+  setInterval(() => void refreshReadout(), 5000);
 }
 
 /* ── settings ─────────────────────────────────────────────────── */
@@ -356,6 +470,7 @@ function initSettings() {
 async function boot() {
   initChannels();
   initDesigner();
+  initConfig();
   initSettings();
 
   for (const item of document.querySelectorAll(".rail-item")) {

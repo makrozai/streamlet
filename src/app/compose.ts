@@ -45,6 +45,7 @@ import {
   normalizeChannelSlug,
   type AccountConnectionState,
 } from "../ui/wizard.js";
+import { createGoalConfigResolver } from "../ui/widget-config.js";
 import type { KickAuthorizationFlow } from "../auth/kick-oauth.js";
 import { createAccountAuth, type AccountAuth, type KickAccountOptions } from "./account-auth.js";
 import { FileWidgetStore, bridgeInjector } from "./widget-store.js";
@@ -103,6 +104,8 @@ export interface App {
   port(): number | undefined;
   getSetting(key: string): string | undefined;
   setSetting(key: string, value: string): void;
+  /** Latest `counter_update` value per name for one channel (live readouts). */
+  counterSnapshot(channelId: string): Record<string, string | number | boolean>;
   listChannels(): AppChannelInfo[];
   /** Wizard action: attach (and start, when running) a Kick channel by slug. */
   addChannel(slug: string, credentials?: KickCredentials): Promise<void>;
@@ -159,6 +162,14 @@ export function createApp(options: CreateAppOptions): App {
     options.onError?.(error instanceof Error ? error : new Error(String(error)));
   };
 
+  // 2a. Per-instance goal config (T17b): widget instance configs collapsed
+  //     per goal, fed to the GoalProjector beside the settings targets.
+  const goalConfigResolver = createGoalConfigResolver({
+    listWidgets: () => widgets.list(),
+    getWidget: (id) => widgets.get(id),
+    getSetting: (key) => store.getSetting(key),
+  });
+
   // 2b. Account-connect wiring (T13b): OAuth + token storage on the shared
   //     server's callback route. Absent = no login, everything else works.
   let accountAuth: AccountAuth | undefined;
@@ -188,6 +199,7 @@ export function createApp(options: CreateAppOptions): App {
         list: new ListProjector({ emit: counter }),
         goals: new GoalProjector({
           getSetting: (key) => store.getSetting(key),
+          getGoalConfig: goalConfigResolver,
           emitCounter: (name, value) => counter(name, value),
           emitEvent: (input) => {
             sink(input);
@@ -287,6 +299,7 @@ export function createApp(options: CreateAppOptions): App {
     port: () => boundPort,
     getSetting: (key) => store.getSetting(key),
     setSetting: (key, value) => store.setSetting(key, value),
+    counterSnapshot: (channelId) => bus.snapshot(channelId).counters,
     listChannels: () =>
       [...wirings.values()].map((wiring) => {
         const channelId = wiring.connector.ids?.channelId;

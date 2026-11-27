@@ -29,7 +29,7 @@ export interface GoalSettingsResult {
 const GOAL_FIELDS = ["followers", "kicks", "subs"] as const;
 
 /** Finite positive number from a number or numeric string; undefined otherwise. */
-function positiveNumber(value: string | number | undefined): number | undefined {
+export function positiveNumber(value: string | number | undefined): number | undefined {
   if (value === undefined) return undefined;
   const text = typeof value === "number" ? String(value) : value.trim();
   if (text === "") return undefined;
@@ -38,7 +38,7 @@ function positiveNumber(value: string | number | undefined): number | undefined 
 }
 
 /** Whether the form actually provided a value (empty string counts as absent). */
-function provided(value: string | number | undefined): boolean {
+export function provided(value: string | number | undefined): boolean {
   return typeof value === "number" ? true : value !== undefined && value.trim() !== "";
 }
 

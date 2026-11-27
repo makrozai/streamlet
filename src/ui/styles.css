@@ -409,3 +409,17 @@ button {
   font-size: 13px;
 }
 .issues code { font-family: var(--mono); color: var(--text); }
+
+/* ── widget configuration panel (T17b) ─────────────────────────── */
+
+.config-panel .field input,
+.config-panel .field select { max-width: 320px; }
+
+.config-panel .readout {
+  font-family: var(--mono);
+  color: var(--signal);
+  font-size: 13px;
+  margin: 2px 0 14px;
+}
+
+.config-panel .readout:empty { display: none; }

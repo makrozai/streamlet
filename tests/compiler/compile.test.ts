@@ -5,6 +5,7 @@ import {
   compileWidget,
   type CompileErrorCode,
   type CompileInput,
+  type CompileInstanceConfig,
   type VariableResolutionConfig,
 } from "../../src/compiler/compile.js";
 
@@ -299,5 +300,106 @@ describe("compile pipeline", () => {
         }),
       "unknown_variable",
     );
+  });
+});
+
+describe("data-mk-text instance text slots (T17b)", () => {
+  function compileSlots(
+    html: string,
+    opts: {
+      config?: NonNullable<CompileInput["manifest"]["config"]>;
+      instanceConfig?: CompileInstanceConfig;
+    } = {},
+  ) {
+    return compileWidget({
+      design: { html },
+      manifest: {
+        type: "custom",
+        size: { width: 400, height: 120 },
+        ...(opts.config ? { config: opts.config } : {}),
+      },
+      ...(opts.instanceConfig ? { instanceConfig: opts.instanceConfig } : {}),
+    });
+  }
+
+  const SLOTS_HTML =
+    '<p data-mk-text="badge">FALLBACK</p><p data-mk-text="cta">WATCH</p><p data-mk-text="tag">TAG</p>';
+
+  it("resolves instance value > declared default > the element's current text", () => {
+    const out = compileSlots(SLOTS_HTML, {
+      config: {
+        texts: {
+          badge: { label: "Badge text", default: "DEFAULT-BADGE" },
+          cta: { label: "CTA", default: "DEFAULT-CTA" },
+        },
+      },
+      instanceConfig: { texts: { badge: "OVERRIDE" } },
+    });
+    expect(out.html).toContain('<p data-mk-text="badge">OVERRIDE</p>');
+    expect(out.html).toContain('<p data-mk-text="cta">DEFAULT-CTA</p>');
+    expect(out.html).toContain('<p data-mk-text="tag">TAG</p>');
+  });
+
+  it("substitutes static text only: values never become tokens or markup", () => {
+    const out = compileSlots('<p data-mk-text="badge">FALLBACK</p>', {
+      config: { texts: { badge: { label: "Badge", default: "plain" } } },
+      instanceConfig: { texts: { badge: "{{swc:last_follow.name}} <b>x</b>" } },
+    });
+    // Braces are entity-encoded and markup escaped: literal text in the output.
+    expect(out.html).toContain(
+      '<p data-mk-text="badge">&#123;&#123;swc:last_follow.name}} &lt;b&gt;x&lt;/b&gt;</p>',
+    );
+    expect(out.html).not.toContain("{{swc:last_follow.name}}");
+    expect(out.bindingTable.bindings["swc:last_follow.name"]).toBeUndefined();
+  });
+
+  it("keeps the output free of tokens the substitution introduced (bridge pin)", () => {
+    const out = compileSlots('<p data-mk-text="badge">FALLBACK {{swc:count.followers}}</p>', {
+      config: { texts: { badge: { label: "Badge", default: "{{swc:not_a_thing}}" } } },
+      instanceConfig: { texts: { badge: "{{also not a token}}" } },
+    });
+    for (const id of [...out.html.matchAll(/\{\{\s*(swc:[^{}]*?)\s*\}\}/g)].map((m) =>
+      (m[1] ?? "").trim(),
+    )) {
+      expect(Object.keys(out.bindingTable.bindings), `uncovered token ${id}`).toContain(id);
+    }
+    // The replaced slot text is gone with its token — no ghost binding stays.
+    expect(out.html).not.toContain("{{swc:count.followers}}");
+    expect(out.bindingTable.bindings["swc:count.followers"]).toBeUndefined();
+  });
+
+  it("leaves the design untouched when no slot value resolves", () => {
+    const plain = compileSlots(SLOTS_HTML, {});
+    const empty = compileSlots(SLOTS_HTML, { instanceConfig: { texts: {} } });
+    expect(empty.html).toBe(plain.html);
+    expect(plain.html).toContain('<p data-mk-text="badge">FALLBACK</p>');
+    expect(plain.html).toContain('<p data-mk-text="cta">WATCH</p>');
+  });
+
+  it("replaces every element sharing a slot key and accepts empty overrides", () => {
+    const out = compileSlots(
+      '<span data-mk-text="badge">A</span><span data-mk-text="badge">B</span>' +
+        '<span data-mk-text="cta">C</span>',
+      { instanceConfig: { texts: { badge: "NOW", cta: "" } } },
+    );
+    expect(out.html).toContain('<span data-mk-text="badge">NOW</span><span data-mk-text="badge">NOW</span>');
+    expect(out.html).toContain('<span data-mk-text="cta"></span>');
+  });
+
+  it("replaces the whole inner content of a slot element (text-leaf expectation)", () => {
+    const out = compileSlots('<div data-mk-text="rich"><span>inner</span> tail</div>', {
+      instanceConfig: { texts: { rich: "plain" } },
+    });
+    expect(out.html).toContain('<div data-mk-text="rich">plain</div>');
+  });
+
+  it("keeps the compiled document self-contained with slot resolution active", () => {
+    const out = compileSlots(SLOTS_HTML, {
+      config: { texts: { badge: { label: "Badge", default: "X" } } },
+      instanceConfig: { texts: { badge: "Y" } },
+    });
+    expect(out.html).toContain('id="swc-binding-table"');
+    expect(out.html).toContain(BRIDGE_PLACEHOLDER);
+    expect(out.html).not.toMatch(/<(?:script|link)[^>]+(?:src|href)=/i);
   });
 });

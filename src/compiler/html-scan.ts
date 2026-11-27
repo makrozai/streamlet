@@ -48,6 +48,18 @@ export interface HtmlAnimCandidate {
   key: string;
 }
 
+/** One `data-mk-text="<slotKey>"` element and its inner text span (T17b). */
+export interface HtmlTextSlot {
+  /** Trimmed `data-mk-text` value. */
+  key: string;
+  /** Offset where the element's inner content starts (just after the open `>`). */
+  contentStart: number;
+  /** Offset where the element's inner content ends (at the matching close `<`). */
+  contentEnd: number;
+  /** The element's current inner text (tags stripped, trimmed). */
+  text: string;
+}
+
 export interface HtmlScan {
   /** Insertions into the original HTML (ascending, stable at equal offsets). */
   insertions: Array<{ at: number; text: string }>;
@@ -301,4 +313,85 @@ export function scanHtml(html: string): HtmlScan {
     tokens,
     anims: anims.map((a) => ({ value: a.value, key: a.frame.key ?? "swc-doc" })),
   };
+}
+
+/**
+ * Offset of the `<` that starts the close tag matching the open tag `name`
+ * whose content begins at `from`, or -1 when the document never closes it
+ * (malformed input: callers leave such elements untouched).
+ */
+function findCloseTag(html: string, lower: string, name: string, from: number): number {
+  let depth = 1;
+  let pos = from;
+  while (pos < html.length) {
+    const lt = html.indexOf("<", pos);
+    if (lt < 0) return -1;
+    if (html.startsWith("<!--", lt)) {
+      const end = html.indexOf("-->", lt + 4);
+      pos = end < 0 ? html.length : end + 3;
+      continue;
+    }
+    const tag = readTag(html, lt);
+    if (!tag) {
+      pos = lt + 1;
+      continue;
+    }
+    if (tag.name === name) {
+      if (tag.isEndTag) {
+        depth -= 1;
+        if (depth === 0) return lt;
+      } else if (!tag.selfClosing && !VOID_ELEMENTS.has(tag.name)) {
+        depth += 1;
+      }
+    }
+    if (RAW_TEXT_ELEMENTS.has(tag.name) && !tag.isEndTag && !tag.selfClosing) {
+      // Raw text ends at its own close tag; skip the content wholesale.
+      const closeIdx = lower.indexOf(`</${tag.name}`, tag.gtPos + 1);
+      if (closeIdx < 0) return -1;
+      const closeGt = html.indexOf(">", closeIdx);
+      pos = closeGt < 0 ? html.length : closeGt + 1;
+      continue;
+    }
+    pos = tag.gtPos + 1;
+  }
+  return -1;
+}
+
+/**
+ * Finds the `data-mk-text="<slotKey>"` overridable text slots in document
+ * order (T17b). Slots are text-leaf elements: an override replaces the whole
+ * inner content. Elements the document never closes are skipped (the scanner
+ * is forgiving and never restructures the design's DOM).
+ */
+export function scanTextSlots(html: string): HtmlTextSlot[] {
+  const lower = html.toLowerCase();
+  const slots: HtmlTextSlot[] = [];
+  let pos = 0;
+  while (pos < html.length) {
+    const lt = html.indexOf("<", pos);
+    if (lt < 0) break;
+    if (html.startsWith("<!--", lt)) {
+      const end = html.indexOf("-->", lt + 4);
+      pos = end < 0 ? html.length : end + 3;
+      continue;
+    }
+    const tag = readTag(html, lt);
+    if (!tag) {
+      pos = lt + 1;
+      continue;
+    }
+    pos = tag.gtPos + 1;
+    if (tag.isEndTag || tag.selfClosing) continue;
+    if (VOID_ELEMENTS.has(tag.name) || RAW_TEXT_ELEMENTS.has(tag.name)) continue;
+    const mark = tag.attrs.find((attr) => attr.name === "data-mk-text");
+    const key = mark?.value.trim() ?? "";
+    if (key === "") continue;
+
+    const contentStart = tag.gtPos + 1;
+    const contentEnd = findCloseTag(html, lower, tag.name, contentStart);
+    if (contentEnd < 0) continue; // unclosed element: leave it alone
+    const inner = html.slice(contentStart, contentEnd);
+    slots.push({ key, contentStart, contentEnd, text: inner.replace(/<[^>]*>/g, "").trim() });
+  }
+  return slots;
 }

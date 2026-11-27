@@ -127,3 +127,88 @@ describe("widget.json manifest", () => {
     expect((manifest as unknown as Record<string, unknown>).name).toBeUndefined();
   });
 });
+
+describe("widget.json optional config block (T17b)", () => {
+  const base = { type: "custom", size: { width: 10, height: 10 } };
+
+  function withConfig(config: unknown): string {
+    return JSON.stringify({ ...base, config });
+  }
+
+  it("parses a valid goal + texts config block", () => {
+    const manifest = parseManifest(
+      withConfig({
+        goal: { target: 100, mode: "total" },
+        texts: { badge: { label: "Badge text", default: "ÚLTIMO SEGUIDOR" } },
+      }),
+    );
+    expect(manifest.config).toEqual({
+      goal: { target: 100, mode: "total" },
+      texts: { badge: { label: "Badge text", default: "ÚLTIMO SEGUIDOR" } },
+    });
+    // Partial blocks are allowed: goal-only or texts-only designs.
+    expect(parseManifest(withConfig({ goal: { target: 50, mode: "session" } })).config).toEqual({
+      goal: { target: 50, mode: "session" },
+    });
+    expect(
+      parseManifest(withConfig({ texts: { cta: { label: "CTA", default: "" } } })).config,
+    ).toEqual({ texts: { cta: { label: "CTA", default: "" } } });
+  });
+
+  it("omits config entirely when the block is absent", () => {
+    const manifest = parseManifest(JSON.stringify(base));
+    expect(manifest.config).toBeUndefined();
+  });
+
+  it("rejects a config block that is not an object", () => {
+    for (const config of ["goal", 42, [], null, true]) {
+      const e = expectManifestError(withConfig(config), "invalid_config");
+      expect(e.message).toContain('"config"');
+    }
+  });
+
+  it("rejects bad goal targets and modes with typed config errors", () => {
+    for (const goal of ["goal", 42, null, []]) {
+      const e = expectManifestError(withConfig({ goal }), "invalid_config");
+      expect(e.message).toContain('"config.goal"');
+    }
+    for (const goal of [
+      { target: 0, mode: "total" },
+      { target: -5, mode: "total" },
+      { target: "100", mode: "total" },
+      { target: null, mode: "total" },
+      { mode: "total" },
+    ]) {
+      const e = expectManifestError(withConfig({ goal }), "invalid_config");
+      expect(e.message).toContain('"config.goal.target"');
+    }
+    for (const goal of [
+      { target: 100, mode: "weekly" },
+      { target: 100, mode: "" },
+      { target: 100, mode: 2 },
+      { target: 100, mode: null },
+      { target: 100 },
+    ]) {
+      const e = expectManifestError(withConfig({ goal }), "invalid_config");
+      expect(e.message).toContain('"config.goal.mode"');
+    }
+  });
+
+  it("rejects malformed texts entries with typed config errors", () => {
+    const badTexts: Array<{ texts: unknown; needle: string }> = [
+      { texts: "badge", needle: '"config.texts"' },
+      { texts: [], needle: '"config.texts"' },
+      { texts: { badge: "ÚLTIMO SEGUIDOR" }, needle: '"config.texts.badge"' },
+      { texts: { badge: null }, needle: '"config.texts.badge"' },
+      { texts: { badge: { default: "X" } }, needle: '"config.texts.badge.label"' },
+      { texts: { badge: { label: "", default: "X" } }, needle: '"config.texts.badge.label"' },
+      { texts: { badge: { label: 42, default: "X" } }, needle: '"config.texts.badge.label"' },
+      { texts: { badge: { label: "Badge" } }, needle: '"config.texts.badge.default"' },
+      { texts: { badge: { label: "Badge", default: 42 } }, needle: '"config.texts.badge.default"' },
+    ];
+    for (const { texts, needle } of badTexts) {
+      const e = expectManifestError(withConfig({ texts }), "invalid_config");
+      expect(e.message).toContain(needle);
+    }
+  });
+});

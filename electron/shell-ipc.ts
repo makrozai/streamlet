@@ -31,7 +31,18 @@ import {
   type DesignIssue,
   type DesignSource,
 } from "../src/ui/designer.js";
-import { goalSettings, type GoalTargetsInput } from "../src/ui/settings.js";
+import { goalSettings, positiveNumber, type GoalTargetsInput } from "../src/ui/settings.js";
+import {
+  goalKeyOfHtml,
+  goalStatus,
+  parseWidgetInstanceConfig,
+  widgetConfigSettingKey,
+  widgetConfigSettings,
+  widgetConfigSettingsValue,
+  type GoalKey,
+  type WidgetConfigFormInput,
+  type WidgetInstanceConfig,
+} from "../src/ui/widget-config.js";
 import {
   CHANNELS_SETTINGS_KEY,
   accountConnectionState,
@@ -69,6 +80,8 @@ export interface ShellRuntime {
   port(): number | undefined;
   getSetting(key: string): string | undefined;
   setSetting(key: string, value: string): void;
+  /** Latest `counter_update` value per name for one channel (live readouts). */
+  counterSnapshot(channelId: string): Record<string, string | number | boolean>;
   listChannels(): { slug: string; channelId?: string }[];
   addChannel(slug: string): Promise<void>;
   accountState(): AccountConnectionState;
@@ -250,6 +263,11 @@ export function registerIpc(deps: ShellIpcDeps): void {
     const outcome = compileDesign(input.files as DesignSource, {
       widgetId,
       baseUrl: `http://localhost:${runtime.port() ?? DEFAULT_WIDGET_PORT}`,
+      // Recompiles honor the instance's saved config (T17b): text slots and
+      // defaults resolve exactly as when the configuration panel saved them.
+      instanceConfig: parseWidgetInstanceConfig(
+        runtime.getSetting(widgetConfigSettingKey(widgetId)),
+      ),
     });
     if (!outcome.ok) return outcome;
     runtime.widgets.put(widgetId, { html: outcome.html, channelId });
@@ -257,6 +275,117 @@ export function registerIpc(deps: ShellIpcDeps): void {
   });
 
   ipc.handle("swc:listWidgets", () => runtime.widgets.list());
+
+  /** Live readout inputs for one instance (goal + latest derived current). */
+  function panelReadout(
+    stored: { html: string; channelId: string },
+    target: number | undefined,
+  ): {
+    goal?: GoalKey;
+    current?: number;
+    readout: ReturnType<typeof goalStatus>;
+  } {
+    const goal = goalKeyOfHtml(stored.html);
+    const counters = runtime.counterSnapshot(stored.channelId);
+    const raw = goal !== undefined ? counters[`goal_${goal}_current`] : undefined;
+    const current = typeof raw === "number" && Number.isFinite(raw) ? raw : undefined;
+    return {
+      ...(goal !== undefined ? { goal } : {}),
+      ...(current !== undefined ? { current } : {}),
+      readout: goalStatus(current, target),
+    };
+  }
+
+  ipc.handle("swc:widgetConfig", (_event, rawWidgetId, rawTarget) => {
+    const widgetId = String(rawWidgetId ?? "");
+    if (!/^[A-Za-z0-9_-]+$/.test(widgetId)) {
+      return {
+        ok: false,
+        issues: [{ field: "widgetId", message: 'Widget id: use letters, digits, "_" or "-".' }],
+      };
+    }
+    const stored = runtime.widgets.get(widgetId);
+    if (stored === undefined) {
+      return {
+        ok: false,
+        issues: [
+          { field: "widgetId", message: "Compile the widget before opening its configuration." },
+        ],
+      };
+    }
+    const config: WidgetInstanceConfig =
+      parseWidgetInstanceConfig(runtime.getSetting(widgetConfigSettingKey(widgetId))) ?? {};
+    const formTarget = positiveNumber(rawTarget as string | number | undefined);
+    return {
+      ok: true,
+      config,
+      ...panelReadout(stored, formTarget ?? config.goal?.target),
+    };
+  });
+
+  ipc.handle("swc:saveWidgetConfig", (_event, payload) => {
+    const source =
+      typeof payload === "string"
+        ? { widgetId: payload }
+        : ((payload ?? {}) as {
+            widgetId?: unknown;
+            files?: DesignSource;
+            config?: WidgetConfigFormInput;
+          });
+    const widgetId = String(source.widgetId ?? "");
+    if (!/^[A-Za-z0-9_-]+$/.test(widgetId)) {
+      return {
+        ok: false,
+        issues: [{ field: "widgetId", message: 'Widget id: use letters, digits, "_" or "-".' }],
+      };
+    }
+    const stored = runtime.widgets.get(widgetId);
+    if (stored === undefined) {
+      return {
+        ok: false,
+        issues: [
+          { field: "widgetId", message: "Compile the widget before saving its configuration." },
+        ],
+      };
+    }
+    const form = widgetConfigSettings(widgetId, source.config ?? {});
+    if (form.issues.length > 0) return { ok: false, issues: form.issues };
+    const files = source.files;
+    if (files === undefined || String(files.html ?? "").trim() === "") {
+      return {
+        ok: false,
+        issues: [
+          {
+            field: "design",
+            message: "Import the design again before saving — the widget is recompiled from it.",
+          },
+        ],
+      };
+    }
+
+    const outcome = compileDesign(files, {
+      widgetId,
+      baseUrl: `http://localhost:${runtime.port() ?? DEFAULT_WIDGET_PORT}`,
+      instanceConfig: form.config,
+    });
+    if (!outcome.ok) {
+      return {
+        ok: false,
+        issues: outcome.issues.map((issue) => ({ field: "design", message: issue.message })),
+      };
+    }
+
+    // Persist first, then recompile the instance in place: the OBS URL is
+    // stable and the served widget updates live.
+    runtime.setSetting(widgetConfigSettingKey(widgetId), widgetConfigSettingsValue(form.config ?? {}));
+    runtime.widgets.put(widgetId, { html: outcome.html, channelId: stored.channelId });
+    return {
+      ok: true,
+      url: outcome.url,
+      config: form.config ?? {},
+      ...panelReadout(stored, form.config?.goal?.target),
+    };
+  });
 
   ipc.handle(
     "swc:saveSettings",

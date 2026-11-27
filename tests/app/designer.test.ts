@@ -6,6 +6,7 @@ import {
   widgetTypeOptions,
   type DesignSource,
 } from "../../src/ui/designer.js";
+import type { WidgetInstanceConfig } from "../../src/ui/widget-config.js";
 
 const MANIFEST = '{"type":"pill-last-follower","size":{"width":189,"height":50}}';
 
@@ -105,5 +106,76 @@ describe("designer / variable inserter logic", () => {
     if (outcome.ok) return;
     expect(outcome.issues[0]?.code).toBe("missing_html");
     expect(outcome.issues[0]?.message).toContain("index.html");
+  });
+});
+
+describe("designer panel — instance config compile (T17b)", () => {
+  const CONFIGURED_MANIFEST = JSON.stringify({
+    type: "custom",
+    size: { width: 400, height: 120 },
+    config: {
+      goal: { target: 100, mode: "session" },
+      texts: { badge: { label: "Badge text", default: "ÚLTIMO SEGUIDOR" } },
+    },
+  });
+
+  function configuredDesign(overrides: Partial<DesignSource> = {}): DesignSource {
+    return {
+      html:
+        '<p data-mk-text="badge">OLD</p><p>{{swc:goal.followers.current}}</p>',
+      manifest: CONFIGURED_MANIFEST,
+      ...overrides,
+    };
+  }
+
+  it("applies the instance text overrides at compile time", () => {
+    const config: WidgetInstanceConfig = {
+      goal: { target: 50, mode: "session" },
+      texts: { badge: "NUEVO" },
+    };
+    const outcome = compileDesign(configuredDesign(), {
+      widgetId: "w1",
+      baseUrl: "http://localhost:8710",
+      instanceConfig: config,
+    });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.html).toContain('<p data-mk-text="badge">NUEVO</p>');
+    expect(outcome.html).toContain("{{swc:goal.followers.current}}");
+  });
+
+  it("reports the slot editor entries and the widget's goal for the panel", () => {
+    const outcome = compileDesign(configuredDesign(), {
+      widgetId: "w1",
+      baseUrl: "http://localhost:8710",
+    });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.textSlots).toEqual([
+      { key: "badge", label: "Badge text", default: "ÚLTIMO SEGUIDOR" },
+    ]);
+    expect(outcome.goal).toBe("followers");
+
+    const plain = compileDesign(design(), { widgetId: "w1", baseUrl: "http://localhost:8710" });
+    expect(plain.ok).toBe(true);
+    if (!plain.ok) return;
+    expect(plain.textSlots).toEqual([]);
+    expect(plain.goal).toBeUndefined();
+  });
+
+  it("surfaces manifest config errors inline", () => {
+    const outcome = compileDesign(
+      configuredDesign({
+        manifest: JSON.stringify({
+          type: "custom",
+          size: { width: 10, height: 10 },
+          config: { goal: { target: -5, mode: "total" } },
+        }),
+      }),
+      { widgetId: "w1", baseUrl: "http://localhost:8710" },
+    );
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) return;
+    expect(outcome.issues[0]?.code).toBe("invalid_config");
   });
 });

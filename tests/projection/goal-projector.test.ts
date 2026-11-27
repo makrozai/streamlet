@@ -15,8 +15,11 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { GoalProjector } from "../../src/projection/goal-projector.js";
-import type { ProjectableEvent } from "../../src/projection/goal-projector.js";
+import {
+  GoalProjector,
+  type GoalInstanceConfig,
+  type ProjectableEvent,
+} from "../../src/projection/goal-projector.js";
 import type { AddEventInput } from "../../src/store/event-store.js";
 
 const NOW = new Date("2026-11-26T12:00:00.000Z");
@@ -30,12 +33,16 @@ interface Harness {
   settings: Map<string, string>;
 }
 
-function harness(initialSettings: Record<string, string> = {}): Harness {
+function harness(
+  initialSettings: Record<string, string> = {},
+  configs: Partial<Record<"followers" | "kicks" | "subs", GoalInstanceConfig>> = {},
+): Harness {
   const counters: string[] = [];
   const events: AddEventInput[] = [];
   const settings = new Map(Object.entries(initialSettings));
   const projector = new GoalProjector({
     getSetting: (key) => settings.get(key),
+    getGoalConfig: (goal) => configs[goal],
     emitCounter: (name, value) => {
       counters.push(`${name}=${value}`);
     },
@@ -297,5 +304,130 @@ describe("GoalProjector — milestones", () => {
     h.projector.handle(streamUpEvent());
     h.projector.handle(counterEvent("followers", 150));
     expect(h.events.length).toBe(1);
+  });
+});
+
+describe("GoalProjector — instance goal config (mode total vs session)", () => {
+  it("session mode counts the session counter and ignores the absolute one", () => {
+    const h = harness({ "goal.followers.target": "1000" }, {
+      followers: { target: 100, mode: "session" },
+    });
+    h.projector.handle(counterEvent("followers", 999)); // absolute counter: not the source
+    expect(h.counters).toEqual(["goal_followers_target=100"]);
+
+    h.projector.handle(counterEvent("follows_stream", 37));
+    expect(h.counters.slice(1)).toEqual(["goal_followers_current=37"]);
+  });
+
+  it("total mode keeps counting across stream_up and fires goal_reached once", () => {
+    const h = harness({}, { kicks: { target: 500, mode: "total" } });
+    h.projector.handle(donationEvent(300));
+    expect(h.counters).toEqual(["goal_kicks_current=300", "goal_kicks_target=500"]);
+
+    // A stream restart never resets a total goal.
+    h.projector.handle(streamUpEvent());
+    expect(h.counters.length).toBe(2);
+
+    h.projector.handle(donationEvent(250));
+    expect(h.counters.slice(2)).toEqual(["goal_kicks_current=550"]);
+    expect(h.events).toEqual([
+      {
+        platform: "kick",
+        channelId: "ch1",
+        type: "milestone",
+        payload: { kind: "goal_reached", goal: "kicks", value: 550, target: 500 },
+        at: NOW_ISO,
+      },
+    ]);
+
+    h.projector.handle(donationEvent(10));
+    expect(h.events.length).toBe(1);
+  });
+
+  it("session goals reset to zero and re-arm goal_reached on stream_up", () => {
+    const h = harness({}, { followers: { target: 100, mode: "session" } });
+    h.projector.handle(counterEvent("follows_stream", 100));
+    expect(h.counters).toEqual(["goal_followers_current=100", "goal_followers_target=100"]);
+    expect(h.events.length).toBe(1);
+    expect(h.events[0]?.payload).toEqual({
+      kind: "goal_reached",
+      goal: "followers",
+      value: 100,
+      target: 100,
+    });
+
+    h.projector.handle(streamUpEvent());
+    expect(h.counters.slice(2)).toEqual(["goal_followers_current=0"]);
+
+    // The new session earns the milestone again (session goal: counter >= target).
+    h.projector.handle(counterEvent("follows_stream", 100));
+    expect(h.counters.slice(3)).toEqual(["goal_followers_current=100"]);
+    expect(h.events.length).toBe(2);
+    expect(h.events[1]?.payload).toEqual({
+      kind: "goal_reached",
+      goal: "followers",
+      value: 100,
+      target: 100,
+    });
+  });
+
+  it("session mode for subs uses subs_stream, not subs_active", () => {
+    const h = harness({}, { subs: { target: 50, mode: "session" } });
+    h.projector.handle(counterEvent("subs_active", 400));
+    expect(h.counters).toEqual(["goal_subs_target=50"]);
+
+    h.projector.handle(counterEvent("subs_stream", 12));
+    expect(h.counters.slice(1)).toEqual(["goal_subs_current=12"]);
+
+    h.projector.handle(streamUpEvent());
+    expect(h.counters.slice(2)).toEqual(["goal_subs_current=0"]);
+  });
+
+  it("session mode for kicks reads the kicks_stream counter", () => {
+    const h = harness({}, { kicks: { target: 100, mode: "session" } });
+    h.projector.handle(counterEvent("kicks_stream", 80));
+    expect(h.counters).toEqual(["goal_kicks_current=80", "goal_kicks_target=100"]);
+
+    // The local donation accumulator backs the default/total sources only.
+    h.projector.handle(donationEvent(50));
+    expect(h.counters.length).toBe(2);
+
+    h.projector.handle(counterEvent("kicks_stream", 130));
+    expect(h.counters.slice(2)).toEqual(["goal_kicks_current=130"]);
+    expect(h.events.length).toBe(1);
+  });
+
+  it("instance targets override the settings target; invalid ones fall back", () => {
+    const override = harness({ "goal.followers.target": "1000" }, {
+      followers: { target: 100 },
+    });
+    override.projector.handle(counterEvent("followers", 10));
+    expect(override.counters).toEqual(["goal_followers_current=10", "goal_followers_target=100"]);
+
+    const fallback = harness({ "goal.followers.target": "1000" }, {
+      followers: { target: -5, mode: "total" },
+    });
+    fallback.projector.handle(counterEvent("followers", 10));
+    expect(fallback.counters).toEqual(["goal_followers_current=10", "goal_followers_target=1000"]);
+
+    // No settings target and an invalid instance target: never invented.
+    const bare = harness({}, { followers: { target: 0 } });
+    bare.projector.handle(counterEvent("followers", 10));
+    expect(bare.counters).toEqual([]);
+  });
+
+  it("keeps every-N follower milestones global in session mode", () => {
+    const h = harness({ "goal.milestones.followers_every": "100" }, {
+      followers: { target: 10000, mode: "session" },
+    });
+    h.projector.handle(counterEvent("followers", 50)); // absolute baseline
+    h.projector.handle(counterEvent("follows_stream", 150));
+    expect(h.events).toEqual([]);
+
+    h.projector.handle(counterEvent("followers", 250));
+    expect(h.events.map((e) => e.payload)).toEqual([
+      { kind: "every_n", goal: "followers", value: 100 },
+      { kind: "every_n", goal: "followers", value: 200 },
+    ]);
   });
 });

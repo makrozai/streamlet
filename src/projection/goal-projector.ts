@@ -1,30 +1,36 @@
 /**
- * Goal/milestone projection (T10, specs S3/S4).
+ * Goal/milestone projection (T10, specs S3/S4; T17b adds per-instance modes).
  *
  * Consumes the normalized event stream and feeds the goal widgets and the
  * `swc:on.milestone` hook with data derived from it:
  *
- *  - goal current values derive from events — `followers` / `subs_active`
- *    from `counter_update` payloads, the stream Kicks goal from accumulating
- *    `donation` amounts (stream-scoped), `stream_up` resets stream-scoped
- *    state;
- *  - goal targets live in settings (`goal.followers.target`,
- *    `goal.kicks.target`, `goal.subs.target`) — a missing or invalid target
- *    means NO counters are emitted for that goal (never invented);
+ *  - goal current values derive from events — their SOURCE depends on the
+ *    goal's counting mode (T17b): `total` reads the absolute counter
+ *    (`followers` / `subs_active`; Kicks accumulate donation amounts across
+ *    streams — no absolute Kicks counter exists anywhere), `session` reads
+ *    the session counter (`follows_stream` / `subs_stream` / `kicks_stream`)
+ *    and resets on `stream_up`. Without an instance config the T10 semantics
+ *    hold unchanged: followers/subs absolute, Kicks stream-scoped;
+ *  - goal targets come from the widget instance config when it carries one
+ *    (`widget.<id>.config` via {@link GoalProjectorOptions.getGoalConfig}),
+ *    else from settings (`goal.followers.target`, `goal.kicks.target`,
+ *    `goal.subs.target`) — a missing or invalid target means NO counters are
+ *    emitted for that goal (never invented);
  *  - counters follow the frozen bridge naming (`swc:goal.<g>.<f>` resolves to
  *    `goal_<g>_<f>`; `percent`/`remaining` are derived client-side), so this
  *    projector emits `goal_<g>_current` and `goal_<g>_target` (numbers) only,
  *    and only when they change;
  *  - milestones are `milestone` events with payload
  *    `{ kind: "goal_reached" | "every_n", goal, value, target? }`: a
- *    `goal_reached` per (goal, target) reached, and `every_n` follower
- *    thresholds (`goal.milestones.followers_every`, default 100; `value` is
- *    the threshold crossed). An in-memory seen-set guards every milestone
- *    against re-firing; `stream_up` re-arms the stream-scoped Kicks goal.
+ *    `goal_reached` per (goal, target) reached in EITHER mode (a session goal
+ *    re-arms on `stream_up`), and `every_n` follower thresholds
+ *    (`goal.milestones.followers_every`, default 100; `value` is the
+ *    threshold crossed — global/absolute in both modes). An in-memory
+ *    seen-set guards every milestone against re-firing.
  *
- * Settings are re-read on every handled event, so target and interval changes
- * are picked up on the next event of the stream. Drive one projector per
- * channel (the sinks are channel-bound by the wiring).
+ * Settings and instance configs are re-read on every handled event, so target,
+ * mode and interval changes are picked up on the next event of the stream.
+ * Drive one projector per channel (the sinks are channel-bound by the wiring).
  */
 
 import type { EventType, Platform } from "../domain/events.js";
@@ -39,9 +45,28 @@ export interface ProjectableEvent {
   at?: string;
 }
 
+/** The goals the projector derives counters for (frozen set). */
+export type Goal = "followers" | "kicks" | "subs";
+
+/** Absolute-counter current (`total`) vs session growth (`session`). */
+export type GoalMode = "total" | "session";
+
+/** The goal part of a widget instance config (`widget.<id>.config.goal`). */
+export interface GoalInstanceConfig {
+  /** Target override (finite positive number or numeric string). */
+  target?: number | string;
+  /** Counting mode override; anything else falls back to the goal default. */
+  mode?: GoalMode;
+}
+
 export interface GoalProjectorOptions {
   /** The store's settings reader (target and interval settings). */
   getSetting(key: string): string | undefined;
+  /**
+   * Effective per-goal config merged from widget instance configs by the app
+   * wiring (absent = settings targets + T10 default semantics).
+   */
+  getGoalConfig?(goal: Goal): GoalInstanceConfig | undefined;
   /** Sink for derived goal counters (wired to `counter_update` events). */
   emitCounter(name: string, value: number): void;
   /** Sink for milestone events. */
@@ -60,8 +85,14 @@ export type MilestonePayload = {
 };
 
 /** The goals the settings define targets for, in emission order. */
-const GOALS = ["followers", "kicks", "subs"] as const;
-type Goal = (typeof GOALS)[number];
+const GOALS: readonly Goal[] = ["followers", "kicks", "subs"];
+
+/** Default counting mode per goal: T10 semantics when nothing configures it. */
+const DEFAULT_MODE: Record<Goal, GoalMode> = {
+  followers: "total",
+  kicks: "session", // the "stream Kicks" goal has always been stream-scoped
+  subs: "total",
+};
 
 const DEFAULT_FOLLOWERS_EVERY = 100;
 
@@ -75,8 +106,8 @@ function toFiniteNumber(value: unknown): number | undefined {
   return undefined;
 }
 
-/** A goal target: a settings string holding a finite number > 0. */
-function parseTarget(raw: string | undefined): number | undefined {
+/** A goal target: a finite number > 0 (settings string or config number). */
+function parseTarget(raw: number | string | undefined): number | undefined {
   const value = toFiniteNumber(raw);
   if (value === undefined || value <= 0) return undefined;
   return value;
@@ -91,8 +122,14 @@ function parseEveryN(raw: string | undefined): number {
 
 export class GoalProjector {
   #options: GoalProjectorOptions;
-  /** Derived current value per goal (absent until an input arrived). */
-  #current = new Map<Goal, number>();
+  /** Absolute-counter currents per goal (`total` mode; never reset). */
+  #total = new Map<Goal, number>();
+  /** Session-counter currents per goal (`session` mode; reset on stream_up). */
+  #session = new Map<Goal, number>();
+  /** Donation accumulation across streams (explicit `total` for Kicks). */
+  #kicksTotal: number | undefined;
+  /** Donation accumulation, stream-scoped (the T10 default Kicks source). */
+  #kicksSession: number | undefined;
   /** Last emitted value per `goal_<g>_<current|target>` counter. */
   #lastEmitted = new Map<string, number>();
   /** Milestone keys already fired (in-memory re-fire guard). */
@@ -116,27 +153,64 @@ export class GoalProjector {
       const name = payload["counter"];
       const value = toFiniteNumber(payload["value"]);
       if (value === undefined) return;
-      if (name === "followers") this.#current.set("followers", value);
-      else if (name === "subs_active") this.#current.set("subs", value);
+      if (name === "followers") this.#total.set("followers", value);
+      else if (name === "subs_active") this.#total.set("subs", value);
+      else if (name === "follows_stream") this.#session.set("followers", value);
+      else if (name === "subs_stream") this.#session.set("subs", value);
+      else if (name === "kicks_stream") this.#session.set("kicks", value);
     } else if (event.type === "donation") {
       const amount = toFiniteNumber(payload["amount"]);
       if (amount === undefined || amount < 0) return;
-      this.#current.set("kicks", (this.#current.get("kicks") ?? 0) + amount);
+      this.#kicksTotal = (this.#kicksTotal ?? 0) + amount;
+      this.#kicksSession = (this.#kicksSession ?? 0) + amount;
     } else if (event.type === "stream_up") {
-      // Session reset for stream-scoped goals: the Kicks accumulator and its
-      // goal_reached milestone re-arm; global state (followers, subs) holds.
-      this.#current.set("kicks", 0);
-      for (const key of [...this.#seen]) {
-        if (key.startsWith("goal_reached:kicks:")) this.#seen.delete(key);
+      // Stream-scoped state resets: the session counters and the stream-scoped
+      // Kicks accumulator; total-mode state (and its milestones) holds.
+      this.#session.set("followers", 0);
+      this.#session.set("kicks", 0);
+      this.#session.set("subs", 0);
+      this.#kicksSession = 0;
+      for (const goal of GOALS) {
+        if (!this.#isStreamScoped(goal)) continue;
+        for (const key of [...this.#seen]) {
+          if (key.startsWith(`goal_reached:${goal}:`)) this.#seen.delete(key);
+        }
       }
     }
   }
 
+  /** Explicit instance mode when valid; the goal default otherwise. */
+  #modeOf(goal: Goal): GoalMode {
+    const mode = this.#options.getGoalConfig?.(goal)?.mode;
+    return mode === "total" || mode === "session" ? mode : DEFAULT_MODE[goal];
+  }
+
+  /** Whether the goal's current resets on `stream_up` (its milestones re-arm). */
+  #isStreamScoped(goal: Goal): boolean {
+    return this.#modeOf(goal) === "session";
+  }
+
+  /**
+   * The goal's current value from the mode's source. Explicit `session` reads
+   * the session counter; explicit `total` the absolute one (Kicks accumulate
+   * donations — no absolute Kicks counter exists); without an instance mode
+   * the T10 default sources hold (Kicks accumulation is stream-scoped).
+   */
+  #currentFor(goal: Goal): number | undefined {
+    const explicit = this.#options.getGoalConfig?.(goal)?.mode;
+    if (explicit === "session") return this.#session.get(goal);
+    if (explicit === "total") return goal === "kicks" ? this.#kicksTotal : this.#total.get(goal);
+    return goal === "kicks" ? this.#kicksSession : this.#total.get(goal);
+  }
+
   #evaluate(event: ProjectableEvent): void {
     for (const goal of GOALS) {
-      const target = parseTarget(this.#options.getSetting(`goal.${goal}.target`));
+      const config = this.#options.getGoalConfig?.(goal);
+      const target =
+        parseTarget(config?.target) ??
+        parseTarget(this.#options.getSetting(`goal.${goal}.target`));
       if (target === undefined) continue; // no target: never invent one
-      const current = this.#current.get(goal);
+      const current = this.#currentFor(goal);
 
       this.#emitCounter(`goal_${goal}_current`, current);
       this.#emitCounter(`goal_${goal}_target`, target);
@@ -156,7 +230,8 @@ export class GoalProjector {
 
   /** Fires every `goal.milestones.followers_every`-th follower crossing. */
   #evaluateEveryN(event: ProjectableEvent): void {
-    const current = this.#current.get("followers");
+    // Global milestones: absolute follower thresholds in both modes.
+    const current = this.#total.get("followers");
     const prev = this.#followersPrev;
     if (current === undefined) return;
     if (prev === undefined) {

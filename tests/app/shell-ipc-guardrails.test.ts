@@ -64,6 +64,7 @@ function fakeRuntime(): ShellRuntime & {
       put: () => {},
       list: () => [],
     },
+    counterSnapshot: () => ({}),
     async stop() {
       calls.stop += 1;
     },
@@ -251,5 +252,157 @@ describe("shell IPC guardrails", () => {
     expect(prevented).toBe(1);
     expect(quitCalls).toBe(1);
     expect(rejections).toEqual([]);
+  });
+});
+
+describe("widget config panel IPC (T17b)", () => {
+  const FILES = {
+    html: '<p data-mk-text="badge">OLD</p><p>{{swc:goal.followers.current}}</p>',
+    manifest: JSON.stringify({
+      type: "custom",
+      size: { width: 400, height: 120 },
+      config: { texts: { badge: { label: "Badge text", default: "ÚLTIMO SEGUIDOR" } } },
+    }),
+  };
+
+  function harnessWithWidget(counters: Record<string, string | number | boolean> = {}) {
+    const h = harness();
+    const stored = new Map<string, { html: string; channelId: string }>([
+      ["w1", { html: "<p>{{swc:goal.followers.current}}</p>", channelId: "42" }],
+    ]);
+    const puts: string[] = [];
+    h.runtime.widgets = {
+      get: (id) => stored.get(id),
+      put: (id, widget) => {
+        puts.push(id);
+        stored.set(id, widget);
+      },
+      list: () => [...stored.keys()].map((id) => ({ id, channelId: "42" })),
+    };
+    h.runtime.counterSnapshot = () => counters;
+    return { ...h, stored, puts };
+  }
+
+  it("swc:widgetConfig and swc:saveWidgetConfig reject hostile widget ids", async () => {
+    const { handlers, runtime } = harnessWithWidget();
+    for (const channel of ["swc:widgetConfig", "swc:saveWidgetConfig"]) {
+      const result = (await call(handlers, channel, "../evil", {
+        files: FILES,
+        config: {},
+      })) as { ok: boolean; issues: { field: string }[] };
+      expect(result.ok).toBe(false);
+      expect(result.issues[0]?.field).toBe("widgetId");
+    }
+    expect(runtime.settings.size).toBe(0);
+  });
+
+  it("swc:widgetConfig reports unknown widgets without inventing state", async () => {
+    const { handlers, runtime } = harness();
+    const result = (await call(handlers, "swc:widgetConfig", "w9")) as {
+      ok: boolean;
+      issues: { field: string; message: string }[];
+    };
+    expect(result.ok).toBe(false);
+    expect(result.issues[0]?.field).toBe("widgetId");
+    expect(result.issues[0]?.message).not.toBe("");
+    expect(runtime.settings.size).toBe(0);
+  });
+
+  it("swc:widgetConfig returns the saved config and a live readout", async () => {
+    const { handlers, runtime } = harnessWithWidget({ goal_followers_current: 120 });
+    runtime.setSetting(
+      "widget.w1.config",
+      '{"goal":{"target":100,"mode":"session"},"texts":{"badge":"X"}}',
+    );
+    const result = (await call(handlers, "swc:widgetConfig", "w1", "200")) as {
+      ok: boolean;
+      config: unknown;
+      goal: string;
+      current: number;
+      readout: { label: string; completed: boolean };
+    };
+    expect(result.ok).toBe(true);
+    expect(result.goal).toBe("followers");
+    expect(result.current).toBe(120);
+    expect(result.config).toEqual({
+      goal: { target: 100, mode: "session" },
+      texts: { badge: "X" },
+    });
+    // The form's unsaved target drives the readout (120/200 = 60%).
+    expect(result.readout.label).toBe("120/200 · 60% · in progress");
+    expect(result.readout.completed).toBe(false);
+  });
+
+  it("swc:saveWidgetConfig rejects invalid form input and persists nothing", async () => {
+    const { handlers, runtime, puts } = harnessWithWidget();
+    const result = (await call(handlers, "swc:saveWidgetConfig", {
+      widgetId: "w1",
+      files: FILES,
+      config: { goalTarget: "abc", goalMode: "total", texts: { badge: "NUEVO" } },
+    })) as { ok: boolean; issues: { field: string; message: string }[] };
+    expect(result.ok).toBe(false);
+    expect(result.issues.map((issue) => issue.field)).toEqual(["goalTarget"]);
+    expect(result.issues[0]?.message).not.toBe("");
+    // Rejected input leaves stored data untouched.
+    expect(runtime.settings.size).toBe(0);
+    expect(puts).toEqual([]);
+  });
+
+  it("swc:saveWidgetConfig requires the compiled instance and its design", async () => {
+    const missingDesign = harnessWithWidget();
+    const noFiles = (await call(missingDesign.handlers, "swc:saveWidgetConfig", {
+      widgetId: "w1",
+      config: { goalTarget: "100", goalMode: "total" },
+    })) as { ok: boolean; issues: { field: string }[] };
+    expect(noFiles.ok).toBe(false);
+    expect(noFiles.issues[0]?.field).toBe("design");
+    expect(missingDesign.runtime.settings.size).toBe(0);
+
+    const missingWidget = harness();
+    const noWidget = (await call(missingWidget.handlers, "swc:saveWidgetConfig", {
+      widgetId: "w9",
+      files: FILES,
+      config: { goalTarget: "100", goalMode: "total" },
+    })) as { ok: boolean; issues: { field: string }[] };
+    expect(noWidget.ok).toBe(false);
+    expect(noWidget.issues[0]?.field).toBe("widgetId");
+    expect(missingWidget.runtime.settings.size).toBe(0);
+  });
+
+  it("swc:saveWidgetConfig persists the config and recompiles the instance live", async () => {
+    const { handlers, runtime, stored, puts } = harnessWithWidget({ goal_followers_current: 37 });
+    const result = (await call(handlers, "swc:saveWidgetConfig", {
+      widgetId: "w1",
+      files: FILES,
+      config: {
+        goalTarget: "100",
+        goalMode: "session",
+        texts: { badge: "NUEVO" },
+      },
+    })) as {
+      ok: boolean;
+      url: string;
+      goal: string;
+      config: unknown;
+      readout: { label: string };
+    };
+    expect(result.ok).toBe(true);
+    expect(result.goal).toBe("followers");
+    expect(result.config).toEqual({
+      goal: { target: 100, mode: "session" },
+      texts: { badge: "NUEVO" },
+    });
+    expect(result.readout.label).toBe("37/100 · 37% · in progress");
+    expect(result.url).toContain("/w/w1");
+
+    // Settings hold the frozen per-instance JSON under widget.<id>.config.
+    expect(runtime.settings.get("widget.w1.config")).toBe(
+      '{"goal":{"target":100,"mode":"session"},"texts":{"badge":"NUEVO"}}',
+    );
+    // The instance was recompiled in place: same id, resolved text, live URL.
+    expect(puts).toEqual(["w1"]);
+    expect(stored.get("w1")?.html).toContain('<p data-mk-text="badge">NUEVO</p>');
+    expect(stored.get("w1")?.html).not.toContain("OLD");
+    expect(stored.get("w1")?.channelId).toBe("42");
   });
 });
