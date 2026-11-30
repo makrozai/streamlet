@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -13,214 +13,190 @@
       <span class="brand-name">stream widgets</span>
       <span class="brand-sub">connector</span>
     </div>
-    <div class="topbar-status" id="topbar-status" aria-live="polite">starting…</div>
+    <div class="topbar-status" id="topbar-status" aria-live="polite">iniciando…</div>
   </header>
 
   <div class="shell">
-    <nav class="rail" aria-label="Screens">
-      <button class="rail-item" data-screen="channels" aria-current="page" type="button">channels</button>
-      <button class="rail-item" data-screen="designer" type="button">designer</button>
-      <button class="rail-item" data-screen="settings" type="button">settings</button>
+    <nav class="rail" aria-label="Secciones">
+      <button class="rail-item" data-screen="channels" type="button">Canales</button>
+      <button class="rail-item" data-screen="designer" aria-current="page" type="button">Diseñador</button>
+      <button class="rail-item" data-screen="settings" type="button">Ajustes</button>
     </nav>
 
     <main class="content">
-      <!-- ── Channels (connection wizard) ───────────────────────── -->
-      <section class="screen" id="screen-channels">
-        <h1>Channels</h1>
+      <!-- ── Canales ─────────────────────────────────────────────── -->
+      <section class="screen" id="screen-channels" hidden>
+        <h1>Canales</h1>
         <p class="lead">
-          Widgets read from these channels. Adding a Kick channel needs no
-          login — public channel data is enough to capture events and counters.
+          Los widgets leen de estos canales. Agregar un canal de Kick no necesita
+          login: los datos públicos alcanzan para capturar eventos y contadores.
         </p>
 
         <form id="add-channel-form" novalidate>
           <div class="row">
             <div class="field">
-              <label for="slug-input">Kick channel</label>
+              <label for="slug-input">Canal de Kick</label>
               <input class="mono" id="slug-input" name="slug" type="text"
-                     placeholder="kick.com/&lt;name&gt;" autocomplete="off"
+                     placeholder="kick.com/&lt;nombre&gt; o @nombre" autocomplete="off"
                      aria-describedby="slug-error" />
             </div>
-            <button class="btn-primary" type="submit">Add channel</button>
+            <button class="btn-primary" type="submit">Agregar canal</button>
           </div>
           <p class="error" id="slug-error" role="alert"></p>
         </form>
 
-        <h2>Connected channels</h2>
+        <h2>Canales conectados</h2>
         <ul class="list" id="channel-list"></ul>
         <div class="empty" id="channel-empty">
-          No channels yet — add a Kick channel to start capturing events.
+          Todavía no hay canales — agregá uno de Kick para empezar a capturar eventos.
         </div>
 
-        <h2>Account</h2>
+        <h2>Cuenta</h2>
         <div class="panel">
-          <button class="btn" id="account-btn" type="button" disabled>Connect account</button>
+          <button class="btn" id="account-btn" type="button" disabled>Conectar cuenta</button>
           <p class="hint" id="account-hint">
-            Coming with your Kick app credentials. Public channel data already
-            works without logging in.
+            Requiere las credenciales de la app de Kick. Los datos públicos del canal ya funcionan sin login.
           </p>
         </div>
       </section>
 
-      <!-- ── Designer (variable inserter + importer) ────────────── -->
+      <!-- ── Diseñador (widget-first) ────────────────────────────── -->
       <section class="screen" id="screen-designer" hidden>
-        <h1>Designer</h1>
-        <p class="lead">
-          Pick a widget type, place its variables in your design, then import
-          and compile it. The app tells you which <code>{{swc:…}}</code> tokens
-          each widget type expects — the catalog is the only contract.
-        </p>
+        <div class="designer">
+          <aside class="widget-list">
+            <div class="wl-head"><h2>Widgets</h2><span class="count" id="widget-count">0</span></div>
+            <div class="widget-groups" id="widget-groups"></div>
+          </aside>
 
-        <h2>1 · Widget type</h2>
-        <div class="field">
-          <label for="type-select">Type</label>
-          <select id="type-select"></select>
-        </div>
-        <p class="note" id="type-description"></p>
+          <section class="widget-detail">
+            <div class="wd-empty" id="wd-empty">
+              Elegí un widget de la izquierda para ver su URL, preview y ajustes.
+            </div>
 
-        <h2>2 · Variables to insert</h2>
-        <ol class="guide" id="guide-list"></ol>
-
-        <h2>3 · Design</h2>
-        <div class="actions">
-          <button class="btn" id="import-folder-btn" type="button">Import design folder…</button>
-          <button class="btn" id="import-builtin-btn" type="button">Pick a built-in…</button>
-        </div>
-        <label class="check">
-          <input type="checkbox" id="design-system-toggle" checked />
-          <span>Apply the MakroZai design system</span>
-        </label>
-        <p class="note">
-          On by default: the design receives the <code>--mk-*</code> tokens,
-          glass primitives, motion classes and the icon sprite. Uncheck it when
-          the design already brings its own CSS. Applies on the next compile.
-        </p>
-        <p class="note" id="design-status">No design loaded yet.</p>
-        <p class="error" id="design-error" role="alert"></p>
-
-        <h2>4 · Compile and preview</h2>
-        <div class="row">
-          <div class="field">
-            <label for="widget-id">Widget id</label>
-            <input class="mono" id="widget-id" type="text" autocomplete="off" />
-          </div>
-          <div class="field">
-            <label for="widget-channel">Channel</label>
-            <select id="widget-channel"></select>
-          </div>
-          <button class="btn-primary" id="compile-btn" type="button">Compile and preview</button>
-        </div>
-        <ul class="issues" id="compile-issues" role="alert"></ul>
-        <div class="ok-line" id="compile-ok" hidden>
-          <span class="lamp" data-state="live" aria-hidden="true"></span>
-          <span>Compiled and live — the preview below updates without reloading.</span>
-        </div>
-
-        <div class="signal-strip" id="url-strip" hidden>
-          <span class="state"><span class="lamp" data-state="live" aria-hidden="true"></span>ready</span>
-          <span class="url" id="widget-url"></span>
-          <button class="btn" id="copy-url-btn" type="button">Copy OBS URL</button>
-        </div>
-
-        <h2>5 · Widget configuration</h2>
-        <p class="note">
-          Goal and texts for this widget instance — saved in the app
-          (<code>widget.&lt;id&gt;.config</code>) and recompiled live at the
-          same OBS URL. Blank fields fall back to the design's defaults.
-        </p>
-        <div class="panel config-panel" id="config-panel" hidden>
-          <div id="config-goal" hidden>
-            <div class="row">
-              <div class="field">
-                <label for="config-goal-target">Goal target</label>
-                <input class="mono" id="config-goal-target" type="number" min="1" step="1"
-                       inputmode="numeric" aria-describedby="goal-config-error" />
+            <div id="wd-body" hidden>
+              <div class="wd-head">
+                <div><h1 id="wd-title"></h1><p id="wd-desc"></p></div>
+                <div class="chips">
+                  <span class="chip mono" id="wd-id"></span>
+                  <span class="chip ready"><span class="lamp"></span> listo</span>
+                </div>
               </div>
-              <div class="field">
-                <label for="config-goal-mode">Counting</label>
-                <select id="config-goal-mode">
-                  <option value="total">Total (absolute count)</option>
-                  <option value="session">This stream (session)</option>
-                </select>
+
+              <div class="hero">
+                <div class="hero-label">URL para OBS (Browser Source)</div>
+                <div class="url-row">
+                  <code id="wd-url"></code>
+                  <button class="btn primary" id="wd-copy" type="button">Copiar</button>
+                </div>
+                <div class="hint">
+                  Pegá esto en OBS → Fuentes → Navegador. Tamaño detectado:
+                  <b id="wd-size"></b>. La URL no cambia al editar o cambiar el template.
+                </div>
+              </div>
+
+              <div class="split">
+                <div class="preview-card">
+                  <div class="block-head"><h2>Vista previa en vivo</h2><span class="hint">se actualiza sin recargar</span></div>
+                  <div class="stage"><iframe id="wd-preview" title="Vista previa del widget"></iframe></div>
+                </div>
+
+                <div class="settings">
+                  <div class="block-head"><h2>Ajustes del widget</h2><span class="hint">del diseño</span></div>
+                  <div class="form" id="wd-settings"></div>
+                  <div class="actions"><button class="btn primary" id="wd-save" type="button" hidden>Guardar y recompilar</button></div>
+                </div>
+              </div>
+
+              <div class="section">
+                <div class="block-head"><h2>Template</h2><span class="hint">reemplazá el visual, conservá los datos</span></div>
+                <div class="src">Origen actual: <b id="wd-source"></b></div>
+                <div class="actions">
+                  <button class="btn" id="wd-replace" type="button">Reemplazar template (carpeta)…</button>
+                  <button class="btn ghost" id="wd-reset" type="button">Volver al incluido</button>
+                  <button class="btn ghost" id="wd-docs" type="button">Documentación</button>
+                </div>
+                <p class="note">
+                  Subí solo <code>index.html</code> (y opcional <code>style.css</code> / <code>widget.js</code>).
+                  No hace falta <code>widget.json</code>: la app toma el tipo de este widget, mide tu diseño y detecta los textos.
+                </p>
+                <div class="callout" id="wd-issues" hidden></div>
               </div>
             </div>
-            <p class="readout mono" id="goal-readout" aria-live="polite"></p>
-            <p class="error" id="goal-config-error" role="alert"></p>
-          </div>
-          <div id="config-texts" hidden></div>
-          <div class="actions">
-            <button class="btn-primary" id="save-config-btn" type="button">Save widget configuration</button>
-          </div>
-          <p class="error" id="config-error" role="alert"></p>
-          <div class="ok-line" id="config-ok" hidden>
-            <span class="lamp" data-state="live" aria-hidden="true"></span>
-            <span>Saved — the widget updated live at the same OBS URL.</span>
-          </div>
-        </div>
-
-        <div class="preview" id="preview-wrap" hidden>
-          <iframe id="preview-frame" title="Widget preview"></iframe>
+          </section>
         </div>
       </section>
 
-      <!-- ── Settings ───────────────────────────────────────────── -->
+      <!-- ── Ajustes ─────────────────────────────────────────────── -->
       <section class="screen" id="screen-settings" hidden>
-        <h1>Settings</h1>
+        <h1>Ajustes</h1>
         <p class="lead">
-          Goal targets feed the goal bars and milestone alerts. Leave a target
-          empty to keep that goal off — nothing is invented for you.
+          Reglas del chat (valen para todos los widgets) y metas globales de
+          respaldo. Las metas por widget se ajustan dentro de cada widget de meta.
         </p>
 
-        <h2>Goal targets</h2>
+        <h2>Metas globales (respaldo)</h2>
         <div class="grid-2">
           <div class="field">
-            <label for="goal-followers">Followers target</label>
+            <label for="goal-followers">Meta de seguidores</label>
             <input class="mono" id="goal-followers" type="text" inputmode="numeric"
                    aria-describedby="goal-followers-error" />
             <p class="error" id="goal-followers-error" role="alert"></p>
           </div>
           <div class="field">
-            <label for="goal-kicks">Kicks target (per stream)</label>
+            <label for="goal-kicks">Meta de Kicks (por stream)</label>
             <input class="mono" id="goal-kicks" type="text" inputmode="numeric"
                    aria-describedby="goal-kicks-error" />
             <p class="error" id="goal-kicks-error" role="alert"></p>
           </div>
           <div class="field">
-            <label for="goal-subs">Subscribers target</label>
+            <label for="goal-subs">Meta de suscriptores</label>
             <input class="mono" id="goal-subs" type="text" inputmode="numeric"
                    aria-describedby="goal-subs-error" />
             <p class="error" id="goal-subs-error" role="alert"></p>
           </div>
           <div class="field">
-            <label for="goal-every">Milestone every N followers</label>
+            <label for="goal-every">Hito cada N seguidores</label>
             <input class="mono" id="goal-every" type="text" inputmode="numeric"
                    aria-describedby="goal-every-error" />
             <p class="error" id="goal-every-error" role="alert"></p>
           </div>
         </div>
 
-        <h2>Keyword rules</h2>
+        <h2>Reglas de palabras clave</h2>
         <div class="field">
-          <label for="keyword-rules">Chat rules (JSON)</label>
+          <label for="keyword-rules">Reglas del chat (JSON)</label>
           <textarea class="mono" id="keyword-rules" spellcheck="false"
                     aria-describedby="keyword-rules-hint keyword-rules-error"></textarea>
           <p class="note" id="keyword-rules-hint">
-            A list of <code>[{ "pattern": "…", "label": "…" }</code> rules. Matching
-            chat messages carry the rule into the widgets — a malformed list is
-            ignored and reported, never a crash.
+            Una lista de <code>[{ "pattern": "…", "label": "…" }]</code>. Cada regla
+            resalta los mensajes que la contienen y dispara la alerta por keyword en el chat.
           </p>
           <p class="error" id="keyword-rules-error" role="alert"></p>
         </div>
 
         <div class="actions">
-          <button class="btn-primary" id="save-settings-btn" type="button">Save settings</button>
+          <button class="btn-primary" id="save-settings-btn" type="button">Guardar ajustes</button>
         </div>
         <div class="ok-line" id="settings-ok" hidden>
           <span class="lamp" data-state="live" aria-hidden="true"></span>
-          <span>Saved.</span>
+          <span>Guardado.</span>
         </div>
       </section>
     </main>
   </div>
+
+  <!-- Docs modal -->
+  <div class="modal" id="docs-modal" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="Documentación del widget">
+      <div class="sheet-top">
+        <h3 id="docs-title">Documentación</h3>
+        <button class="icon-btn" id="docs-close" type="button" aria-label="Cerrar">×</button>
+      </div>
+      <div id="docs-body"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden><span id="toast-text"></span></div>
 
   <script src="app.js"></script>
 </body>

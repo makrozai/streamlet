@@ -1,25 +1,29 @@
 /* Stream Widgets Connector — renderer logic (plain JS, no framework).
-   All design/wizard/settings rules live in the tested pure functions behind
-   `window.shellApi` (see src/ui/designer.ts, wizard.ts, settings.ts); this
-   file only renders state and forwards user input. */
+   The widget-first Designer consumes the tested read/write IPC
+   (widgetList / widgetDetail / widgetSaveConfig / replaceWidgetDesign /
+   resetWidgetDesign); this file only renders state and forwards input. */
 
 "use strict";
 
 const api = window.shellApi;
 
 const state = {
-  types: [],
-  guide: [],
-  design: null, // { name, files: { html, css?, js?, manifest } }
-  builtIns: [],
-  baseUrl: "http://localhost:8710",
   channels: [],
-  compileCount: 0,
+  baseUrl: "http://localhost:8710",
+  widgets: [],
+  detail: null,
+  dirty: false,
 };
 
 /* ── tiny DOM helpers ─────────────────────────────────────────── */
 
 const $ = (id) => document.getElementById(id);
+const el = (tag, cls, html) => {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (html !== undefined) node.innerHTML = html;
+  return node;
+};
 
 function escapeHtml(value) {
   return String(value)
@@ -29,7 +33,6 @@ function escapeHtml(value) {
     .replace(/"/g, "&quot;");
 }
 
-/** Renders guidance text: `code` spans and {{swc:…}} tokens as signal chips. */
 function renderRich(text) {
   let html = escapeHtml(text);
   html = html.replace(/\{\{[^}]*\}\}/g, (match) => `<span class="token">${match}</span>`);
@@ -41,11 +44,6 @@ function show(element, visible) {
   element.hidden = !visible;
 }
 
-/**
- * Copies text to the clipboard. The renderer runs on `file://`, which is not a
- * secure context, so `navigator.clipboard` is unavailable there - fall back to
- * a hidden textarea + `document.execCommand("copy")`.
- */
 async function copyText(text) {
   if (navigator.clipboard && window.isSecureContext) {
     await navigator.clipboard.writeText(text);
@@ -64,6 +62,25 @@ async function copyText(text) {
   if (!ok) throw new Error("copy command failed");
 }
 
+let toastTimer;
+function toast(message) {
+  const node = $("toast");
+  $("toast-text").textContent = message;
+  node.hidden = false;
+  requestAnimationFrame(() => node.classList.add("show"));
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    node.classList.remove("show");
+    setTimeout(() => {
+      node.hidden = true;
+    }, 280);
+  }, 1900);
+}
+
+function formatSize(size) {
+  return size ? `${size.width}×${size.height}` : "—";
+}
+
 /* ── navigation ───────────────────────────────────────────────── */
 
 function switchScreen(name) {
@@ -74,9 +91,10 @@ function switchScreen(name) {
   for (const screen of document.querySelectorAll(".screen")) {
     screen.hidden = screen.id !== `screen-${name}`;
   }
+  if (name === "designer" && state.widgets.length === 0) void loadWidgetList();
 }
 
-/* ── channels (connection wizard) ─────────────────────────────── */
+/* ── channels ─────────────────────────────────────────────────── */
 
 async function refreshChannels() {
   const info = await api.getState();
@@ -93,7 +111,7 @@ async function refreshChannels() {
     slug.textContent = channel.slug;
     const meta = document.createElement("span");
     meta.className = "meta";
-    meta.textContent = channel.channelId ? `id ${channel.channelId}` : "resolving…";
+    meta.textContent = channel.channelId ? `id ${channel.channelId}` : "resolviendo…";
     li.append(slug, meta);
     list.append(li);
   }
@@ -103,28 +121,8 @@ async function refreshChannels() {
   lamp.dataset.state = info.channels.length > 0 ? "live" : "idle";
   $("topbar-status").textContent =
     info.channels.length > 0
-      ? `${info.channels.map((c) => c.slug).join(", ")} · serving :${info.port}`
-      : `no channels · serving :${info.port}`;
-
-  const select = $("widget-channel");
-  select.innerHTML = "";
-  for (const channel of info.channels) {
-    const option = document.createElement("option");
-    option.value = channel.channelId ?? "";
-    option.textContent = channel.channelId
-      ? `${channel.slug} (id ${channel.channelId})`
-      : `${channel.slug} (resolving…)`;
-    select.append(option);
-  }
-  if (info.channels.length === 0) {
-    const option = document.createElement("option");
-    option.value = "";
-    option.textContent = "add a channel first";
-    select.append(option);
-    $("compile-btn").disabled = true;
-  } else {
-    $("compile-btn").disabled = false;
-  }
+      ? `${info.channels.map((c) => c.slug).join(", ")} · sirviendo :${info.port}`
+      : `sin canales · sirviendo :${info.port}`;
 }
 
 function initChannels() {
@@ -141,7 +139,7 @@ function initChannels() {
     }
     input.value = "";
     await refreshChannels();
-    await refreshWidgetsNote();
+    await loadWidgetList();
   });
 
   const account = $("account-btn");
@@ -152,12 +150,11 @@ function initChannels() {
       hint.textContent = result.message;
       return;
     }
-    hint.textContent = "Finish the sign-in in the browser window that just opened.";
+    hint.textContent = "Terminá el inicio de sesión en la ventana que se abrió.";
     await refreshChannels();
   });
 }
 
-/** Renders the account action from the wizard's pure state builder. */
 function renderAccount(account) {
   if (!account) return;
   const btn = $("account-btn");
@@ -166,303 +163,388 @@ function renderAccount(account) {
   $("account-hint").textContent = account.hint;
 }
 
-/* ── designer ─────────────────────────────────────────────────── */
+/* ── designer: widget list ────────────────────────────────────── */
 
-function renderTypes() {
-  const select = $("type-select");
-  select.innerHTML = "";
-  for (const type of state.types) {
-    const option = document.createElement("option");
-    option.value = type.id;
-    option.textContent = type.label;
-    select.append(option);
-  }
-  select.value = "pill-last-follower";
-  renderGuide();
-}
+/** The grouping the Designer shows (top to bottom). */
+const GROUP_ORDER = [
+  "Pills",
+  "Metas",
+  "Alertas",
+  "Listas y rankings",
+  "Estadísticas",
+  "Chat e interacción",
+  "Moderación y fijados",
+];
 
-async function renderGuide() {
-  const typeId = $("type-select").value;
-  const type = state.types.find((entry) => entry.id === typeId);
-  $("type-description").textContent = type ? type.description : "";
-  state.guide = await api.guide(typeId);
-
-  const list = $("guide-list");
-  list.innerHTML = "";
-  for (const entry of state.guide) {
-    const li = document.createElement("li");
-
-    const left = document.createElement("div");
-    const token = document.createElement("span");
-    token.className = "token";
-    token.textContent = `{{${entry.variableId}}}`;
-    const label = document.createElement("div");
-    label.className = "var-label";
-    label.textContent = entry.label;
-    left.append(token, label);
-
-    const right = document.createElement("div");
-    right.className = "guidance";
-    right.innerHTML = renderRich(entry.guidance);
-
-    li.append(left, right);
-    list.append(li);
-  }
-}
-
-function defaultWidgetId() {
-  const typeId = $("type-select").value || "widget";
-  const name = state.design ? state.design.name : "design";
-  const slug = `${typeId}-${name}`.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
-  return slug.slice(0, 48) || "widget";
-}
-
-async function onDesignLoaded(result, errorTarget) {
-  if (!result.ok) {
-    $(errorTarget).textContent = result.message;
-    return;
-  }
-  $(errorTarget).textContent = "";
-  state.design = { name: result.name, files: result.files };
-  $("design-system-toggle").checked = result.designSystem !== false;
-  $("design-status").textContent =
-    `Loaded “${result.name}” — ${result.files.manifest ? "widget.json" : "no manifest"}, ` +
-    `index.html, ${result.files.css ? "style.css" : "no css"}, ${result.files.js ? "widget.js" : "no js"}.`;
-  $("widget-id").value = defaultWidgetId();
-  show($("compile-ok"), false);
-  show($("url-strip"), false);
-  show($("preview-wrap"), false);
-  show($("config-panel"), false);
-  $("compile-issues").innerHTML = "";
-}
-
-function initDesigner() {
-  $("type-select").addEventListener("change", () => {
-    void renderGuide();
-  });
-
-  $("import-folder-btn").addEventListener("click", async () => {
-    const result = await api.pickDesignFolder();
-    if (result.canceled) return;
-    await onDesignLoaded(result, "design-error");
-  });
-
-  /** Loads one built-in package into the designer (sets state.design). */
-  async function loadBuiltIn(name) {
-    if (!name) return;
-    const result = await api.importBuiltIn(name);
-    await onDesignLoaded(result, "design-error");
-  }
-
-  $("import-builtin-btn").addEventListener("click", async () => {
-    if (state.builtIns.length === 0) {
-      try {
-        state.builtIns = await api.listBuiltIns();
-      } catch (error) {
-        $("design-error").textContent = `Could not list built-in designs: ${
-          error && error.message ? error.message : error
-        }`;
-        return;
-      }
-    }
-    if (state.builtIns.length === 0) {
-      $("design-error").textContent = "No built-in designs found.";
-      return;
-    }
-    let select = $("builtin-select");
-    if (!select) {
-      select = document.createElement("select");
-      select.id = "builtin-select";
-      select.setAttribute("aria-label", "Built-in design");
-      for (const name of state.builtIns) {
-        const option = document.createElement("option");
-        option.value = name;
-        option.textContent = name;
-        select.append(option);
-      }
-      select.addEventListener("change", () => {
-        if (select.value) void loadBuiltIn(select.value);
-      });
-      $("import-builtin-btn").before(select);
-    }
-    // A bare click must load a design. Previously only a *change* did, so the
-    // first (pre-selected) option never loaded and Compile then complained
-    // "import a design first" with no URL to copy.
-    await loadBuiltIn(select.value || state.builtIns[0]);
-    select.focus();
-  });
-
-  $("compile-btn").addEventListener("click", async () => {
-    const issues = $("compile-issues");
-    issues.innerHTML = "";
-    show($("compile-ok"), false);
-    if (!state.design) {
-      $("design-error").textContent = "Import a design folder or pick a built-in first.";
-      return;
-    }
-    const result = await api.compileDesign({
-      widgetId: $("widget-id").value.trim(),
-      channelId: $("widget-channel").value,
-      files: state.design.files,
-      designSystem: $("design-system-toggle").checked,
-    });
-    if (!result.ok) {
-      for (const issue of result.issues) {
-        const li = document.createElement("li");
-        li.innerHTML = renderRich(issue.message);
-        issues.append(li);
-      }
-      show($("url-strip"), false);
-      show($("preview-wrap"), false);
-      return;
-    }
-    show($("compile-ok"), true);
-    state.compileCount += 1;
-    $("widget-url").textContent = result.url;
-    show($("url-strip"), true);
-    const frame = $("preview-frame");
-    frame.src = `${result.url}?preview=${state.compileCount}`;
-    show($("preview-wrap"), true);
-    await renderConfigPanel(result);
-  });
-
-  $("copy-url-btn").addEventListener("click", async () => {
-    const url = $("widget-url").textContent.trim();
-    if (!url) {
-      $("design-error").textContent = "Compile a widget first — there is no URL to copy yet.";
-      return;
-    }
-    try {
-      await copyText(url);
-      $("copy-url-btn").textContent = "Copied";
-      setTimeout(() => {
-        $("copy-url-btn").textContent = "Copy OBS URL";
-      }, 1200);
-    } catch {
-      $("design-error").textContent = "Copy failed — select the URL and copy it manually.";
-    }
-  });
-}
-
-async function refreshWidgetsNote() {
-  const widgets = await api.listWidgets();
-  if (widgets.length > 0 && !state.design) {
-    $("design-status").textContent =
-      `Serving ${widgets.length} compiled widget(s): ${widgets.map((w) => w.id).join(", ")}.`;
-  }
-}
-
-/* ── widget configuration (goal + texts, T17b) ────────────────── */
-
-const configPanel = {
-  slots: [],
-  goal: null,
+const TYPE_GROUP = {
+  "pill-last-follower": "Pills",
+  "pill-last-subscriber": "Pills",
+  "pill-last-donor": "Pills",
+  "goal-followers": "Metas",
+  "goal-subs": "Metas",
+  "goal-stream-kicks": "Metas",
+  "alert-box": "Alertas",
+  "alert-follow": "Alertas",
+  "alert-sub": "Alertas",
+  "alert-gift": "Alertas",
+  "alert-donation": "Alertas",
+  "alert-redeem": "Alertas",
+  "alert-host": "Alertas",
+  "last-n-lists": "Listas y rankings",
+  "top-donors": "Listas y rankings",
+  "session-counters": "Estadísticas",
+  "viewers-uptime": "Estadísticas",
+  "chat-overlay": "Chat e interacción",
+  "poll-overlay": "Chat e interacción",
+  "redeem-moderation": "Moderación y fijados",
+  "pin-banner": "Moderación y fijados",
 };
 
-function slotInputId(key) {
-  return `slot-${key.replace(/[^A-Za-z0-9_-]+/g, "-")}`;
+function groupOf(type) {
+  return TYPE_GROUP[type] ?? "Otros";
 }
 
-/** Builds the panel for the compiled instance and seeds it from settings. */
-async function renderConfigPanel(compileResult) {
-  configPanel.slots = compileResult.textSlots ?? [];
-  configPanel.goal = compileResult.goal ?? null;
-  show($("config-goal"), Boolean(configPanel.goal));
+async function loadWidgetList() {
+  try {
+    state.widgets = await api.widgetList();
+  } catch (error) {
+    state.widgets = [];
+    toast(`No se pudo cargar la lista: ${error && error.message ? error.message : error}`);
+  }
+  renderWidgetGroups();
+}
 
-  const wrap = $("config-texts");
-  wrap.innerHTML = "";
-  for (const slot of configPanel.slots) {
-    const field = document.createElement("div");
-    field.className = "field";
-    const label = document.createElement("label");
-    label.textContent = slot.label;
-    label.htmlFor = slotInputId(slot.key);
+function renderWidgetGroups() {
+  const container = $("widget-groups");
+  container.innerHTML = "";
+  $("widget-count").textContent = String(state.widgets.length);
+
+  const byGroup = new Map();
+  for (const widget of state.widgets) {
+    const group = groupOf(widget.type);
+    if (!byGroup.has(group)) byGroup.set(group, []);
+    byGroup.get(group).push(widget);
+  }
+  const groups = GROUP_ORDER.filter((name) => byGroup.has(name)).concat(
+    [...byGroup.keys()].filter((name) => !GROUP_ORDER.includes(name)),
+  );
+
+  for (const name of groups) {
+    const items = byGroup.get(name);
+    const wrap = el("div", "group collapsed");
+    const head = el("button", "group-head");
+    head.type = "button";
+    head.innerHTML = `<span>${name}</span><span class="gcount">${items.length}</span>`;
+    head.addEventListener("click", () => wrap.classList.toggle("collapsed"));
+    const body = el("div", "group-body");
+    for (const widget of items) {
+      const tile = el("button", "tile");
+      tile.type = "button";
+      tile.dataset.id = widget.id;
+      tile.textContent = widget.name;
+      tile.addEventListener("click", () => void selectWidget(widget.id));
+      body.append(tile);
+    }
+    wrap.append(head, body);
+    container.append(wrap);
+  }
+}
+
+function markSelected(id) {
+  for (const tile of document.querySelectorAll(".tile")) {
+    if (tile.dataset.id === id) tile.setAttribute("aria-selected", "true");
+    else tile.removeAttribute("aria-selected");
+  }
+  const tile = document.querySelector(`.tile[data-id="${id}"]`);
+  const group = tile && tile.closest(".group");
+  if (group) group.classList.remove("collapsed");
+}
+
+/* ── designer: detail ─────────────────────────────────────────── */
+
+async function selectWidget(id) {
+  const result = await api.widgetDetail(id);
+  if (!result.ok) {
+    toast(result.message ?? "No se pudo abrir el widget.");
+    return;
+  }
+  state.detail = result.detail;
+  state.dirty = false;
+  markSelected(id);
+  show($("wd-empty"), false);
+  show($("wd-body"), true);
+  renderDetail();
+}
+
+function renderDetail() {
+  const d = state.detail;
+  if (!d) return;
+  $("wd-title").textContent = d.name;
+  $("wd-desc").textContent = d.description;
+  $("wd-id").textContent = `/w/${d.id}`;
+  $("wd-url").textContent = d.url;
+  $("wd-size").textContent = formatSize(d.size);
+  $("wd-source").textContent = d.source === "override" ? "Template propio (override)" : "Paquete incluido";
+  $("wd-issues").hidden = true;
+  $("wd-issues").textContent = "";
+  refreshPreview();
+  renderSettings();
+}
+
+function refreshPreview() {
+  const d = state.detail;
+  const frame = $("wd-preview");
+  if (!d) return;
+  frame.src = `${d.url}?t=${Date.now()}`;
+}
+
+function renderSettings() {
+  const d = state.detail;
+  const form = $("wd-settings");
+  form.innerHTML = "";
+  const saveBtn = $("wd-save");
+  saveBtn.hidden = true;
+  state.dirty = false;
+
+  const markDirty = () => {
+    state.dirty = true;
+    saveBtn.hidden = false;
+  };
+
+  const textInput = (labelText, value, dataset) => {
+    const label = el("label", "field");
+    label.textContent = labelText;
     const input = document.createElement("input");
     input.type = "text";
-    input.id = slotInputId(slot.key);
-    input.dataset.slotKey = slot.key;
-    input.value = slot.default;
-    input.placeholder = slot.default;
-    field.append(label, input);
-    wrap.append(field);
+    input.value = value ?? "";
+    Object.assign(input.dataset, dataset);
+    input.addEventListener("input", markDirty);
+    label.append(input);
+    return label;
+  };
+
+  // Text slots (data-mk-text) — the design's overridable copy.
+  for (const slot of d.textSlots) {
+    const value = d.config?.texts?.[slot.key] ?? slot.default;
+    form.append(textInput(slot.label, value, { textKey: slot.key }));
   }
-  show(wrap, configPanel.slots.length > 0);
 
-  $("config-error").textContent = "";
-  $("goal-config-error").textContent = "";
-  show($("config-ok"), false);
-  show($("config-panel"), true);
+  // Goal (per widget) when the design binds swc:goal.*.
+  if (d.goal) {
+    const sub = el("div", "subhead", "Meta");
+    form.append(sub);
+    const target = el("label", "field", "Objetivo");
+    const targetInput = document.createElement("input");
+    targetInput.type = "number";
+    targetInput.min = "1";
+    targetInput.value = d.config?.goal?.target ?? "";
+    targetInput.placeholder = "ej. 100";
+    targetInput.dataset.goalTarget = "1";
+    targetInput.addEventListener("input", markDirty);
+    target.append(targetInput);
+    form.append(target);
 
-  const saved = await api.widgetConfig($("widget-id").value.trim());
-  if (saved && saved.ok) {
-    const goal = saved.config && saved.config.goal;
-    $("config-goal-target").value = goal ? goal.target : "";
-    $("config-goal-mode").value = goal && goal.mode ? goal.mode : "total";
-    for (const input of wrap.querySelectorAll("input")) {
-      const value = saved.config && saved.config.texts && saved.config.texts[input.dataset.slotKey];
-      input.value = value !== undefined ? value : "";
-    }
-    if (configPanel.goal) $("goal-readout").textContent = saved.readout.label;
+    const mode = el("label", "field", "Modo de conteo");
+    const select = document.createElement("select");
+    select.dataset.goalMode = "1";
+    select.innerHTML =
+      '<option value="total">Total (absoluto)</option><option value="session">Este stream</option>';
+    select.value = d.config?.goal?.mode ?? "total";
+    select.addEventListener("change", markDirty);
+    mode.append(select);
+    form.append(mode);
   }
-}
 
-/** Live readout: recompute against the target currently typed in. */
-async function refreshReadout() {
-  if ($("config-panel").hidden || !configPanel.goal) return;
-  const result = await api.widgetConfig(
-    $("widget-id").value.trim(),
-    $("config-goal-target").value,
-  );
-  if (result && result.ok) $("goal-readout").textContent = result.readout.label;
-}
-
-function initConfig() {
-  $("config-goal-target").addEventListener("input", () => void refreshReadout());
-
-  $("save-config-btn").addEventListener("click", async () => {
-    $("config-error").textContent = "";
-    $("goal-config-error").textContent = "";
-    show($("config-ok"), false);
-    if (!state.design) {
-      $("config-error").textContent = "Import a design folder or pick a built-in first.";
-      return;
-    }
-
-    const texts = {};
-    for (const input of document.querySelectorAll("#config-texts input")) {
-      texts[input.dataset.slotKey] = input.value;
-    }
-    const result = await api.saveWidgetConfig({
-      widgetId: $("widget-id").value.trim(),
-      files: state.design.files,
-      designSystem: $("design-system-toggle").checked,
-      config: {
-        goalTarget: $("config-goal-target").value,
-        goalMode: $("config-goal-mode").value,
-        texts,
-      },
-    });
-
-    if (!result.ok) {
-      for (const issue of result.issues || []) {
-        const target =
-          issue.field === "goalTarget" || issue.field === "goalMode"
-            ? "goal-config-error"
-            : "config-error";
-        $(target).textContent = issue.message;
+  // Display options.
+  if (d.options.length > 0) {
+    form.append(el("div", "subhead", "Opciones de pantalla"));
+    for (const option of d.options) {
+      if (option.type === "boolean") {
+        const row = el("label", "switch-row");
+        const text = document.createElement("span");
+        text.textContent = option.label;
+        const toggle = document.createElement("input");
+        toggle.type = "checkbox";
+        toggle.checked = Boolean(option.value);
+        toggle.dataset.optionKey = option.key;
+        toggle.dataset.optionType = "boolean";
+        toggle.addEventListener("change", markDirty);
+        row.append(text, toggle);
+        form.append(row);
+      } else {
+        const label = el("label", "field", option.label);
+        const input = document.createElement("input");
+        input.type = option.type === "number" ? "number" : "text";
+        input.value = option.value ?? "";
+        input.dataset.optionKey = option.key;
+        input.dataset.optionType = option.type;
+        input.addEventListener("input", markDirty);
+        label.append(input);
+        form.append(label);
       }
-      return;
     }
+  }
+}
 
-    show($("config-ok"), true);
-    if (configPanel.goal) $("goal-readout").textContent = result.readout.label;
-    // The instance recompiled in place: the preview refreshes at the same URL.
-    state.compileCount += 1;
-    $("preview-frame").src = `${result.url}?preview=${state.compileCount}`;
+function collectConfig() {
+  const d = state.detail;
+  const config = { texts: {}, options: {} };
+  for (const input of document.querySelectorAll("#wd-settings [data-text-key]")) {
+    const key = input.dataset.textKey;
+    if (input.value !== "") config.texts[key] = input.value;
+  }
+  if (Object.keys(config.texts).length === 0) delete config.texts;
+
+  const target = document.querySelector("#wd-settings [data-goal-target]");
+  const mode = document.querySelector("#wd-settings [data-goal-mode]");
+  if (d.goal && target && target.value !== "" && Number(target.value) > 0) {
+    config.goal = { target: Number(target.value), mode: mode ? mode.value : "total" };
+  }
+
+  for (const input of document.querySelectorAll("#wd-settings [data-option-key]")) {
+    const key = input.dataset.optionKey;
+    if (input.dataset.optionType === "boolean") config.options[key] = input.checked;
+    else if (input.dataset.optionType === "number") {
+      if (input.value !== "" && Number.isFinite(Number(input.value))) {
+        config.options[key] = Number(input.value);
+      }
+    } else config.options[key] = input.value;
+  }
+  if (Object.keys(config.options).length === 0) delete config.options;
+  return config;
+}
+
+async function saveConfig() {
+  const d = state.detail;
+  if (!d) return;
+  const result = await api.widgetSaveConfig({ id: d.id, config: collectConfig() });
+  if (!result.ok) {
+    showIssues(result);
+    return;
+  }
+  $("wd-issues").hidden = true;
+  state.dirty = false;
+  $("wd-save").hidden = true;
+  toast("Guardado — recompilado en vivo");
+  await selectWidget(d.id);
+}
+
+function showIssues(result) {
+  const box = $("wd-issues");
+  const messages = [];
+  if (result.message) messages.push(result.message);
+  for (const issue of result.issues ?? []) {
+    if (issue && issue.message) messages.push(issue.message);
+  }
+  if (messages.length === 0) messages.push("No se pudo aplicar el cambio.");
+  box.innerHTML = `<b>No se pudo aplicar el cambio.</b><br>${messages.map(renderRich).join("<br>")}`;
+  box.hidden = false;
+}
+
+/* ── designer: template ───────────────────────────────────────── */
+
+async function replaceTemplate() {
+  const d = state.detail;
+  if (!d) return;
+  const picked = await api.pickDesignFolder();
+  if (picked.canceled) return;
+  if (!picked.ok) {
+    showIssues(picked);
+    return;
+  }
+  const result = await api.replaceWidgetDesign({ id: d.id, files: picked.files });
+  if (!result.ok) {
+    showIssues(result);
+    return;
+  }
+  $("wd-issues").hidden = true;
+  toast("Template reemplazado — recompilado");
+  await selectWidget(d.id);
+}
+
+async function resetTemplate() {
+  const d = state.detail;
+  if (!d) return;
+  const result = await api.resetWidgetDesign(d.id);
+  if (!result.ok) {
+    showIssues(result);
+    return;
+  }
+  $("wd-issues").hidden = true;
+  toast("Volviste al diseño incluido");
+  await selectWidget(d.id);
+}
+
+/* ── designer: docs ───────────────────────────────────────────── */
+
+async function openDocs() {
+  const d = state.detail;
+  if (!d) return;
+  $("docs-title").textContent = `${d.name} — documentación`;
+  const body = $("docs-body");
+
+  let tokens = [];
+  try {
+    const guide = await api.guide(d.type);
+    if (guide.ok) tokens = guide.entries.map((entry) => entry.variableId);
+  } catch {
+    tokens = [];
+  }
+  const firstToken = tokens[0] ?? "swc:…";
+  const example = `<!doctype html>
+<html>
+<head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head>
+<body>
+  <div class="mk-pill">
+    <span class="mk-badge" data-mk-text="badgeText">${escapeHtml(d.name)}</span>
+    <span class="mk-pill-text">{{${firstToken}}}</span>
+  </div>
+</body>
+</html>`;
+
+  body.innerHTML = `
+    <p>${escapeHtml(d.description)} Qué subir para que tu diseño funcione con este widget.</p>
+    <h4>Archivos a subir (una carpeta)</h4>
+    <div class="files">
+      <div class="row"><code>index.html</code><span class="req">requerido</span><span class="muted">tu marcado</span></div>
+      <div class="row"><code>style.css</code><span class="opt">opcional</span><span class="muted">tus estilos</span></div>
+      <div class="row"><code>widget.js</code><span class="opt">opcional</span><span class="muted">hooks / lógica</span></div>
+    </div>
+    <p class="note">No necesitás <code>widget.json</code>: el tipo lo da este widget; el tamaño se mide de tu diseño (o lo fijás con <code>--widget-width</code>/<code>--widget-height</code>) y los textos se detectan con <code>data-mk-text</code>.</p>
+    <h4>Tokens a colocar</h4>
+    <div class="tokens">${tokens.length ? tokens.map((t) => `<code>{{${t}}}</code>`).join("") : "<span class='muted'>—</span>"}</div>
+    <h4>Ejemplo de index.html</h4>
+    <pre>${escapeHtml(example)}</pre>
+    <h4>Cómo funciona</h4>
+    <p>Poné cada <code>{{swc:…}}</code> donde debe aparecer su valor; el runtime lo resuelve en vivo. Para texto editable usá <code>data-mk-text="clave"</code>. Los datos de Kick (nombres, montos, viewers, opciones) son en vivo y se ven en el preview.</p>
+  `;
+  show($("docs-modal"), true);
+}
+
+/* ── designer: init ───────────────────────────────────────────── */
+
+function initWidgetDesigner() {
+  $("wd-copy").addEventListener("click", async () => {
+    const url = $("wd-url").textContent.trim();
+    if (!url) return;
+    try {
+      await copyText(url);
+      toast("URL copiada");
+    } catch {
+      toast("No se pudo copiar");
+    }
   });
-
-  // Keep the readout live while the panel sits open (in-process snapshot).
-  setInterval(() => void refreshReadout(), 5000);
+  $("wd-save").addEventListener("click", () => void saveConfig());
+  $("wd-replace").addEventListener("click", () => void replaceTemplate());
+  $("wd-reset").addEventListener("click", () => void resetTemplate());
+  $("wd-docs").addEventListener("click", () => void openDocs());
+  $("docs-close").addEventListener("click", () => show($("docs-modal"), false));
+  $("docs-modal").addEventListener("click", (event) => {
+    if (event.target === $("docs-modal")) show($("docs-modal"), false);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") show($("docs-modal"), false);
+  });
 }
 
 /* ── settings ─────────────────────────────────────────────────── */
@@ -506,7 +588,8 @@ function initSettings() {
 
     if (result.issues.length > 0) {
       for (const issue of result.issues) {
-        const target = issue.field === "keywordRules" ? "keyword-rules-error" : settingsFieldId(issue.field);
+        const target =
+          issue.field === "keywordRules" ? "keyword-rules-error" : settingsFieldId(issue.field);
         $(target).textContent = issue.message;
       }
       return;
@@ -519,22 +602,20 @@ function initSettings() {
 
 async function boot() {
   initChannels();
-  initDesigner();
-  initConfig();
+  initWidgetDesigner();
   initSettings();
 
   for (const item of document.querySelectorAll(".rail-item")) {
     item.addEventListener("click", () => switchScreen(item.dataset.screen));
   }
+  switchScreen("channels");
 
   try {
-    state.types = await api.widgetTypes();
-    renderTypes();
     await loadSettings();
     await refreshChannels();
-    await refreshWidgetsNote();
+    await loadWidgetList();
   } catch (error) {
-    $("topbar-status").textContent = `failed to load: ${error.message}`;
+    $("topbar-status").textContent = `error al cargar: ${error.message}`;
     $("lamp").dataset.state = "error";
   }
 }
