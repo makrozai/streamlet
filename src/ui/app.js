@@ -158,6 +158,7 @@ async function refreshChannels() {
     list.append(li);
   }
   show($("channel-empty"), info.channels.length === 0);
+  void refreshCapture();
 }
 
 /** First two meaningful letters of a name, for the avatar fallback. */
@@ -281,6 +282,141 @@ function initChannels() {
     }
     await refreshChannels();
   }, 60_000);
+
+  // Capture health is local and cheap; keep the panel current.
+  setInterval(() => {
+    void refreshCapture();
+  }, 5_000);
+}
+
+/* ── capture panel ────────────────────────────────────────────── */
+
+const CAPTURE_GROUPS = [
+  ["follow", "Seguidores"],
+  ["subscription", "Suscriptores"],
+  ["gift", "Regalos"],
+  ["donation", "Donaciones"],
+  ["redeem", "Canjes"],
+  ["host", "Hosts"],
+  ["chat", "Chat"],
+  ["pin", "Fijados"],
+  ["poll", "Encuestas"],
+];
+
+const EVENT_LABELS = {
+  follow: "Follow",
+  subscription: "Sub",
+  gift: "Gift",
+  donation: "Donación",
+  redeem: "Canje",
+  host: "Host",
+  chat: "Chat",
+  pin: "Pin",
+  poll: "Encuesta",
+  milestone: "Meta",
+  keyword: "Keyword",
+  stream_up: "En vivo",
+  stream_down: "Offline",
+};
+
+const SOCKET_LABEL = {
+  idle: "Iniciando…",
+  connecting: "Conectando…",
+  connected: "Socket conectado",
+  disconnected: "Reconectando…",
+  stopped: "Detenido",
+};
+
+/** Short, human "time ago" for the capture panel (no dependency). */
+function relativeTime(iso) {
+  if (typeof iso !== "string" || iso === "") return "";
+  const ms = Date.now() - Date.parse(iso);
+  if (!Number.isFinite(ms)) return "";
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  if (seconds < 5) return "ahora";
+  if (seconds < 60) return `hace ${seconds} s`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `hace ${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `hace ${hours} h`;
+  return `hace ${Math.round(hours / 24)} d`;
+}
+
+function renderCapture(data) {
+  const channel = data?.channels?.[0];
+  const socketEl = $("capture-socket");
+  const lamp = $("capture-lamp");
+  const updated = $("capture-updated");
+  const groups = $("capture-groups");
+  const events = $("capture-events");
+  const empty = $("capture-empty");
+  const errorBox = $("capture-error");
+
+  if (!channel) {
+    socketEl.textContent = "Sin canal";
+    lamp.dataset.state = "idle";
+    updated.textContent = "Agregá un canal para empezar.";
+    groups.innerHTML = "";
+    events.innerHTML = "";
+    empty.hidden = false;
+    empty.textContent = "Todavía no hay un canal conectado.";
+    errorBox.hidden = true;
+    return;
+  }
+
+  socketEl.textContent = SOCKET_LABEL[channel.socket] ?? "Estado desconocido";
+  lamp.dataset.state = channel.socket === "connected" ? "live" : "idle";
+  updated.textContent = channel.lastCounterAt
+    ? `Poller: ${relativeTime(channel.lastCounterAt)}`
+    : "Poller: sin datos";
+
+  groups.innerHTML = "";
+  for (const [type, label] of CAPTURE_GROUPS) {
+    const at = channel.groups?.[type];
+    const item = document.createElement("div");
+    item.className = `capture-group${at ? "" : " is-empty"}`;
+    const labelEl = document.createElement("span");
+    labelEl.className = "label";
+    labelEl.textContent = label;
+    const valueEl = document.createElement("span");
+    valueEl.className = "value";
+    valueEl.textContent = at ? relativeTime(at) : "—";
+    item.append(labelEl, valueEl);
+    groups.append(item);
+  }
+
+  events.innerHTML = "";
+  for (const event of data.recent ?? []) {
+    const li = document.createElement("li");
+    const type = document.createElement("span");
+    type.className = "type";
+    type.textContent = EVENT_LABELS[event.type] ?? event.type;
+    const actor = document.createElement("span");
+    actor.className = "actor";
+    actor.textContent = event.actor || "—";
+    const time = document.createElement("span");
+    time.className = "time";
+    time.textContent = relativeTime(event.at);
+    li.append(type, actor, time);
+    events.append(li);
+  }
+  empty.hidden = (data.recent ?? []).length > 0;
+  empty.textContent = "Todavía no se capturó ningún evento en este canal.";
+
+  const error = data.errors?.[0] ?? channel.lastError;
+  errorBox.hidden = error === undefined;
+  errorBox.textContent = error
+    ? `Último error: ${error.message} (${relativeTime(error.at)})`
+    : "";
+}
+
+async function refreshCapture() {
+  if (!api.capture) return;
+  try {
+    renderCapture(await api.capture());
+  } catch {
+    // A failed refresh keeps the previous panel.
+  }
 }
 
 function renderAccount(account) {

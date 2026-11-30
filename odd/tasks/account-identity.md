@@ -112,4 +112,16 @@ Kick exists), Kick follower history backfill (no public endpoint).
   lands), and a spinner over the preview iframe with a 3.5s fallback. Probes:
   connected + pending-account scenarios, 0 console errors. Audit and backlog in
   `docs/ux-audit.md`.
+- **L7 (capture panel, P0 #2/#3):** `KickConnector` now exposes a real
+  `state` (idle/connecting/connected/disconnected/stopped) fed by the transport
+  `onOpen`/`onClose`; `EventStore.recentEvents(channelId, limit, excludeTypes)`;
+  `App.captureState()` returns per-channel socket state, the newest event per
+  group, the poller heartbeat (`counter_update`), the last 12 non-counter
+  events and the newest error (a 20-entry ring in `createApp`). New
+  `swc:capture` IPC + a **Captura** card in Canales (socket, poller, 9 groups,
+  recent events, error), refreshed every 5 s. Found/fixed a real query bug:
+  filtering counters after `LIMIT 40` hid older chat/pins. Verified against the
+  live channel: socket connected, poller fresh, chat event listed, no
+  follow/sub/donation captured (matching the pills). **848/848** + typecheck +
+  build + check:entry + capture probe.
 

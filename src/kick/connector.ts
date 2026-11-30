@@ -32,6 +32,9 @@ export interface EventSink {
   (input: AddEventInput): void;
 }
 
+/** Connection state the capture panel reports (never inferred from events). */
+export type ConnectorState = "idle" | "connecting" | "connected" | "disconnected" | "stopped";
+
 /** What a transport receives from the connector. */
 export interface TransportParams {
   /** Feed names to subscribe to (all four Kick feeds, numeric ids). */
@@ -39,6 +42,8 @@ export interface TransportParams {
   onFrame: (frame: PusherFrame) => void;
   onError: (error: Error) => void;
   onClose: (info: PusherCloseInfo) => void;
+  /** Fired when the underlying socket (re)opens, when the transport can tell. */
+  onOpen?: () => void;
 }
 
 /** The surface the connector depends on in a transport. */
@@ -144,6 +149,7 @@ export class KickConnector {
   #onClose: (info: PusherCloseInfo) => void;
   #ids: KickChannelIds | undefined;
   #transport: KickTransport | undefined;
+  #state: ConnectorState = "idle";
   #seen = new Map<string, number>();
 
   constructor(options: KickConnectorOptions) {
@@ -169,6 +175,11 @@ export class KickConnector {
     return this.#ids;
   }
 
+  /** Current transport state, for the capture panel (never inferred). */
+  get state(): ConnectorState {
+    return this.#state;
+  }
+
   /**
    * Resolves the channel/chatroom ids (unless provided), connects the default
    * Centrifugo transport (or the injected one) and normalizes every
@@ -177,6 +188,7 @@ export class KickConnector {
    */
   async start(): Promise<void> {
     if (this.#transport) return;
+    this.#state = "connecting";
 
     const ids =
       this.#givenIds ??
@@ -190,18 +202,28 @@ export class KickConnector {
       feeds: kickFeeds(ids.chatroomId, ids.channelId),
       onFrame: (frame) => this.#handleFrame(frame, ids),
       onError: (error) => this.#onError(error),
-      onClose: (info) => this.#onClose(info),
+      onClose: (info) => {
+        this.#state = "disconnected";
+        this.#onClose(info);
+      },
+      onOpen: () => {
+        this.#state = "connected";
+      },
     };
 
     const transport = this.#makeTransport(ids, params);
     this.#transport = transport;
     await transport.connect();
+    // The transport may not expose an open callback; a successful connect is
+    // the best available signal then.
+    if (this.#state === "connecting") this.#state = "connected";
   }
 
   /** Disconnects the transport. Safe to call before `start()`. */
   stop(): void {
     this.#transport?.disconnect();
     this.#transport = undefined;
+    this.#state = "stopped";
     this.#seen.clear();
   }
 
@@ -227,6 +249,7 @@ export class KickConnector {
       onFrame: params.onFrame,
       onError: params.onError,
       onClose: params.onClose,
+      ...(params.onOpen !== undefined ? { onOpen: params.onOpen } : {}),
     });
   }
 

@@ -204,6 +204,29 @@ describe("KickConnector", () => {
     ]);
   });
 
+  it("reports its transport state for the capture panel", async () => {
+    const { pusherFactory, created } = fakePusherFactory();
+    const { fetchImpl } = fakeFetch(v2ChannelResponse);
+    const connector = new KickConnector({
+      slug: "lunaneko",
+      pusherFactory,
+      fetchImpl,
+      sink: () => {},
+    });
+
+    expect(connector.state).toBe("idle");
+    const starting = connector.start();
+    expect(connector.state).toBe("connecting");
+    await starting;
+    expect(connector.state).toBe("connected");
+
+    created[0]?.options.onClose?.({ code: 1006, reason: "lost" });
+    expect(connector.state).toBe("disconnected");
+
+    connector.stop();
+    expect(connector.state).toBe("stopped");
+  });
+
   it("forwards close events", async () => {
     const { pusherFactory, created } = fakePusherFactory();
     const { fetchImpl } = fakeFetch(v2ChannelResponse);

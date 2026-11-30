@@ -18,7 +18,7 @@
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
-import type { AccountProfile, App } from "../src/app/compose.js";
+import type { AccountProfile, App, CaptureState } from "../src/app/compose.js";
 import { DEFAULT_WIDGET_PORT } from "../src/app/compose.js";
 import type { KickAuthorizationFlow } from "../src/auth/kick-oauth.js";
 import { builtInPackageFor, widgetIdForType, widgetTypeForId } from "../src/catalog/widget-ids.js";
@@ -99,6 +99,8 @@ export interface ShellRuntime {
   accountProfile(): AccountProfile;
   /** Refreshes the linked-account identity with its token. */
   refreshAccountProfile(): Promise<AccountProfile>;
+  /** Capture health (socket, last event per group, errors). */
+  captureState(): CaptureState;
   beginAccountFlow(): KickAuthorizationFlow;
   setKeywordRules(rules: KeywordRulesInput): void;
   widgets: WidgetRegistry;
@@ -270,6 +272,8 @@ export function registerIpc(deps: ShellIpcDeps): void {
     const profile = await runtime.refreshAccountProfile();
     return { ok: true, account: { ...runtime.accountState(), ...profile } };
   });
+
+  ipc.handle("swc:capture", () => runtime.captureState());
 
   ipc.handle("swc:beginConnect", (_event, ..._hostile) => {
     try {

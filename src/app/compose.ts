@@ -25,9 +25,10 @@
 import { dirname, join } from "node:path";
 import type { BusTimers } from "../bus/sse-bus.js";
 import { SseBus } from "../bus/sse-bus.js";
-import type { Platform, StreamEvent } from "../domain/events.js";
+import type { EventType, Platform, StreamEvent } from "../domain/events.js";
 import type { FetchLike, HttpResponseLike, IdCache } from "../kick/chatroom-id.js";
 import { KickConnector, type EventSink, type TransportFactory } from "../kick/connector.js";
+import type { ConnectorState } from "../kick/connector.js";
 import { KickPoller } from "../kick/polling.js";
 import { SessionTracker } from "../kick/session-manager.js";
 import { GoalProjector } from "../projection/goal-projector.js";
@@ -116,6 +117,34 @@ export interface AppChannelInfo {
 /** Identity of the linked account (and its channel) for the topbar. */
 export type { AccountProfile } from "./account-profile.js";
 
+/** One captured event as the capture panel lists it. */
+export interface CaptureEvent {
+  type: string;
+  at: string;
+  actor?: string;
+}
+
+/** Per-channel capture health (socket + last event of each group). */
+export interface CaptureChannelState {
+  slug: string;
+  channelId?: string;
+  /** Transport state, straight from the connector (never inferred). */
+  socket: ConnectorState;
+  lastEventAt?: string;
+  lastEventType?: string;
+  /** Newest `counter_update` (the poller's heartbeat). */
+  lastCounterAt?: string;
+  /** Event type -> newest `at` for that group. */
+  groups: Record<string, string | undefined>;
+  lastError?: { at: string; message: string };
+}
+
+export interface CaptureState {
+  channels: CaptureChannelState[];
+  recent: CaptureEvent[];
+  errors: Array<{ at: string; message: string }>;
+}
+
 export interface App {
   readonly store: EventStore;
   readonly bus: SseBus;
@@ -141,6 +170,8 @@ export interface App {
   accountProfile(): AccountProfile;
   /** Fetches the linked account's user + channel with its token. */
   refreshAccountProfile(): Promise<AccountProfile>;
+  /** Capture health for the panel (socket, last event per group, errors). */
+  captureState(): CaptureState;
   /** Starts the OAuth connect flow; returns the pending flow (authorize URL). */
   beginAccountFlow(): KickAuthorizationFlow;
   /** Replaces the keyword rules (settings `keyword.rules` semantics). */
@@ -188,8 +219,12 @@ export function createApp(options: CreateAppOptions): App {
     bridgeSource: BRIDGE_SOURCE,
   });
 
+  const errorLog: Array<{ at: string; message: string }> = [];
   const report = (error: unknown): void => {
-    options.onError?.(error instanceof Error ? error : new Error(String(error)));
+    const normalized = error instanceof Error ? error : new Error(String(error));
+    errorLog.push({ at: new Date().toISOString(), message: normalized.message });
+    if (errorLog.length > 20) errorLog.shift();
+    options.onError?.(normalized);
   };
 
   // 2a. Per-instance goal config (T17b): widget instance configs collapsed
@@ -425,6 +460,60 @@ export function createApp(options: CreateAppOptions): App {
       }),
     accountProfile: () => accountProfileCache,
     refreshAccountProfile,
+    captureState: () => {
+      const CAPTURE_GROUPS: readonly EventType[] = [
+        "follow",
+        "subscription",
+        "gift",
+        "donation",
+        "redeem",
+        "host",
+        "chat",
+        "pin",
+        "poll",
+      ];
+      const ignored: readonly EventType[] = ["counter_update", "raw"];
+      const channelStates: CaptureChannelState[] = [...wirings.values()].map((wiring) => {
+        const channelId = wiring.connector.ids?.channelId;
+        const groups: Record<string, string | undefined> = {};
+        let lastEventAt: string | undefined;
+        let lastEventType: string | undefined;
+        let lastCounterAt: string | undefined;
+        if (channelId !== undefined) {
+          for (const type of CAPTURE_GROUPS) {
+            const at = store.lastByType(type, channelId, 1)[0]?.at;
+            if (at !== undefined) groups[type] = at;
+          }
+          lastCounterAt = store.lastByType("counter_update", channelId, 1)[0]?.at;
+          const newest = store.recentEvents(channelId, 1, ignored)[0];
+          lastEventAt = newest?.at;
+          lastEventType = newest?.type;
+        }
+        const lastError = errorLog.at(-1);
+        return {
+          slug: wiring.slug,
+          ...(channelId !== undefined ? { channelId } : {}),
+          socket: wiring.connector.state,
+          ...(lastEventAt !== undefined ? { lastEventAt } : {}),
+          ...(lastEventType !== undefined ? { lastEventType } : {}),
+          ...(lastCounterAt !== undefined ? { lastCounterAt } : {}),
+          groups,
+          ...(lastError !== undefined ? { lastError } : {}),
+        };
+      });
+      const firstId = [...wirings.values()][0]?.connector.ids?.channelId;
+      const recent: CaptureEvent[] =
+        firstId === undefined
+          ? []
+          : store
+              .recentEvents(firstId, 12, ignored)
+              .map((event) => ({
+                type: event.type,
+                at: event.at,
+                ...(event.actor?.name !== undefined ? { actor: event.actor.name } : {}),
+              }));
+      return { channels: channelStates, recent, errors: errorLog.slice(-5).reverse() };
+    },
     beginAccountFlow() {
       if (accountAuth === undefined) {
         throw new Error(

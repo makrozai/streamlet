@@ -108,8 +108,7 @@ body {
 }
 .live-pill[data-live="live"] { color: #0c0416; background: var(--signal); }
 
-/* Frameless window controls drawn over the same gradient. */
-.win-controls {
+/* Frameless window controls drawn over the same gradient. */.win-controls {
   display: flex; align-self: stretch; -webkit-app-region: no-drag; margin-left: 2px;
 }
 .win-btn {
@@ -200,6 +199,43 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .account-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .account-card .hint { flex-basis: 100%; margin: 0; }
 .account-card .btn[hidden] { display: none; }
+
+/* Capture panel: socket + last event per group + recent events. */
+.capture-card { display: flex; flex-direction: column; gap: 13px; }
+.capture-head { display: flex; align-items: center; gap: 9px; font-size: 13px; }
+.capture-socket { font-weight: 600; }
+.capture-groups {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px;
+}
+.capture-group {
+  padding: 8px 10px; border-radius: 10px; background: rgba(255, 250, 202, 0.04);
+  border: 1px solid var(--line-soft); min-width: 0;
+}
+.capture-group .label {
+  display: block; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--text-muted);
+}
+.capture-group .value { display: block; font-size: 12px; font-weight: 600; margin-top: 2px; }
+.capture-group.is-empty .value { color: var(--text-muted); font-weight: 400; }
+.capture-section { border-top: 1px solid var(--line-soft); padding-top: 11px; }
+.capture-sub {
+  font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--text-muted); margin-bottom: 7px;
+}
+.capture-events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.capture-events li { display: flex; align-items: baseline; gap: 8px; font-size: 12px; min-width: 0; }
+.capture-events .type {
+  flex: none; font-size: 10px; font-weight: 700; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--accent); background: rgba(217, 139, 240, 0.12);
+  border-radius: 999px; padding: 1px 8px;
+}
+.capture-events .actor { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.capture-events .time { margin-left: auto; color: var(--text-muted); font-size: 11px; flex: none; }
+.capture-error {
+  padding: 9px 11px; border-radius: 10px; font-size: 12px;
+  color: #ffd9da; background: rgba(229, 72, 77, 0.12); border: 1px solid rgba(229, 72, 77, 0.25);
+}
+.capture-error[hidden] { display: none; }
 
 /* Loading affordances: skeletons and spinners keep the shell honest while the
    local IPC and the linked-account profile resolve. */

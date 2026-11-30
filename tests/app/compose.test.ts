@@ -292,5 +292,13 @@ describe("app composition", () => {
       { slug: "lunaneko", channelId: "42", platform: "kick", live: true, viewers: 17 },
     ]);
     expect(transport.calls.connect).toBe(1);
+
+    const capture = app.captureState();
+    expect(capture.channels[0]).toMatchObject({
+      slug: "lunaneko",
+      channelId: "42",
+      socket: "connected",
+    });
+    expect(capture.errors).toEqual([]);
   });
 });

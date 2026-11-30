@@ -42,8 +42,42 @@ describe("EventStore", () => {
     expect(last[0]?.id).toBeTruthy();
   });
 
-  it("scopes queries to one channel and one type", () => {
-    store.addEvent({ platform: "kick", channelId: "chan-1", type: "follow", at: "2026-11-26T10:00:00.000Z" });
+  it("lists the newest events across every type for the capture panel", () => {
+    store.addEvent({
+      platform: "kick",
+      channelId: "chan-1",
+      type: "follow",
+      actor: { name: "LunaNeko" },
+      at: "2026-11-26T10:00:00.000Z",
+    });
+    store.addEvent({
+      platform: "kick",
+      channelId: "chan-1",
+      type: "counter_update",
+      payload: { counter: "viewers", value: 10 },
+      at: "2026-11-26T10:01:00.000Z",
+    });
+    store.addEvent({
+      platform: "kick",
+      channelId: "chan-1",
+      type: "chat",
+      actor: { name: "Kai" },
+      payload: { content: "hola" },
+      at: "2026-11-26T10:02:00.000Z",
+    });
+
+    const recent = store.recentEvents("chan-1", 2);
+
+    expect(recent).toHaveLength(2);
+    expect(recent[0]?.type).toBe("chat");
+    expect(recent[1]?.type).toBe("counter_update");
+    expect(store.recentEvents("chan-2", 10)).toHaveLength(0);
+
+    const meaningful = store.recentEvents("chan-1", 10, ["counter_update"]);
+    expect(meaningful.map((event) => event.type)).toEqual(["chat", "follow"]);
+  });
+
+  it("scopes queries to one channel and one type", () => {    store.addEvent({ platform: "kick", channelId: "chan-1", type: "follow", at: "2026-11-26T10:00:00.000Z" });
     store.addEvent({ platform: "kick", channelId: "chan-2", type: "follow", at: "2026-11-26T10:05:00.000Z" });
     store.addEvent({ platform: "kick", channelId: "chan-1", type: "donation", at: "2026-11-26T10:10:00.000Z" });
 

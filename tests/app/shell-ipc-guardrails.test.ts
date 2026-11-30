@@ -63,6 +63,7 @@ function fakeRuntime(
     accountState: () => ({ enabled: true, label: "Connect account", hint: "" }),
     accountProfile: () => profile ?? { connected: false, platform: "kick" },
     refreshAccountProfile: async () => profile ?? { connected: false, platform: "kick" },
+    captureState: () => ({ channels: [], recent: [], errors: [] }),
     beginAccountFlow: () => fakeFlow(flowTokens),
     setKeywordRules: () => {},
     widgets: {
@@ -126,6 +127,11 @@ function call(handlers: Map<string, IpcHandler>, channel: string, ...args: unkno
 }
 
 describe("shell IPC guardrails", () => {
+  it("exposes the capture panel state", () => {
+    const { handlers } = harness();
+    expect(call(handlers, "swc:capture")).toEqual({ channels: [], recent: [], errors: [] });
+  });
+
   it("drives the frameless window controls", () => {
     const { handlers, windows } = harness();
 
@@ -137,8 +143,7 @@ describe("shell IPC guardrails", () => {
     expect(call(handlers, "swc:windowState")).toEqual({ maximized: false });
   });
 
-  it("returns the cached account identity on refresh", async () => {
-    const { handlers } = harness();
+  it("returns the cached account identity on refresh", async () => {    const { handlers } = harness();
     const result = (await call(handlers, "swc:refreshAccount")) as {
       ok: boolean;
       account: { connected: boolean };

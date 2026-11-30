@@ -71,7 +71,23 @@
 
         <h2>Canales conectados</h2>
         <ul class="list" id="channel-list"></ul>
-        <div class="empty" id="channel-empty">Todavía no hay canales — agregá uno de Kick para empezar a capturar eventos.</div>
+        <div class="empty" id="channel-empty">Todavía no hay canales - agregá uno de Kick para empezar a capturar eventos.</div>
+
+        <h2>Captura en vivo</h2>
+        <div class="panel capture-card" id="capture-card">
+          <div class="capture-head">
+            <span class="lamp" id="capture-lamp" data-state="idle" aria-hidden="true"></span>
+            <span class="capture-socket" id="capture-socket">Sin canal</span>
+            <span class="hint" id="capture-updated"></span>
+          </div>
+          <div class="capture-groups" id="capture-groups"></div>
+          <div class="capture-section">
+            <div class="capture-sub">Últimos eventos</div>
+            <ul class="capture-events" id="capture-events"></ul>
+            <div class="empty" id="capture-empty">Todavía no se capturó ningún evento en este canal.</div>
+          </div>
+          <div class="capture-error" id="capture-error" hidden></div>
+        </div>
 
         <h2>Cuenta</h2>
         <div class="panel account-card" id="account-card">

@@ -4,6 +4,18 @@ Scope: the current desktop shell (Canales, Diseñador, Ajustes), the topbar and
 the widget data flow. Goal: make the app feel trustworthy and predictable for a
 streamer who opens it once before going live.
 
+## Implemented in this round
+
+- **Captura card** (Canales): socket state from the connector (connecting /
+  connected / reconnecting / stopped), the poller heartbeat (`lastCounterAt`),
+  the last event of each group (follows, subs, gifts, donations, redeems,
+  hosts, chat, pins, polls) with "hace X", the last 12 captured events
+  (type + actor + time), and the newest error. Polled every 5 s from local
+  state; no new network calls.
+- The panel exposed a real query bug: `recentEvents` took the newest 40 rows and
+  filtered counters afterwards, which hid older chat/pin/poll events. The store
+  now excludes `counter_update`/`raw` in SQL.
+
 ## What exists today
 
 - **Canales:** add a Kick slug, connected channels list, account card

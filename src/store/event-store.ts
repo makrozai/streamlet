@@ -140,6 +140,27 @@ export class EventStore {
     this.#db.prepare(`DELETE FROM events WHERE channel_id = ?`).run(channelId);
   }
 
+  /** Newest events of one channel across every type (capture panel). */
+  recentEvents(
+    channelId: string,
+    limit: number,
+    excludeTypes: readonly EventType[] = [],
+  ): StreamEvent[] {
+    const excluded =
+      excludeTypes.length > 0
+        ? ` AND type NOT IN (${excludeTypes.map(() => "?").join(", ")})`
+        : "";
+    const rows = this.#db
+      .prepare(
+        `SELECT * FROM events
+         WHERE channel_id = ?${excluded}
+         ORDER BY at DESC, rowid DESC
+         LIMIT ?`,
+      )
+      .all(channelId, ...excludeTypes, limit) as unknown as EventRow[];
+    return rows.map((row) => this.#toEvent(row));
+  }
+
   /** Newest first, at most `limit`, for one channel and type. */
   lastByType(type: EventType, channelId: string, limit: number): StreamEvent[] {
     const rows = this.#db

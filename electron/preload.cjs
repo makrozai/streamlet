@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld("shellApi", {
   addChannel: (slug) => ipcRenderer.invoke("swc:addChannel", slug),
   beginConnect: () => ipcRenderer.invoke("swc:beginConnect"),
   refreshAccount: () => ipcRenderer.invoke("swc:refreshAccount"),
+  capture: () => ipcRenderer.invoke("swc:capture"),
   widgetTypes: () => ipcRenderer.invoke("swc:widgetTypes"),
   guide: (typeId) => ipcRenderer.invoke("swc:guide", typeId),
   pickDesignFolder: () => ipcRenderer.invoke("swc:pickDesignFolder"),
