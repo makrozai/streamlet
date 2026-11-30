@@ -44,6 +44,9 @@ export interface PrecompileResult {
   errors: Array<{ type: string; message: string }>;
 }
 
+/** Channel id used when no real channel is attached (the SSE route needs one). */
+export const PREVIEW_CHANNEL = "preview";
+
 const DEFAULT_TYPES: readonly string[] = WIDGET_TYPES.map((type) => type.id).filter(
   (id) => id !== "custom",
 );

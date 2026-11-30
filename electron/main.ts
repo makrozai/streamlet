@@ -23,8 +23,7 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { createApp, type App } from "../src/app/compose.js";
 import type { KickAccountOptions } from "../src/app/account-auth.js";
 import { loadKickCredentials, resolveCredentialConfigPath } from "../src/app/credentials.js";
-import { precompileBuiltIns } from "../src/app/precompile.js";
-import { DEFAULT_TOKENS_FILENAME } from "../src/auth/token-store.js";
+import { precompileBuiltIns, PREVIEW_CHANNEL } from "../src/app/precompile.js";import { DEFAULT_TOKENS_FILENAME } from "../src/auth/token-store.js";
 import { compileWidget } from "../src/compiler/compile.js";
 import { parseManifest } from "../src/compiler/manifest.js";
 import { DesignSourceStore } from "../src/store/design-source-store.js";
@@ -117,20 +116,7 @@ async function bootstrap(): Promise<void> {
     }
   }
 
-  // Precompile the built-in widgets under their fixed ids so every widget has
-  // a live URL + preview from the start (S3). Safe to re-run; a broken package
-  // is skipped without blocking the rest.
   const sourceStore = new DesignSourceStore(join(app.getPath("userData"), "designs"));
-  precompileBuiltIns({
-    widgetsRoot: join(APP_ROOT, "widgets"),
-    resolve: (id, builtInDir) => sourceStore.resolve(id, builtInDir),
-    getConfig: (id) =>
-      parseWidgetInstanceConfig(runtimeApp.getSetting(widgetConfigSettingKey(id))),
-    put: (id, widget) => runtimeApp.widgets.put(id, widget),
-    channelId: runtimeApp.listChannels()[0]?.channelId ?? "",
-    compile: compileWidget,
-    parseManifest,
-  });
 
   registerIpc({
     ipc: ipcMain,
@@ -146,6 +132,22 @@ async function bootstrap(): Promise<void> {
     credentialsError,
   });
   await runtimeApp.start();
+
+  // Precompile AFTER start: the connectors have resolved each channel's numeric
+  // id by now, so widgets get a real channelId (the SSE /live route rejects an
+  // empty one). With no channel attached, a preview channel keeps sample events
+  // flowing to the Designer preview.
+  precompileBuiltIns({
+    widgetsRoot: join(APP_ROOT, "widgets"),
+    resolve: (id, builtInDir) => sourceStore.resolve(id, builtInDir),
+    getConfig: (id) =>
+      parseWidgetInstanceConfig(runtimeApp.getSetting(widgetConfigSettingKey(id))),
+    put: (id, widget) => runtimeApp.widgets.put(id, widget),
+    channelId: runtimeApp.listChannels()[0]?.channelId ?? PREVIEW_CHANNEL,
+    compile: compileWidget,
+    parseManifest,
+  });
+
   createWindow();
 
   // Display-attached boot verification: `--smoke` or SWC_SMOKE=1 → print

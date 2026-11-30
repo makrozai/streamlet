@@ -24,6 +24,7 @@ import type { KickAuthorizationFlow } from "../src/auth/kick-oauth.js";
 import { builtInPackageFor, widgetIdForType, widgetTypeForId } from "../src/catalog/widget-ids.js";
 import { parseManifest } from "../src/compiler/manifest.js";
 import { sampleEventsForWidget } from "../src/app/simulate.js";
+import { PREVIEW_CHANNEL } from "../src/app/precompile.js";
 import type { StreamEvent } from "../src/domain/events.js";
 import type { DesignSourceStoreLike } from "../src/store/design-source-store.js";
 import { buildWidgetDetail } from "../src/ui/widget-model.js";
@@ -160,6 +161,14 @@ function messageOf(error: unknown): string {
 
 export function registerIpc(deps: ShellIpcDeps): void {
   const { ipc, shell, dialog, widgetsRoot, runtime } = deps;
+
+  /** A non-empty channel for a widget: its stored one, else the first, else preview. */
+  const currentChannelId = (stored: { channelId?: string } | undefined): string => {
+    if (stored && typeof stored.channelId === "string" && stored.channelId !== "") {
+      return stored.channelId;
+    }
+    return runtime.listChannels()[0]?.channelId ?? PREVIEW_CHANNEL;
+  };
 
   ipc.handle("swc:getState", () => ({
     port: runtime.port() ?? DEFAULT_WIDGET_PORT,
@@ -364,7 +373,7 @@ export function registerIpc(deps: ShellIpcDeps): void {
     const type = widgetTypeForId(id);
     if (!type) return { ok: false, message: "Unknown widget." };
     const stored = runtime.widgets.get(id);
-    const channelId = stored?.channelId ?? "";
+    const channelId = currentChannelId(stored);
     const config = parseWidgetInstanceConfig(runtime.getSetting(widgetConfigSettingKey(id)));
     const events = sampleEventsForWidget(type, channelId, config?.goal?.target);
     if (events.length === 0) {
@@ -412,7 +421,7 @@ export function registerIpc(deps: ShellIpcDeps): void {
       });
       if (!outcome.ok) return { ok: false, issues: outcome.issues };
       runtime.setSetting(widgetConfigSettingKey(id), widgetConfigSettingsValue(config));
-      runtime.widgets.put(id, { html: outcome.html, channelId: stored.channelId });
+      runtime.widgets.put(id, { html: outcome.html, channelId: currentChannelId(stored) });
       return { ok: true, url: outcome.url, config };
     } catch (error) {
       return { ok: false, message: messageOf(error) };
@@ -479,7 +488,7 @@ export function registerIpc(deps: ShellIpcDeps): void {
       });
       runtime.widgets.put(id, {
         html: outcome.html,
-        channelId: runtime.widgets.get(id)?.channelId ?? runtime.listChannels()[0]?.channelId ?? "",
+        channelId: currentChannelId(runtime.widgets.get(id)),
       });
       return { ok: true, url: outcome.url, source: "override" as const };
     } catch (error) {
@@ -508,7 +517,7 @@ export function registerIpc(deps: ShellIpcDeps): void {
       if (!outcome.ok) return { ok: false, issues: outcome.issues };
       runtime.widgets.put(id, {
         html: outcome.html,
-        channelId: runtime.widgets.get(id)?.channelId ?? runtime.listChannels()[0]?.channelId ?? "",
+        channelId: currentChannelId(runtime.widgets.get(id)),
       });
       return { ok: true, url: outcome.url, source: "builtin" as const };
     } catch (error) {
@@ -526,7 +535,7 @@ export function registerIpc(deps: ShellIpcDeps): void {
     readout: ReturnType<typeof goalStatus>;
   } {
     const goal = goalKeyOfHtml(stored.html);
-    const counters = runtime.counterSnapshot(stored.channelId);
+    const counters = runtime.counterSnapshot(currentChannelId(stored));
     const raw = goal !== undefined ? counters[`goal_${goal}_current`] : undefined;
     const current = typeof raw === "number" && Number.isFinite(raw) ? raw : undefined;
     return {
@@ -621,7 +630,7 @@ export function registerIpc(deps: ShellIpcDeps): void {
     // Persist first, then recompile the instance in place: the OBS URL is
     // stable and the served widget updates live.
     runtime.setSetting(widgetConfigSettingKey(widgetId), widgetConfigSettingsValue(form.config ?? {}));
-    runtime.widgets.put(widgetId, { html: outcome.html, channelId: stored.channelId });
+    runtime.widgets.put(widgetId, { html: outcome.html, channelId: currentChannelId(stored) });
     return {
       ok: true,
       url: outcome.url,
