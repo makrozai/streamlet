@@ -85,14 +85,14 @@
     </symbol>
   </svg>
 
-  <!-- Prism-slab alert stage: one mk-glass-3/mk-alert card per event, tinted
+  <!-- Prism-slab alert stage: one mk-glass-2/mk-alert card per event, tinted
        through --mk-tint (manual §3). The bridge restarts the entrance per
        hook via data-swc-anim (mk-pop + glow + sweep layers). Optional content
        rides on token-rendered data-* attributes: an empty attribute hides its
        line, so the design needs no per-field scripting. -->
   <main class="stage" id="swc-alert">
 
-    <article class="alert mk-glass mk-glass-3 mk-alert mk-pop mk-glow mk-sweep" data-mode="host" data-swc-anim="host"
+    <article class="alert mk-glass mk-glass-2 mk-alert mk-pop mk-glow mk-sweep" data-mode="host" data-swc-anim="host"
              data-at="{{swc:last_host.at}}" data-msg="{{swc:last_host.message}}">
       <span class="mk-alert-spine" aria-hidden="true"></span>
       <div class="ident">

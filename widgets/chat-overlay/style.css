@@ -145,6 +145,15 @@
   color: var(--mk-text);
 }
 
+.mk-glass-2 {
+  background: var(--mk-surface-2);
+  border: 1.5px solid var(--mk-glass-border-2);
+  border-radius: var(--mk-radius-md);
+  backdrop-filter: blur(var(--mk-glass-blur-2));
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur-2));
+  box-shadow: var(--mk-elev-2);
+}
+
 .mk-glass-3 {
   background: var(--mk-surface-3);
   border: 1px solid var(--mk-glass-border-1);
