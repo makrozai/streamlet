@@ -140,7 +140,13 @@ npm test                   # vitest run (full suite)
 npm run typecheck          # tsc --noEmit
 npm run check:entry        # probe the emitted entry graph (Electron load path)
 npm run build:design-system  # regenerate the embedded design-system assets
+npm run pack               # package an unpacked Windows app (release/win-unpacked)
+npm run dist               # build the Windows NSIS installer (release/)
 ```
+
+Packaging uses `electron-builder.yml` (Windows x64 NSIS). A packaged install
+reads `kick-app.local.json` from the per-user data directory; a local build
+never auto-updates (the `publish` provider is opt-in).
 
 **Smoke test:** `npm start -- --smoke` (or `SWC_SMOKE=1 npm start`) boots the
 window, prints `SMOKE_OK`, and exits 0 after ~2 s — a fast "does it boot"

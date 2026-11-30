@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   CredentialsError,
   loadKickCredentials,
+  resolveCredentialConfigPath,
 } from "../../src/app/credentials.js";
 
 const SECRET = "SECRET-FILE-FFFF-never-echoed";
@@ -169,5 +170,50 @@ describe("loadKickCredentials", () => {
     const dump = `${(failure as Error).message}${String(failure)}${JSON.stringify(failure)}`;
     expect(dump).not.toContain(ENV_SECRET);
     expect(dump).not.toContain(SECRET);
+  });
+});
+
+describe("resolveCredentialConfigPath (packaging, T15)", () => {
+  const userDataDir = join("C:", "Users", "u", "AppData", "Roaming", "swc");
+  const appRoot = join("C:", "app");
+  const userData = join(userDataDir, "kick-app.local.json");
+  const repo = join(appRoot, "config", "kick-app.local.json");
+
+  function resolve(
+    existing: string[],
+    packaged: boolean,
+  ): string {
+    return resolveCredentialConfigPath({
+      userDataDir,
+      appRoot,
+      packaged,
+      exists: (p) => existing.includes(p),
+    });
+  }
+
+  it("prefers the per-user data file when it exists (packaged)", () => {
+    expect(resolve([userData, repo], true)).toBe(userData);
+    expect(resolve([userData], true)).toBe(userData);
+  });
+
+  it("falls back to the repo config in development", () => {
+    expect(resolve([repo], false)).toBe(repo);
+  });
+
+  it("returns an actionable path when nothing exists", () => {
+    expect(resolve([], true)).toBe(userData);
+    expect(resolve([], false)).toBe(repo);
+  });
+
+  it("reads a real userData file through the default existence check", () => {
+    const dir = mkdtempSync(join(tmpdir(), "swc-userdata-"));
+    try {
+      writeFileSync(join(dir, "kick-app.local.json"), "{}", "utf8");
+      expect(
+        resolveCredentialConfigPath({ userDataDir: dir, appRoot, packaged: true }),
+      ).toBe(join(dir, "kick-app.local.json"));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

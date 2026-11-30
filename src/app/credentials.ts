@@ -9,6 +9,8 @@
  * `KICK_CLIENT_SECRET`, `KICK_REDIRECT_URI`.
  */
 import { readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** Default config location: `config/kick-app.local.json` at the repo root. */
@@ -55,6 +57,36 @@ function asString(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const trimmed = value.trim();
   return trimmed === "" ? undefined : trimmed;
+}
+
+/** The per-user/local credentials filename (same name in repo and userData). */
+export const DEFAULT_CREDENTIALS_FILENAME = "kick-app.local.json";
+
+export interface CredentialConfigPathOptions {
+  /** Electron `app.getPath("userData")` (per-user, writable). */
+  userDataDir: string;
+  /** App root: repo root in dev, asar root when packaged. */
+  appRoot: string;
+  /** Whether the app is packaged (`app.isPackaged`). */
+  packaged: boolean;
+  /** Existence check (injectable for tests; defaults to fs.existsSync). */
+  exists?: (path: string) => boolean;
+}
+
+/**
+ * Where to read the product-owned Kick app credentials. The per-user data
+ * directory wins (a packaged app cannot write inside its asar), then the
+ * repo's `config/` (development). When neither exists the returned path is
+ * the actionable one for the current mode, so the error message tells the
+ * user where to put the file.
+ */
+export function resolveCredentialConfigPath(options: CredentialConfigPathOptions): string {
+  const exists = options.exists ?? existsSync;
+  const userData = join(options.userDataDir, DEFAULT_CREDENTIALS_FILENAME);
+  const repo = join(options.appRoot, "config", DEFAULT_CREDENTIALS_FILENAME);
+  if (exists(userData)) return userData;
+  if (exists(repo)) return repo;
+  return options.packaged ? userData : repo;
 }
 
 export function loadKickCredentials(options: LoadCredentialsOptions = {}): KickAppCredentials {

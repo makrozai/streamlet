@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { createApp, type App } from "../src/app/compose.js";
 import type { KickAccountOptions } from "../src/app/account-auth.js";
-import { loadKickCredentials } from "../src/app/credentials.js";
+import { loadKickCredentials, resolveCredentialConfigPath } from "../src/app/credentials.js";
 import { DEFAULT_TOKENS_FILENAME } from "../src/auth/token-store.js";
 import { CHANNELS_SETTINGS_KEY, parseChannelsSettings } from "../src/ui/wizard.js";
 import { createBeforeQuitHandler, registerIpc } from "./shell-ipc.js";
@@ -75,7 +75,13 @@ async function bootstrap(): Promise<void> {
   try {
     account = {
       credentials: loadKickCredentials({
-        filePath: join(APP_ROOT, "config", "kick-app.local.json"),
+        // Packaged: the per-user data dir (the asar is read-only); dev: the
+        // repo's config/. Env overrides still win in loadKickCredentials.
+        filePath: resolveCredentialConfigPath({
+          userDataDir: app.getPath("userData"),
+          appRoot: APP_ROOT,
+          packaged: app.isPackaged,
+        }),
       }),
       tokenFile: join(app.getPath("userData"), DEFAULT_TOKENS_FILENAME),
     };

@@ -1,0 +1,46 @@
+# electron-builder packaging (T15, specs S9/S11).
+#
+# The app boots from the emitted graph in dist/ (see electron/main.ts). The
+# built-in widget packages are read at runtime from <appRoot>/widgets, so they
+# must ship. `config/` (real credentials) and the dev-only folders never ship:
+# a packaged user drops `kick-app.local.json` in their per-user data directory
+# (see src/app/credentials.ts resolveCredentialConfigPath).
+appId: com.makrozai.stream-widgets-connector
+productName: Stream Widgets Connector
+copyright: "Copyright © 2026 MakroZai"
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - package.json
+  - dist/**/*
+  - widgets/**/*
+  - "!**/*.map"
+
+asar: true
+# No native modules: the store uses the built-in node:sqlite, so nothing to rebuild.
+npmRebuild: false
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: "${productName}-${version}-setup.${ext}"
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+
+# Auto-update path: add a publish provider (generic, GitHub, S3, …) below and
+# depend on `electron-updater` to enable in-app updates. Left unset for the
+# local-first MVP so a local build never phones home.
+# publish:
+#   provider: github
+#   owner: <owner>
+#   repo: <repo>
