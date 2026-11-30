@@ -6,6 +6,7 @@ const { copyFileSync, mkdirSync } = require("node:fs");
 const { join } = require("node:path");
 
 const base = join(__dirname, "..");
+const { readdirSync } = require("node:fs");
 const copies = [
   ["electron/preload.cjs", "dist/electron/preload.cjs"],
   ["src/ui/index.html", "dist/src/ui/index.html"],
@@ -16,6 +17,9 @@ const copies = [
   ["src/ui/assets/icon.ico", "dist/src/ui/assets/icon.ico"],
   ["node_modules/motion/dist/motion.js", "dist/src/ui/vendor/motion.js"],
 ];
+for (const file of readdirSync(join(base, "src/ui/fonts"))) {
+  copies.push([`src/ui/fonts/${file}`, `dist/src/ui/fonts/${file}`]);
+}
 
 for (const [from, to] of copies) {
   mkdirSync(join(base, to, ".."), { recursive: true });

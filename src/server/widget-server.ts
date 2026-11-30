@@ -17,6 +17,8 @@
  */
 
 import { createServer, type Server, type ServerResponse } from "node:http";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { DEMO_CHANNEL } from "../domain/demo-channel.js";
 import type { StreamEvent } from "../domain/events.js";
 import type { AddEventInput } from "../store/event-store.js";
@@ -61,6 +63,11 @@ export interface WidgetServerOptions {
   bridgeInjector: (html: string, options: BridgeInjectOptions) => string;
   /** Runtime bridge source served at `/bridge.js` (T5's `BRIDGE_SOURCE`). */
   bridgeSource: string;
+  /**
+   * Directory with the widget-owned font files (`<name>.woff2`). Served at
+   * `/fonts/<name>`; widgets import their own font, never the app shell's.
+   */
+  fontsDir?: string;
 }
 
 export interface WidgetServer {
@@ -130,6 +137,25 @@ function route(
       return;
     }
     options.bus.addClient(res, channelId);
+    return;
+  }
+
+  if (url.pathname.startsWith("/fonts/")) {
+    const name = url.pathname.slice("/fonts/".length);
+    if (options.fontsDir === undefined || !/^[a-z0-9-]+\.woff2$/.test(name)) {
+      respond(res, 404, "text/plain; charset=utf-8", "Not Found");
+      return;
+    }
+    const file = join(options.fontsDir, name);
+    if (!existsSync(file)) {
+      respond(res, 404, "text/plain; charset=utf-8", "Not Found");
+      return;
+    }
+    res.writeHead(200, {
+      "Content-Type": "font/woff2",
+      "Cache-Control": "public, max-age=31536000, immutable",
+    });
+    res.end(readFileSync(file));
     return;
   }
 

@@ -33,6 +33,43 @@ import type { WidgetManifest, WidgetSize } from "./manifest.js";
 /** Marker the server replaces with the runtime bridge script at serve time. */
 export const BRIDGE_PLACEHOLDER = "<!--swc:bridge-->";
 
+/** Widget-owned font faces (served at `/fonts/*`; never the app shell font). */
+export const WIDGET_FONT_FACE_CSS = `@font-face {
+  font-family: "Makro Widget";
+  src: url("/fonts/poppins-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Makro Widget";
+  src: url("/fonts/poppins-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Makro Widget";
+  src: url("/fonts/poppins-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Makro Widget";
+  src: url("/fonts/poppins-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Makro Widget";
+  src: url("/fonts/poppins-800.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}`;
+
 /**
  * Attribute identifying the injected design-system layer: three `<style>`
  * blocks (`tokens`, `primitives`, `motion`) and the `sprite` `<svg>`. Present
@@ -329,6 +366,14 @@ export function compileWidget(input: CompileInput): CompileResult {
   const bodyIdx = lower.indexOf("</body>");
   const headAt = headIdx >= 0 ? headIdx : bodyIdx >= 0 ? bodyIdx : sourceHtml.length;
   const endAt = bodyIdx >= 0 ? bodyIdx : sourceHtml.length;
+
+  // Widget-owned typography: the widget imports its own font from the widget
+  // server (`/fonts/*`), never the app shell's. Injected for every design,
+  // built-in or custom, so `--mk-font` always resolves offline.
+  insertions.push({
+    at: headAt,
+    text: `<style data-swc-widget-font>\n${WIDGET_FONT_FACE_CSS}\n</style>\n`,
+  });
 
   // Design system by default (manifest `designSystem`, absent = on): the token
   // layer, then primitives, then motion — all BEFORE the design's own

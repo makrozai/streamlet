@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -123,6 +123,34 @@ describe("widget server", () => {
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toContain("text/javascript");
     expect(res.body).toBe(BRIDGE_SOURCE);
+  });
+
+  it("serves widget-owned fonts and rejects traversal", async () => {
+    const fonts = mkdtempSync(join(tmpdir(), "swc-fonts-"));
+    writeFileSync(join(fonts, "poppins-400.woff2"), Buffer.from([0, 1, 2, 3]));
+    server = createWidgetServer({
+      port: 0,
+      bus: stubBus(),
+      widgetStore,
+      bridgeInjector,
+      bridgeSource: BRIDGE_SOURCE,
+      fontsDir: fonts,
+    });
+    port = await server.listen();
+
+    const res = await request(port, "/fonts/poppins-400.woff2");
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toBe("font/woff2");
+    expect(res.headers["cache-control"]).toContain("immutable");
+
+    const missing = await request(port, "/fonts/poppins-900.woff2");
+    expect(missing.status).toBe(404);
+    const traversal = await request(port, "/fonts/..%2f..%2fbridge.js");
+    expect(traversal.status).toBe(404);
+    const wrongExt = await request(port, "/fonts/poppins-400.ttf");
+    expect(wrongExt.status).toBe(404);
+
+    rmSync(fonts, { recursive: true, force: true });
   });
 
   it("returns 404 for anything else", async () => {

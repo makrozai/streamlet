@@ -20,24 +20,22 @@ approved). Its recipe:
 | Shadow | `--mk-elev-2` |
 | Motion | pop/glow/sweep via `mk-*` classes, transform/opacity only |
 
-## The clean panel rule (large widgets)
+## Typography (widget-owned)
 
-The bubble surface (`--mk-surface-2`) works at 50-160px; on 320-720px panels
-the purple bottom glow becomes a wash. Large widgets use a **neutral glass
-panel**:
+Every compiled widget carries its own `@font-face` (Poppins, latin woff2,
+family **"Makro Widget"**) and the widget server serves the files at
+`/fonts/poppins-<weight>.woff2`. The widget HTML does **not** load Google
+Fonts and never uses the app shell font; OBS works offline. Custom designs get
+the same injected face through the compiler. The family name can be swapped by
+replacing the five files and the `--mk-font` token.
 
-```css
-background:
-  linear-gradient(180deg, var(--mk-white-16) 0%, transparent 26%),
-  var(--mk-surface-1);
-border: 1px solid var(--mk-glass-border-1);
-border-radius: var(--mk-radius-md); /* 12px, same as the pill */
-backdrop-filter: blur(var(--mk-glass-blur-1));
-box-shadow: var(--mk-elev-1);
-```
+## Surface (owner decision)
 
-Purple stays in the **accents**: ranks, amounts, icons, badges. The surface is
-dark neutral so the widget sits cleanly over OBS video.
+The **pill is the reference**: use `mk-glass-2` (`--mk-surface-2`, 12px radius,
+purple-45 border, elev-2) across widgets, including large boards. The neutral
+"panel" prototype on `top-donors` was rejected; the accent purple stays in the
+surface as the approved glass. Large widgets may still be simplified
+layout-wise (compact cards) without changing the surface recipe.
 
 ## Type and spacing
 
@@ -73,8 +71,8 @@ dark neutral so the widget sits cleanly over OBS video.
 
 ## Open decisions
 
-1. Large panels: neutral glass (prototype in `top-donors`) vs the bubble
-   surface everywhere.
+1. Large panels: keep the approved pill glass everywhere (current) vs compact
+   the layout (e.g., top-donors as a single top-3 card).
 2. Whether to rename the widget tokens to `--w-*` (explicit separation) while
    keeping the same values.
 3. Rebuild order: all 20 at once or group by group with a visual check.

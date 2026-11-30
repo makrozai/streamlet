@@ -85,6 +85,8 @@ export interface CreateAppOptions {
   host?: string;
   /** Compiled-widget directory (default `<dbPath dir>/widgets`). */
   widgetsDir?: string;
+  /** Widget-owned font files (`/fonts/<name>.woff2`); never the app shell font. */
+  fontsDir?: string;
   /** Kick account-connect wiring (T13b). Omitted = no login, everything else works. */
   account?: KickAccountOptions;
   // Injectable seams (tests / transport evolution) — passed through unchanged.
@@ -215,6 +217,7 @@ export function createApp(options: CreateAppOptions): App {
   const server = createWidgetServer({
     port: options.port ?? DEFAULT_WIDGET_PORT,
     ...(options.host !== undefined ? { host: options.host } : {}),
+    ...(options.fontsDir !== undefined ? { fontsDir: options.fontsDir } : {}),
     bus,
     widgetStore: widgets,
     bridgeInjector,

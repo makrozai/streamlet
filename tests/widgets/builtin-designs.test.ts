@@ -204,4 +204,16 @@ describe("built-in widget packages (ported designs)", () => {
       }
     }
   });
+
+  it("owns its font: local @font-face injected, no external font link", () => {
+    const dir = path.join(WIDGETS_DIR, "stream-pill-follower");
+    const source = readFileSync(path.join(dir, "index.html"), "utf8");
+    expect(source).not.toContain("fonts.googleapis.com");
+
+    const out = compilePackage("stream-pill-follower");
+    expect(out.html).toContain("data-swc-widget-font");
+    expect(out.html).toContain('"Makro Widget"');
+    expect(out.html).toContain("/fonts/poppins-400.woff2");
+    expect(out.html).not.toContain("fonts.googleapis.com");
+  });
 });
