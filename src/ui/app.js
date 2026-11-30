@@ -14,6 +14,8 @@ const state = {
   widgets: [],
   detail: null,
   dirty: false,
+  previewMode: "demo",
+  previewFit: true,
 };
 
 /* ── tiny DOM helpers ─────────────────────────────────────────── */
@@ -256,7 +258,7 @@ function initChannels() {
   });
 
   const account = $("account-btn");
-  account.addEventListener("click", async () => {
+  const startConnect = async () => {
     const hint = $("account-hint");
     const result = await api.beginConnect();
     if (!result.ok) {
@@ -265,6 +267,25 @@ function initChannels() {
     }
     hint.textContent = "Terminá el inicio de sesión en la ventana que se abrió.";
     watchAccountAfterConnect();
+  };
+  account.addEventListener("click", () => void startConnect());
+  $("account-reconnect").addEventListener("click", () => void startConnect());
+  $("account-disconnect").addEventListener("click", async () => {
+    if (!window.confirm("¿Desconectar la cuenta? El canal y los widgets siguen funcionando.")) return;
+    const result = await api.disconnectAccount();
+    if (result.ok) {
+      toast("Cuenta desconectada");
+      await refreshChannels();
+    } else {
+      toast(result.message || "No se pudo desconectar");
+    }
+  });
+
+  // Empty state: the CTA focuses the slug field instead of leaving a dead end.
+  $("empty-add-channel")?.addEventListener("click", () => {
+    const input = $("slug-input");
+    input?.scrollIntoView({ block: "center" });
+    input?.focus();
   });
 
   // The main process nudges the renderer after the account attaches a channel.
@@ -431,6 +452,9 @@ function renderAccount(account) {
   const platform = $("account-platform");
   const live = $("account-live");
   const btn = $("account-btn");
+  const reconnect = $("account-reconnect");
+  const disconnect = $("account-disconnect");
+  const tokenLine = $("account-token");
   const initials = $("account-initials");
   const image = $("account-avatar-img");
 
@@ -449,6 +473,9 @@ function renderAccount(account) {
     platform.hidden = true;
     live.hidden = true;
     btn.hidden = true;
+    reconnect.hidden = true;
+    disconnect.hidden = true;
+    tokenLine.hidden = true;
     $("account-hint").textContent = "Estamos leyendo la cuenta vinculada.";
     $("add-channel-form").hidden = false;
     return;
@@ -478,7 +505,25 @@ function renderAccount(account) {
   btn.hidden = connected;
   btn.disabled = account?.enabled === false;
   btn.textContent = account?.label || "Conectar cuenta";
+  reconnect.hidden = !connected;
+  reconnect.disabled = account?.enabled === false;
+  disconnect.hidden = !connected;
   $("account-hint").textContent = account?.hint || "";
+
+  tokenLine.hidden = !connected;
+  tokenLine.classList.toggle("warn", connected && account?.tokenValid === false);
+  if (connected) {
+    if (account?.tokenValid === false) {
+      tokenLine.textContent = "El token venció: reconectá la cuenta para renovarlo.";
+    } else if (typeof account?.tokenExpiresAt === "string") {
+      const when = new Date(account.tokenExpiresAt);
+      tokenLine.textContent = Number.isNaN(when.getTime())
+        ? "Token vinculado."
+        : `Token vence el ${when.toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}.`;
+    } else {
+      tokenLine.textContent = "Token vinculado.";
+    }
+  }
 
   // The linked account already provides the channel: do not ask twice (S4).
   const fromAccount = connected && channel !== undefined;
@@ -772,6 +817,8 @@ function renderDetail() {
   $("wd-size").textContent = formatSize(d.size);
   $("wd-source").textContent = d.source === "override" ? "Template propio (override)" : "Paquete incluido";
   $("wd-test").hidden = !TESTABLE.has(d.type);
+  $("wd-preview-size").textContent = formatSize(d.size);
+  syncPreviewTools();
   const channel = state.channels[0];
   const hint = $("wd-channel-hint");
   if (hint) {
@@ -804,7 +851,8 @@ function refreshPreview() {
   };
   // A broken/slow preview must not leave the spinner up forever.
   setTimeout(settle, 3500);
-  frame.src = `${d.url}?demo=1&t=${Date.now()}`;
+  const demo = state.previewMode === "demo";
+  frame.src = `${d.url}${demo ? "?demo=1&" : "?"}t=${Date.now()}`;
   fitPreview();
 }
 
@@ -834,14 +882,55 @@ function fitPreview() {
   if (!d || !frame || !wrap || !stage) return;
   frame.style.width = `${d.size.width}px`;
   frame.style.height = `${d.size.height}px`;
+  frame.style.transformOrigin = "top left";
+  const native = state.previewFit === false;
+  stage.classList.toggle("is-native", native);
+  if (native) {
+    frame.style.transform = "none";
+    wrap.style.width = `${d.size.width}px`;
+    wrap.style.height = `${d.size.height}px`;
+    return;
+  }
   const pad = 44;
   const availW = Math.max(120, stage.clientWidth - pad);
   const availH = Math.max(120, stage.clientHeight - pad);
   const scale = Math.max(0.15, Math.min(2, availW / d.size.width, availH / d.size.height));
-  frame.style.transformOrigin = "top left";
   frame.style.transform = `scale(${scale})`;
   wrap.style.width = `${Math.round(d.size.width * scale)}px`;
   wrap.style.height = `${Math.round(d.size.height * scale)}px`;
+}
+
+/** Preview mode/fit come from localStorage; the UI shows the current state. */
+const PREVIEW_MODE_KEY = "swc.preview.mode";
+const PREVIEW_FIT_KEY = "swc.preview.fit";
+
+function previewMode() {
+  try {
+    return localStorage.getItem(PREVIEW_MODE_KEY) === "real" ? "real" : "demo";
+  } catch {
+    return "demo";
+  }
+}
+
+function previewFit() {
+  try {
+    return localStorage.getItem(PREVIEW_FIT_KEY) !== "false";
+  } catch {
+    return true;
+  }
+}
+
+function syncPreviewTools() {
+  const mode = state.previewMode;
+  for (const button of document.querySelectorAll("#wd-preview-mode button")) {
+    button.classList.toggle("is-active", button.dataset.mode === mode);
+  }
+  const fit = state.previewFit !== false;
+  const button = $("wd-preview-fit");
+  if (button) {
+    button.textContent = fit ? "Ajustar" : "100%";
+    button.setAttribute("aria-pressed", String(fit));
+  }
 }
 
 function renderSettings() {
@@ -1153,6 +1242,51 @@ function initWidgetDesigner() {
   // Search filters the 20 widgets and opens the matching groups.
   $("widget-search")?.addEventListener("input", () => renderWidgetGroups());
 
+  // Preview controls: sample vs real channel, and fit vs 100%.
+  for (const button of document.querySelectorAll("#wd-preview-mode button")) {
+    button.addEventListener("click", () => {
+      state.previewMode = button.dataset.mode === "real" ? "real" : "demo";
+      try {
+        localStorage.setItem(PREVIEW_MODE_KEY, state.previewMode);
+      } catch {
+        // Storage denied: the choice lives for this session only.
+      }
+      syncPreviewTools();
+      refreshPreview();
+    });
+  }
+  $("wd-preview-fit").addEventListener("click", () => {
+    state.previewFit = state.previewFit === false;
+    try {
+      localStorage.setItem(PREVIEW_FIT_KEY, state.previewFit ? "true" : "false");
+    } catch {
+      // Storage denied: the choice lives for this session only.
+    }
+    syncPreviewTools();
+    fitPreview();
+  });
+
+  // Keyboard: Ctrl+S saves the dirty widget, Ctrl+Shift+C copies its URL.
+  document.addEventListener("keydown", (event) => {
+    const mod = event.ctrlKey || event.metaKey;
+    if (mod && !event.shiftKey && event.key.toLowerCase() === "s") {
+      if (state.dirty) {
+        event.preventDefault();
+        void saveConfig();
+      }
+      return;
+    }
+    if (mod && event.shiftKey && event.key.toLowerCase() === "c") {
+      const url = $("wd-url").textContent.trim();
+      if (url !== "") {
+        event.preventDefault();
+        void copyText(url)
+          .then(() => toast("URL copiada"))
+          .catch(() => toast("No se pudo copiar"));
+      }
+    }
+  });
+
   // The overflow menu closes after choosing an action or clicking outside.
   const more = $("wd-more");
   document.addEventListener("click", (event) => {
@@ -1206,7 +1340,6 @@ function initWidgetDesigner() {
     resizeTimer = setTimeout(fitPreview, 120);
   });
 }
-
 /* ── settings ─────────────────────────────────────────────────── */
 
 async function loadSettings() {
@@ -1242,6 +1375,8 @@ function hideBoot() {
 }
 
 async function boot() {
+  state.previewMode = previewMode();
+  state.previewFit = previewFit();
   initChannels();
   initWidgetDesigner();
   initSettings();

@@ -133,5 +133,16 @@ Kick exists), Kick follower history backfill (no public endpoint).
   (save/template paths force a reload). Probe: search `meta` → 1 tile, count
   `1/3`, group opened, chips rendered, 0 errors. **848/848** + typecheck + build
   + check:entry.
+- **L9 (preview + account + P2):** Preview gained `Ejemplo | Real` (persisted;
+  real binds the widget channel without `?demo=1`), `Ajustar | 100%` (native
+  size with a scrollable stage), a native-size chip and the existing spinner.
+  Account: `AccountAuth.tokenExpiresAt()`, `AccountProfile.tokenValid/
+  tokenExpiresAt` merged into the cache (`withTokenState`), `App.disconnectAccount`
+  + `swc:disconnectAccount`, **Reconectar/Desconectar** buttons and a token
+  warning. P2: empty-state CTA, `Ctrl+S`/`Ctrl+Shift+C`, focus rings, and
+  `window.bounds` persistence (validated against the displays, restored on
+  launch). Probe: demo/real src, native wrap 480px, reconnect/disconnect
+  visible, token warning, 0 errors. **849/849** + typecheck + build + check:entry.
+
 
 

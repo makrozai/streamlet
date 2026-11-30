@@ -11,6 +11,10 @@ export interface AccountProfile {
   platform: "kick";
   user?: { name: string; avatarUrl?: string };
   channel?: { slug: string; id?: string; live: boolean };
+  /** ISO expiry of the stored access token, when known. */
+  tokenExpiresAt?: string;
+  /** False when the stored token is expired (reconnect needed). */
+  tokenValid?: boolean;
 }
 
 /** The disconnected baseline (also the shape for "no account configured"). */

@@ -174,6 +174,8 @@ export interface App {
   captureState(): CaptureState;
   /** Starts the OAuth connect flow; returns the pending flow (authorize URL). */
   beginAccountFlow(): KickAuthorizationFlow;
+  /** Revokes and clears the linked account (channel/ widgets stay). */
+  disconnectAccount(): Promise<void>;
   /** Replaces the keyword rules (settings `keyword.rules` semantics). */
   setKeywordRules(rules: KeywordRulesInput): void;
   /** Starts the server and every channel (poller resync included); returns the port. */
@@ -252,10 +254,25 @@ export function createApp(options: CreateAppOptions): App {
   //     (after connecting and on the UI's periodic tick).
   const ACCOUNT_USERS_URL = "https://api.kick.com/public/v1/users";
   const ACCOUNT_CHANNELS_URL = "https://api.kick.com/public/v1/channels";
-  let accountProfileCache: AccountProfile = {
+
+  /** Adds the stored-token validity/expiry to any profile image. */
+  const withTokenState = (profile: AccountProfile): AccountProfile => {
+    if (accountAuth === undefined) return profile;
+    const expires = accountAuth.tokenExpiresAt();
+    if (expires === undefined) {
+      return { ...profile, tokenValid: profile.connected };
+    }
+    return {
+      ...profile,
+      tokenExpiresAt: new Date(expires).toISOString(),
+      tokenValid: expires > Date.now(),
+    };
+  };
+
+  let accountProfileCache: AccountProfile = withTokenState({
     ...DISCONNECTED_ACCOUNT,
     connected: accountAuth?.isConnected() ?? false,
-  };
+  });
 
   const fetchJson = async (url: string, token: string): Promise<unknown> => {
     const doFetch =
@@ -272,12 +289,12 @@ export function createApp(options: CreateAppOptions): App {
 
   const refreshAccountProfile = async (): Promise<AccountProfile> => {
     if (accountAuth === undefined || !accountAuth.isConnected()) {
-      accountProfileCache = DISCONNECTED_ACCOUNT;
+      accountProfileCache = withTokenState(DISCONNECTED_ACCOUNT);
       return accountProfileCache;
     }
     const token = await accountAuth.getAccessToken();
     if (token === undefined) {
-      accountProfileCache = DISCONNECTED_ACCOUNT;
+      accountProfileCache = withTokenState(DISCONNECTED_ACCOUNT);
       return accountProfileCache;
     }
     try {
@@ -285,11 +302,11 @@ export function createApp(options: CreateAppOptions): App {
         fetchJson(ACCOUNT_USERS_URL, token),
         fetchJson(ACCOUNT_CHANNELS_URL, token),
       ]);
-      accountProfileCache = parseAccountProfile(users, channels);
+      accountProfileCache = withTokenState(parseAccountProfile(users, channels));
     } catch (error) {
       report(error);
       // Keep the last good identity; the account stays connected.
-      accountProfileCache = { ...accountProfileCache, connected: true };
+      accountProfileCache = withTokenState({ ...accountProfileCache, connected: true });
     }
     return accountProfileCache;
   };
@@ -521,6 +538,10 @@ export function createApp(options: CreateAppOptions): App {
         );
       }
       return accountAuth.beginFlow();
+    },
+    async disconnectAccount() {
+      if (accountAuth !== undefined) await accountAuth.disconnect();
+      accountProfileCache = withTokenState(DISCONNECTED_ACCOUNT);
     },
     setKeywordRules(rules) {
       matcher = new KeywordMatcher({ rules, sink, onError: report });

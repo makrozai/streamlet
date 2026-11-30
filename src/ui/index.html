@@ -71,7 +71,7 @@
 
         <h2>Canales conectados</h2>
         <ul class="list" id="channel-list"></ul>
-        <div class="empty" id="channel-empty">Todavía no hay canales - agregá uno de Kick para empezar a capturar eventos.</div>
+        <div class="empty" id="channel-empty">Todavía no hay canales. <button class="btn btn-sm" id="empty-add-channel" type="button">Agregar canal</button></div>
 
         <h2>Captura en vivo</h2>
         <div class="panel capture-card" id="capture-card">
@@ -105,7 +105,10 @@
             <span class="platform-badge" id="account-platform" title="Kick" aria-label="Kick" hidden></span>
             <span class="live-pill" id="account-live" data-live="offline" hidden>offline</span>
             <button class="btn" id="account-btn" type="button" disabled>Conectar cuenta</button>
+            <button class="btn" id="account-reconnect" type="button" hidden>Reconectar</button>
+            <button class="btn" id="account-disconnect" type="button" hidden>Desconectar</button>
           </div>
+          <p class="hint" id="account-token" hidden></p>
           <p class="hint" id="account-hint">Requiere las credenciales de la app de Kick. Los datos públicos del canal ya funcionan sin login.</p>
         </div>
       </section>
@@ -156,7 +159,17 @@
 
               <div class="split">
                 <div class="preview-card">
-                  <div class="block-head"><h2>Vista previa en vivo</h2><span class="hint">con datos de ejemplo</span></div>
+                  <div class="block-head">
+                    <h2>Vista previa</h2>
+                    <span class="chip mono" id="wd-preview-size"></span>
+                    <div class="preview-tools">
+                      <div class="seg" id="wd-preview-mode" role="group" aria-label="Datos de la vista previa">
+                        <button type="button" data-mode="demo" class="is-active">Ejemplo</button>
+                        <button type="button" data-mode="real">Real</button>
+                      </div>
+                      <button class="btn btn-sm" id="wd-preview-fit" type="button" aria-pressed="true">Ajustar</button>
+                    </div>
+                  </div>
                   <div class="stage"><div class="stage-loading" id="wd-preview-loading"><span class="spinner" aria-hidden="true"></span><span>Cargando vista previa…</span></div><div class="frame-wrap" id="wd-frame"><iframe id="wd-preview" title="Vista previa del widget" scrolling="no"></iframe></div></div>
                 </div>
 

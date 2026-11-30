@@ -44,10 +44,10 @@ function fakeRuntime(
   flowTokens?: Promise<never>,
 ): ShellRuntime & {
   settings: Map<string, string>;
-  calls: { addChannel: string[]; stop: number };
+  calls: { addChannel: string[]; stop: number; disconnect: number };
 } {
   const settings = new Map<string, string>();
-  const calls = { addChannel: [] as string[], stop: 0 };
+  const calls = { addChannel: [] as string[], stop: 0, disconnect: 0 };
   return {
     settings,
     calls,
@@ -63,6 +63,9 @@ function fakeRuntime(
     accountState: () => ({ enabled: true, label: "Connect account", hint: "" }),
     accountProfile: () => profile ?? { connected: false, platform: "kick" },
     refreshAccountProfile: async () => profile ?? { connected: false, platform: "kick" },
+    disconnectAccount: async () => {
+      calls.disconnect += 1;
+    },
     captureState: () => ({ channels: [], recent: [], errors: [] }),
     beginAccountFlow: () => fakeFlow(flowTokens),
     setKeywordRules: () => {},
@@ -130,6 +133,13 @@ describe("shell IPC guardrails", () => {
   it("exposes the capture panel state", () => {
     const { handlers } = harness();
     expect(call(handlers, "swc:capture")).toEqual({ channels: [], recent: [], errors: [] });
+  });
+
+  it("disconnects the linked account", async () => {
+    const { handlers, runtime } = harness();
+    const result = (await call(handlers, "swc:disconnectAccount")) as { ok: boolean };
+    expect(result.ok).toBe(true);
+    expect(runtime.calls.disconnect).toBe(1);
   });
 
   it("drives the frameless window controls", () => {

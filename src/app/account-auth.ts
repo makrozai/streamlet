@@ -42,6 +42,8 @@ export interface AccountAuth {
   isConnected(): boolean;
   /** Poller-friendly access token; `undefined` when not connected. */
   getAccessToken(): Promise<string | undefined>;
+  /** Access-token expiry (epoch ms) when the stored token carries one. */
+  tokenExpiresAt(): number | undefined;
   /** Starts the connect flow; completed tokens are saved automatically. */
   beginFlow(): KickAuthorizationFlow;
   /** Mounts the OAuth callback route on the shared app server. */
@@ -111,6 +113,7 @@ export function createAccountAuth(options: AccountAuthOptions): AccountAuth {
         return undefined;
       }
     },
+    tokenExpiresAt: () => tokenStore.load(KICK_ACCOUNT_KEY)?.expiresAt,
     beginFlow(): KickAuthorizationFlow {
       const flow = oauth.beginFlow();
       const tokens = flow.tokens.then((set) => {

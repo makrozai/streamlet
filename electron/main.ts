@@ -19,7 +19,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, screen, shell } from "electron";
 import { createApp, type App } from "../src/app/compose.js";
 import type { KickAccountOptions } from "../src/app/account-auth.js";
 import { loadKickCredentials, resolveCredentialConfigPath } from "../src/app/credentials.js";
@@ -73,10 +73,79 @@ if (!hasSingleInstance) {
 let runtime: App | undefined;
 let mainWindow: BrowserWindow | undefined;
 
+/** Persisted window geometry (`window.bounds` setting). */
+interface SavedWindowBounds {
+  x?: number;
+  y?: number;
+  width: number;
+  height: number;
+  maximized?: boolean;
+}
+
+function readWindowBounds(current: App | undefined): SavedWindowBounds | undefined {
+  try {
+    const raw = current?.getSetting("window.bounds");
+    if (raw === undefined) return undefined;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return undefined;
+    const record = parsed as Record<string, unknown>;
+    const width = record["width"];
+    const height = record["height"];
+    if (typeof width !== "number" || typeof height !== "number") return undefined;
+    return {
+      width: Math.max(1040, Math.round(width)),
+      height: Math.max(680, Math.round(height)),
+      ...(typeof record["x"] === "number" ? { x: Math.round(record["x"]) } : {}),
+      ...(typeof record["y"] === "number" ? { y: Math.round(record["y"]) } : {}),
+      ...(record["maximized"] === true ? { maximized: true } : {}),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Drops saved coordinates that no longer touch any display. */
+function boundsAreVisible(bounds: SavedWindowBounds): boolean {
+  if (bounds.x === undefined || bounds.y === undefined) return true;
+  return screen.getAllDisplays().some((display) => {
+    const area = display.workArea;
+    return (
+      bounds.x! < area.x + area.width &&
+      bounds.x! + bounds.width > area.x &&
+      bounds.y! < area.y + area.height &&
+      bounds.y! + bounds.height > area.y
+    );
+  });
+}
+
+function saveWindowBounds(window: BrowserWindow): void {
+  try {
+    const normal = window.isMaximized() ? window.getNormalBounds() : window.getBounds();
+    runtime?.setSetting(
+      "window.bounds",
+      JSON.stringify({ ...normal, maximized: window.isMaximized() }),
+    );
+  } catch {
+    // Geometry is cosmetic; never block shutdown.
+  }
+}
+
 function createWindow(): void {
+  const saved = readWindowBounds(runtime);
+  const geometry =
+    saved !== undefined
+      ? {
+          width: saved.width,
+          height: saved.height,
+          ...(saved.x !== undefined &&
+          saved.y !== undefined &&
+          boundsAreVisible(saved)
+            ? { x: saved.x, y: saved.y }
+            : {}),
+        }
+      : { width: 1320, height: 860 };
   const window = new BrowserWindow({
-    width: 1320,
-    height: 860,
+    ...geometry,
     minWidth: 1040,
     minHeight: 680,
     title: "Stream Widgets Connector",
@@ -102,6 +171,8 @@ function createWindow(): void {
   };
   window.on("maximize", sendState);
   window.on("unmaximize", sendState);
+  window.on("close", () => saveWindowBounds(window));
+  if (saved?.maximized === true) window.maximize();
   // Paint the boot overlay before the window appears (no white flash, no
   // "account not linked" moment while the first state resolves).
   window.once("ready-to-show", () => {

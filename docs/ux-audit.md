@@ -20,6 +20,17 @@ streamer who opens it once before going live.
   "propio"), the hero reduced to **Abrir** + a **Más** menu (demo/test), and an
   unsaved-changes guard when switching widgets (`force` reloads after save or
   template changes).
+- **Preview controls:** `Ejemplo | Real` switch (persisted), `Ajustar | 100%`
+  zoom (native size with a scrollable stage), the native size as a chip, and the
+  loading spinner/fallback. Real mode binds the widget's channel (no demo).
+- **Account lifecycle:** `Reconectar` (re-runs the OAuth flow) and
+  `Desconectar` (revokes + clears; channel/widgets stay), plus the access-token
+  expiry line and an explicit "token vencido" warning. `App.disconnectAccount`
+  + `swc:disconnectAccount`.
+- **P2 quick wins:** the empty channel state has an **Agregar canal** CTA;
+  `Ctrl+S` saves a dirty widget, `Ctrl+Shift+C` copies its URL, `Esc` closes the
+  docs; visible focus rings; the window remembers size/position/maximized in
+  the `window.bounds` setting (off-screen coordinates are dropped).
 
 
 ## What exists today

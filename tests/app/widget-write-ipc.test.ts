@@ -72,6 +72,7 @@ function harness(): Harness {
     accountState: () => ({ enabled: false, label: "", hint: "" }),
     accountProfile: () => ({ connected: false, platform: "kick" }),
     refreshAccountProfile: async () => ({ connected: false, platform: "kick" }),
+    disconnectAccount: async () => {},
     captureState: () => ({ channels: [], recent: [], errors: [] }),
     beginAccountFlow: () => {
       throw new Error("unused");

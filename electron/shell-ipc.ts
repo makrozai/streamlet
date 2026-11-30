@@ -99,6 +99,8 @@ export interface ShellRuntime {
   accountProfile(): AccountProfile;
   /** Refreshes the linked-account identity with its token. */
   refreshAccountProfile(): Promise<AccountProfile>;
+  /** Revokes and clears the linked account. */
+  disconnectAccount(): Promise<void>;
   /** Capture health (socket, last event per group, errors). */
   captureState(): CaptureState;
   beginAccountFlow(): KickAuthorizationFlow;
@@ -274,6 +276,16 @@ export function registerIpc(deps: ShellIpcDeps): void {
   });
 
   ipc.handle("swc:capture", () => runtime.captureState());
+
+  ipc.handle("swc:disconnectAccount", async () => {
+    try {
+      await runtime.disconnectAccount();
+      deps.onStateChanged?.();
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, message: messageOf(error) };
+    }
+  });
 
   ipc.handle("swc:beginConnect", (_event, ..._hostile) => {
     try {
