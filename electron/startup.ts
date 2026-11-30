@@ -14,7 +14,7 @@
  */
 
 /** Visible title of the fatal startup error surface. */
-export const STARTUP_ERROR_TITLE = "Stream Widgets Connector failed to start";
+export const STARTUP_ERROR_TITLE = "Streamlet failed to start";
 
 /** The line the smoke verification greps for. */
 export const SMOKE_OK_LINE = "SMOKE_OK";

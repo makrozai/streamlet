@@ -5,8 +5,8 @@
 # must ship. `config/` (real credentials) and the dev-only folders never ship:
 # a packaged user drops `kick-app.local.json` in their per-user data directory
 # (see src/app/credentials.ts resolveCredentialConfigPath).
-appId: com.makrozai.stream-widgets-connector
-productName: Stream Widgets Connector
+appId: com.makrozai.streamlet
+productName: Streamlet
 copyright: "Copyright © 2026 MakroZai"
 
 directories:

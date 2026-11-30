@@ -1,4 +1,4 @@
-# Stream Widgets Connector
+# Streamlet
 
 A local-first desktop app that connects a streaming channel, captures every
 event and counter in real time, and turns HTML/CSS/JS designs into live

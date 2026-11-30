@@ -148,7 +148,7 @@ function createWindow(): void {
     ...geometry,
     minWidth: 1040,
     minHeight: 680,
-    title: "Stream Widgets Connector",
+    title: "Streamlet",
     icon: join(APP_ROOT, "dist", "src", "ui", "assets", "logo.png"),
     backgroundColor: "#0c0416",
     show: false,
