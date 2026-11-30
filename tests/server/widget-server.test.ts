@@ -90,6 +90,7 @@ describe("widget server", () => {
 
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toContain("text/html");
+    expect(res.headers["cache-control"]).toContain("no-store");
     expect(res.body).toContain('window.__bridge={"busUrl":"/live","channelId":"chan-1"}');
     expect(injectCalls).toHaveLength(1);
     expect(injectCalls[0]?.html).toBe(STORED_HTML);

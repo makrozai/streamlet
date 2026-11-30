@@ -164,7 +164,14 @@ function route(
 }
 
 function respond(res: ServerResponse, status: number, contentType: string, body: string): void {
-  res.writeHead(status, { "Content-Type": contentType });
+  res.writeHead(status, {
+    "Content-Type": contentType,
+    // Widget documents embed the channel id, so a cached copy can pin a stale
+    // binding forever (an OBS source or a browser tab would keep an empty
+    // widget after a rebuild). Never let them cache.
+    "Cache-Control": "no-store, no-cache, must-revalidate",
+    Pragma: "no-cache",
+  });
   res.end(body);
 }
 

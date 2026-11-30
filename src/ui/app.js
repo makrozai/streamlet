@@ -398,6 +398,14 @@ function renderDetail() {
   $("wd-size").textContent = formatSize(d.size);
   $("wd-source").textContent = d.source === "override" ? "Template propio (override)" : "Paquete incluido";
   $("wd-test").hidden = !TESTABLE.has(d.type);
+  const channel = state.channels[0];
+  const hint = $("wd-channel-hint");
+  if (hint) {
+    hint.textContent =
+      channel === undefined
+        ? "No hay un canal conectado: esta URL muestra el canal de datos de ejemplo. Conectá tu canal para ver el último seguidor/suscriptor/donador real."
+        : `Canal ${channel.slug}: esta URL muestra los datos reales que captura la app (el último evento de cada tipo, no solo la sesión actual).`;
+  }
   $("wd-issues").hidden = true;
   $("wd-issues").textContent = "";
   refreshPreview();
@@ -777,12 +785,14 @@ function initWidgetDesigner() {
   $("wd-open").addEventListener("click", async () => {
     const d = state.detail;
     if (!d) return;
-    await api.openUrl(d.url);
+    // Cache-buster: a browser may still hold the pre-fix document (stale
+    // channel id). The OBS URL itself stays stable.
+    await api.openUrl(`${d.url}?v=${Date.now()}`);
   });
   $("wd-demo").addEventListener("click", async () => {
     const d = state.detail;
     if (!d) return;
-    await api.openUrl(`${d.url}?demo=1`);
+    await api.openUrl(`${d.url}?demo=1&v=${Date.now()}`);
   });
   $("wd-save").addEventListener("click", () => void saveConfig());
   $("wd-replace").addEventListener("click", () => void replaceTemplate());
