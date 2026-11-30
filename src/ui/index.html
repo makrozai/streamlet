@@ -18,9 +18,9 @@
 
   <div class="shell">
     <nav class="rail" aria-label="Secciones">
-      <button class="rail-item" data-screen="channels" type="button">Canales</button>
-      <button class="rail-item" data-screen="designer" aria-current="page" type="button">Diseñador</button>
-      <button class="rail-item" data-screen="settings" type="button">Ajustes</button>
+      <button class="rail-item" data-screen="channels" type="button"><svg class="rail-ic"><use href="#ic-user"/></svg>Canales</button>
+      <button class="rail-item" data-screen="designer" aria-current="page" type="button"><svg class="rail-ic"><use href="#ic-sparkle"/></svg>Diseñador</button>
+      <button class="rail-item" data-screen="settings" type="button"><svg class="rail-ic"><use href="#ic-sliders"/></svg>Ajustes</button>
     </nav>
 
     <main class="content">
@@ -198,6 +198,13 @@
 
   <div class="toast" id="toast" hidden><span id="toast-text"></span></div>
 
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="ic-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></symbol>
+    <symbol id="ic-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 3v4M17 5h4"/></symbol>
+    <symbol id="ic-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="11" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="12" cy="14" r="2"/><path d="M6 3v18M18 3v18M12 3v18"/></symbol>
+  </svg>
+
+  <script src="vendor/motion.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

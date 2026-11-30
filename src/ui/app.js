@@ -81,6 +81,32 @@ function formatSize(size) {
   return size ? `${size.width}×${size.height}` : "—";
 }
 
+/* ── motion (cosmetic; safe to skip) ─────────────────────────── */
+
+function reduceMotion() {
+  return (
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+function animateIn(nodes, options = {}) {
+  const Motion = window.Motion;
+  const list = Array.isArray(nodes) ? nodes.filter(Boolean) : nodes ? [nodes] : [];
+  if (!Motion || typeof Motion.animate !== "function" || list.length === 0 || reduceMotion()) {
+    return;
+  }
+  try {
+    Motion.animate(
+      list,
+      { opacity: [0, 1], y: [8, 0] },
+      { duration: 0.32, delay: Motion.stagger ? Motion.stagger(0.03) : 0, ...options },
+    );
+  } catch {
+    /* animation is decorative */
+  }
+}
+
 /* ── navigation ───────────────────────────────────────────────── */
 
 function switchScreen(name) {
@@ -253,6 +279,7 @@ function renderWidgetGroups() {
     wrap.append(head, body);
     container.append(wrap);
   }
+  animateIn([...container.querySelectorAll(".tile")]);
 }
 
 function markSelected(id) {
@@ -279,6 +306,7 @@ async function selectWidget(id) {
   show($("wd-empty"), false);
   show($("wd-body"), true);
   renderDetail();
+  animateIn([$("wd-body")], { y: [6, 0], duration: 0.28 });
 }
 
 function renderDetail() {
@@ -598,6 +626,12 @@ async function openDocs() {
     <p>Poné cada <code>{{swc:…}}</code> donde debe aparecer su valor; el runtime lo resuelve en vivo. Para texto editable usá <code>data-mk-text="clave"</code>. Los datos de Kick (nombres, montos, viewers, opciones) son en vivo y se ven en el preview.</p>
   `;
   show($("docs-modal"), true);
+  animateIn([document.querySelector("#docs-modal .sheet")], {
+    opacity: [0, 1],
+    y: [0, 0],
+    scale: [0.96, 1],
+    duration: 0.26,
+  });
 }
 
 /* ── designer: init ───────────────────────────────────────────── */
