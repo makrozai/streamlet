@@ -31,6 +31,11 @@ streamer who opens it once before going live.
   `Ctrl+S` saves a dirty widget, `Ctrl+Shift+C` copies its URL, `Esc` closes the
   docs; visible focus rings; the window remembers size/position/maximized in
   the `window.bounds` setting (off-screen coordinates are dropped).
+- **First-run checklist:** a dismissible card on Canales with three
+  self-completing steps (channel connected, capture socket connected, OBS URL
+  copied). Progress bar, persistent dismissal (`onboarding.dismissed`) and the
+  "URL copiada" mark when the user copies/opens a widget URL
+  (`onboarding.copied`). A "Mostrar guía de inicio" button reopens it.
 
 
 ## What exists today

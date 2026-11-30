@@ -217,6 +217,10 @@ export function registerIpc(deps: ShellIpcDeps): void {
       },
       keywordRules: runtime.getSetting("keyword.rules") ?? "",
     },
+    onboarding: {
+      dismissed: runtime.getSetting("onboarding.dismissed") === "1",
+      copied: runtime.getSetting("onboarding.copied") === "1",
+    },
     widgets: runtime.widgets.list(),
   }));
 
@@ -276,6 +280,17 @@ export function registerIpc(deps: ShellIpcDeps): void {
   });
 
   ipc.handle("swc:capture", () => runtime.captureState());
+
+  ipc.handle("swc:onboarding", (_event, raw) => {
+    const patch = (raw ?? {}) as { dismissed?: unknown; copied?: unknown };
+    if (typeof patch.dismissed === "boolean") {
+      runtime.setSetting("onboarding.dismissed", patch.dismissed ? "1" : "0");
+    }
+    if (typeof patch.copied === "boolean") {
+      runtime.setSetting("onboarding.copied", patch.copied ? "1" : "0");
+    }
+    return { ok: true };
+  });
 
   ipc.handle("swc:disconnectAccount", async () => {
     try {

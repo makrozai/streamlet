@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld("shellApi", {
   refreshAccount: () => ipcRenderer.invoke("swc:refreshAccount"),
   disconnectAccount: () => ipcRenderer.invoke("swc:disconnectAccount"),
   capture: () => ipcRenderer.invoke("swc:capture"),
+  setOnboarding: (patch) => ipcRenderer.invoke("swc:onboarding", patch),
   widgetTypes: () => ipcRenderer.invoke("swc:widgetTypes"),
   guide: (typeId) => ipcRenderer.invoke("swc:guide", typeId),
   pickDesignFolder: () => ipcRenderer.invoke("swc:pickDesignFolder"),

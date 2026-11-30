@@ -142,6 +142,18 @@ describe("shell IPC guardrails", () => {
     expect(runtime.calls.disconnect).toBe(1);
   });
 
+  it("persists the first-run checklist flags", () => {
+    const { handlers, runtime } = harness();
+    call(handlers, "swc:onboarding", { dismissed: true, copied: true });
+
+    expect(runtime.settings.get("onboarding.dismissed")).toBe("1");
+    expect(runtime.settings.get("onboarding.copied")).toBe("1");
+    const state = call(handlers, "swc:getState") as {
+      onboarding: { dismissed: boolean; copied: boolean };
+    };
+    expect(state.onboarding).toEqual({ dismissed: true, copied: true });
+  });
+
   it("drives the frameless window controls", () => {
     const { handlers, windows } = harness();
 

@@ -56,6 +56,20 @@
         <h1>Canales</h1>
         <p class="lead">Los widgets leen de estos canales. Agregar un canal de Kick no necesita login: los datos públicos alcanzan para capturar eventos y contadores.</p>
 
+        <section class="onboarding" id="onboarding" hidden aria-labelledby="onboarding-title">
+          <div class="onboarding-head">
+            <div>
+              <div class="onboarding-kicker">Primeros pasos</div>
+              <h2 id="onboarding-title">Dejá tu primer widget listo</h2>
+            </div>
+            <span class="onboarding-count" id="onboarding-count">0/3</span>
+            <button class="btn btn-sm" id="onboarding-dismiss" type="button">Ocultar</button>
+          </div>
+          <div class="onboarding-bar"><span id="onboarding-progress" style="width: 0%"></span></div>
+          <ol class="onboarding-steps" id="onboarding-steps"></ol>
+        </section>
+        <button class="btn btn-sm onboarding-show" id="onboarding-show" type="button" hidden>Mostrar guía de inicio</button>
+
         <form id="add-channel-form" novalidate>
           <div class="row">
             <div class="field" style="flex:1;min-width:260px">

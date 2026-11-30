@@ -143,6 +143,15 @@ Kick exists), Kick follower history backfill (no public endpoint).
   `window.bounds` persistence (validated against the displays, restored on
   launch). Probe: demo/real src, native wrap 480px, reconnect/disconnect
   visible, token warning, 0 errors. **849/849** + typecheck + build + check:entry.
+- **L10 (first-run checklist):** A dismissible card on Canales derives three
+  steps from live state — **canal conectado**, **socket conectado** (capture
+  state) and **URL para OBS copiada/abierta** — with a progress bar and step
+  actions (conectar cuenta / ver captura / ir al Diseñador). Flags persist in
+  settings (`onboarding.dismissed`, `onboarding.copied`) through the new
+  `swc:onboarding` IPC and `getState.onboarding`; a "Mostrar guía de inicio"
+  button reopens it. Probe: 2/3 with progress 67%, dismiss hides + persists,
+  reopen works, 0 errors. **850/850** + typecheck + build + check:entry.
+
 
 
 

@@ -16,6 +16,8 @@ const state = {
   dirty: false,
   previewMode: "demo",
   previewFit: true,
+  onboarding: { dismissed: false, copied: false },
+  capture: null,
 };
 
 /* ── tiny DOM helpers ─────────────────────────────────────────── */
@@ -139,8 +141,10 @@ async function refreshChannels() {
   const info = await api.getState();
   state.channels = info.channels;
   state.account = info.account;
+  state.onboarding = info.onboarding ?? state.onboarding;
   state.baseUrl = `http://localhost:${info.port}`;
   renderIdentity(info);
+  renderOnboarding();
 
   const list = $("channel-list");
   list.innerHTML = "";
@@ -288,6 +292,45 @@ function initChannels() {
     input?.focus();
   });
 
+  // First-run checklist: dismiss/reopen and step actions.
+  $("onboarding-dismiss").addEventListener("click", async () => {
+    state.onboarding = { ...(state.onboarding ?? { copied: false }), dismissed: true };
+    try {
+      await api.setOnboarding?.({ dismissed: true });
+    } catch {
+      // The card still hides for this session.
+    }
+    renderOnboarding();
+  });
+  $("onboarding-show").addEventListener("click", async () => {
+    state.onboarding = { ...(state.onboarding ?? { copied: false }), dismissed: false };
+    try {
+      await api.setOnboarding?.({ dismissed: false });
+    } catch {
+      // The card still shows for this session.
+    }
+    renderOnboarding();
+  });
+  $("onboarding-steps").addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const button = target?.closest("button[data-step]");
+    if (!button) return;
+    const step = button.dataset.step;
+    if (step === "channel") {
+      const accountButton = $("account-btn");
+      if (accountButton !== null && !accountButton.hidden && !accountButton.disabled) {
+        accountButton.click();
+      } else {
+        $("slug-input").focus();
+        $("slug-input").scrollIntoView({ block: "center" });
+      }
+    } else if (step === "capture") {
+      $("capture-card").scrollIntoView({ behavior: "smooth", block: "center" });
+    } else if (step === "obs") {
+      switchScreen("designer");
+    }
+  });
+
   // The main process nudges the renderer after the account attaches a channel.
   api.onStateChanged?.(() => {
     void refreshChannels();
@@ -364,6 +407,7 @@ function relativeTime(iso) {
 }
 
 function renderCapture(data) {
+  state.capture = data;
   const channel = data?.channels?.[0];
   const socketEl = $("capture-socket");
   const lamp = $("capture-lamp");
@@ -429,6 +473,7 @@ function renderCapture(data) {
   errorBox.textContent = error
     ? `Último error: ${error.message} (${relativeTime(error.at)})`
     : "";
+  renderOnboarding();
 }
 
 async function refreshCapture() {
@@ -528,6 +573,96 @@ function renderAccount(account) {
   // The linked account already provides the channel: do not ask twice (S4).
   const fromAccount = connected && channel !== undefined;
   $("add-channel-form").hidden = fromAccount;
+}
+
+/** First-run checklist: derived from live state, dismissible. */
+function onboardingSteps() {
+  const channelDone = state.channels.length > 0;
+  const socket = state.capture?.channels?.[0]?.socket;
+  const captureDone = socket === "connected";
+  const obsDone = state.onboarding?.copied === true;
+  return [
+    {
+      key: "channel",
+      title: "Conectar tu canal",
+      hint: channelDone
+        ? "Canal listo."
+        : "Vinculá tu cuenta de Kick o agregá el nombre del canal a mano.",
+      done: channelDone,
+      action: "Conectar",
+    },
+    {
+      key: "capture",
+      title: "Captura activa",
+      hint: captureDone
+        ? "Socket conectado: los eventos entran en vivo."
+        : channelDone
+          ? "Esperando la conexión del socket…"
+          : "Primero conectá un canal.",
+      done: captureDone,
+      action: "Ver captura",
+    },
+    {
+      key: "obs",
+      title: "Copiar una URL para OBS",
+      hint: obsDone
+        ? "URL copiada. Pegala en una Browser Source."
+        : "Elegí un widget y copiá su URL de OBS.",
+      done: obsDone,
+      action: "Ir al Diseñador",
+    },
+  ];
+}
+
+function renderOnboarding() {
+  const section = $("onboarding");
+  if (!section) return;
+  const dismissed = state.onboarding?.dismissed === true;
+  $("onboarding-show").hidden = !dismissed;
+  section.hidden = dismissed;
+  if (dismissed) return;
+
+  const steps = onboardingSteps();
+  const doneCount = steps.filter((step) => step.done).length;
+  $("onboarding-count").textContent = `${doneCount}/${steps.length}`;
+  $("onboarding-progress").style.width = `${Math.round((doneCount / steps.length) * 100)}%`;
+  $("onboarding-title").textContent =
+    doneCount === steps.length ? "Todo listo para OBS" : "Dejá tu primer widget listo";
+  $("onboarding-dismiss").textContent = doneCount === steps.length ? "Listo" : "Ocultar";
+
+  const list = $("onboarding-steps");
+  list.innerHTML = "";
+  steps.forEach((step, index) => {
+    const item = document.createElement("li");
+    item.className = `onboarding-step${step.done ? " done" : ""}`;
+    const mark = document.createElement("span");
+    mark.className = "step-mark";
+    mark.textContent = step.done ? "✓" : String(index + 1);
+    const copy = document.createElement("div");
+    copy.className = "step-copy";
+    const title = document.createElement("div");
+    title.className = "step-title";
+    title.textContent = step.title;
+    const hint = document.createElement("div");
+    hint.className = "step-hint";
+    hint.textContent = step.hint;
+    copy.append(title, hint);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn-sm";
+    button.dataset.step = step.key;
+    button.textContent = step.action;
+    item.append(mark, copy, button);
+    list.append(item);
+  });
+}
+
+/** Called when a widget URL is copied/opened: the OBS step is now done. */
+function markOnboardingCopied() {
+  if (state.onboarding?.copied === true) return;
+  state.onboarding = { ...(state.onboarding ?? { dismissed: false }), copied: true };
+  void api.setOnboarding?.({ copied: true }).catch(() => {});
+  renderOnboarding();
 }
 
 /** Polls the account right after the OAuth flow, until it lands. */
@@ -1298,6 +1433,7 @@ function initWidgetDesigner() {
     if (!url) return;
     try {
       await copyText(url);
+      markOnboardingCopied();
       toast("URL copiada");
     } catch {
       toast("No se pudo copiar");
@@ -1313,6 +1449,7 @@ function initWidgetDesigner() {
   $("wd-open").addEventListener("click", async () => {
     const d = state.detail;
     if (!d) return;
+    markOnboardingCopied();
     // Cache-buster: a browser may still hold the pre-fix document (stale
     // channel id). The OBS URL itself stays stable.
     await api.openUrl(`${d.url}?v=${Date.now()}`);
