@@ -118,6 +118,20 @@ async function bootstrap(): Promise<void> {
 
   const sourceStore = new DesignSourceStore(join(app.getPath("userData"), "designs"));
 
+  /** Compiles every built-in widget against one channel id. */
+  const precompile = (channelId: string): void => {
+    precompileBuiltIns({
+      widgetsRoot: join(APP_ROOT, "widgets"),
+      resolve: (id, builtInDir) => sourceStore.resolve(id, builtInDir),
+      getConfig: (id) =>
+        parseWidgetInstanceConfig(runtimeApp.getSetting(widgetConfigSettingKey(id))),
+      put: (id, widget) => runtimeApp.widgets.put(id, widget),
+      channelId,
+      compile: compileWidget,
+      parseManifest,
+    });
+  };
+
   registerIpc({
     ipc: ipcMain,
     shell,
@@ -133,6 +147,9 @@ async function bootstrap(): Promise<void> {
     onWidgetConfigSaved: () => {
       runtimeApp.reseedDemo();
     },
+    rebindWidgets: (channelId) => {
+      precompile(channelId);
+    },
   });
   await runtimeApp.start();
 
@@ -140,16 +157,7 @@ async function bootstrap(): Promise<void> {
   // id by now, so widgets get a real channelId (the SSE /live route rejects an
   // empty one). With no channel attached, a preview channel keeps sample events
   // flowing to the Designer preview.
-  precompileBuiltIns({
-    widgetsRoot: join(APP_ROOT, "widgets"),
-    resolve: (id, builtInDir) => sourceStore.resolve(id, builtInDir),
-    getConfig: (id) =>
-      parseWidgetInstanceConfig(runtimeApp.getSetting(widgetConfigSettingKey(id))),
-    put: (id, widget) => runtimeApp.widgets.put(id, widget),
-    channelId: runtimeApp.listChannels()[0]?.channelId ?? PREVIEW_CHANNEL,
-    compile: compileWidget,
-    parseManifest,
-  });
+  precompile(runtimeApp.listChannels()[0]?.channelId ?? PREVIEW_CHANNEL);
 
   // Persist the Designer demo data under the reserved channel: the preview and
   // its `?demo=1` URL then render real content from the SSE snapshot, with no

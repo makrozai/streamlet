@@ -194,6 +194,12 @@
   z-index: 2;
 }
 
+/* Not a design-system primitive: the empty-name fallback is widget copy. */
+.pill-name:empty::before {
+  content: "Sin datos";
+  color: var(--mk-text-dim);
+}
+
 .mk-pill-text {
   flex: 1;
   min-width: 0;

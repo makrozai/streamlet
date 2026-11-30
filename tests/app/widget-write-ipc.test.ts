@@ -39,6 +39,7 @@ interface Harness {
   writes: Array<{ id: string; files: DesignFiles }>;
   resets: string[];
   published: StreamEvent[];
+  rebounds: string[];
 }
 
 function harness(): Harness {
@@ -52,11 +53,13 @@ function harness(): Harness {
   const widgets = new Map<string, { html: string; channelId: string }>([
     ["goal-followers", { html: "<old>", channelId: "42" }],
     ["alert-follow", { html: "<old>", channelId: "42" }],
+    ["last-follower", { html: "<old>", channelId: "preview" }],
   ]);
   const settings = new Map<string, string>();
   const writes: Array<{ id: string; files: DesignFiles }> = [];
   const resets: string[] = [];
   const published: StreamEvent[] = [];
+  const rebounds: string[] = [];
 
   const runtime: ShellRuntime = {
     port: () => 8710,
@@ -105,9 +108,10 @@ function harness(): Harness {
     widgetsRoot,
     sourceStore: store,
     runtime,
+    rebindWidgets: (channelId) => rebounds.push(channelId),
   };
   registerIpc(deps);
-  return { handlers, widgets, settings, writes, resets, published };
+  return { handlers, widgets, settings, writes, resets, published, rebounds };
 }
 
 interface CallResult {
@@ -201,6 +205,22 @@ describe("widget write IPC (T5)", () => {
     const { handlers } = harness();
     expect(call(handlers, "swc:openUrl", "http://127.0.0.1:8710/w/alert-follow").ok).toBe(true);
     expect(call(handlers, "swc:openUrl", "https://example.com/evil").ok).toBe(false);
+  });
+
+  it("re-binds the widgets when a channel attaches", async () => {
+    const { handlers, rebounds } = harness();
+    const handler = handlers.get("swc:addChannel");
+    expect(handler).toBeTypeOf("function");
+    const res = (await (handler as IpcHandler)({}, "makrozai")) as { ok: boolean };
+    expect(res.ok).toBe(true);
+    expect(rebounds).toEqual(["42"]);
+  });
+
+  it("moves a demo-pinned widget to the live channel on save", () => {
+    const { handlers, published } = harness();
+    const res = call(handlers, "swc:simulateWidget", "last-follower");
+    expect(res.ok).toBe(true);
+    expect(published.map((e) => e.channelId).sort()).toEqual(["42", "preview"]);
   });
 
   it("publishes counter seeds for a goal widget", () => {

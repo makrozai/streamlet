@@ -119,6 +119,8 @@ export interface ShellIpcDeps {
   credentialsError?: string;
   /** Called after a widget instance config is saved (demo data refresh). */
   onWidgetConfigSaved?: () => void;
+  /** Recompiles every built-in widget against a channel (hot channel attach). */
+  rebindWidgets?: (channelId: string) => void;
 }
 
 export interface PreventableEvent {
@@ -165,12 +167,19 @@ function messageOf(error: unknown): string {
 export function registerIpc(deps: ShellIpcDeps): void {
   const { ipc, shell, dialog, widgetsRoot, runtime } = deps;
 
-  /** A non-empty channel for a widget: its stored one, else the first, else preview. */
+  /**
+   * A non-empty channel for a widget: its real stored one, else the live
+   * channel (a widget still pinned to the demo channel follows a newly
+   * attached one), else preview.
+   */
   const currentChannelId = (stored: { channelId?: string } | undefined): string => {
+    const live = runtime.listChannels()[0]?.channelId;
     if (stored && typeof stored.channelId === "string" && stored.channelId !== "") {
+      if (stored.channelId !== PREVIEW_CHANNEL) return stored.channelId;
+      if (live !== undefined && live !== "") return live;
       return stored.channelId;
     }
-    return runtime.listChannels()[0]?.channelId ?? PREVIEW_CHANNEL;
+    return live ?? PREVIEW_CHANNEL;
   };
 
   ipc.handle("swc:getState", () => ({
@@ -215,6 +224,10 @@ export function registerIpc(deps: ShellIpcDeps): void {
     } catch (error) {
       return { ok: false, message: messageOf(error) };
     }
+    // Bind the widgets to the channel that just resolved its numeric id; the
+    // OBS URLs stay the same but start carrying real data immediately.
+    const live = runtime.listChannels()[0]?.channelId;
+    if (live !== undefined && live !== "") deps.rebindWidgets?.(live);
     return { ok: true };
   });
 
