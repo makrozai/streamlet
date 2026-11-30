@@ -11,6 +11,7 @@ import {
   type ShellRuntime,
 } from "../../electron/shell-ipc.js";
 import type { KickAuthorizationFlow } from "../../src/auth/kick-oauth.js";
+import type { AccountProfile } from "../../src/app/account-profile.js";
 import { CHANNELS_SETTINGS_KEY } from "../../src/ui/wizard.js";
 
 /* LIFO teardown (Windows EPERM: release in reverse acquisition order). */
@@ -27,18 +28,21 @@ function tempDir(): string {
 
 const INTERNAL_AUTHORIZE_URL = "https://id.kick.com/oauth/authorize?state=test-state&client_id=app";
 
-function fakeFlow(): KickAuthorizationFlow {
+function fakeFlow(tokens?: Promise<never>): KickAuthorizationFlow {
   return {
     authorizeUrl: INTERNAL_AUTHORIZE_URL,
     redirectUri: "http://127.0.0.1:8712/callback",
     state: "test-state",
     codeVerifier: "verifier",
-    tokens: new Promise<never>(() => {}),
+    tokens: tokens ?? new Promise<never>(() => {}),
     cancel: () => {},
   };
 }
 
-function fakeRuntime(): ShellRuntime & {
+function fakeRuntime(
+  profile?: AccountProfile,
+  flowTokens?: Promise<never>,
+): ShellRuntime & {
   settings: Map<string, string>;
   calls: { addChannel: string[]; stop: number };
 } {
@@ -57,9 +61,9 @@ function fakeRuntime(): ShellRuntime & {
       calls.addChannel.push(slug);
     },
     accountState: () => ({ enabled: true, label: "Connect account", hint: "" }),
-    accountProfile: () => ({ connected: false, platform: "kick" }),
-    refreshAccountProfile: async () => ({ connected: false, platform: "kick" }),
-    beginAccountFlow: () => fakeFlow(),
+    accountProfile: () => profile ?? { connected: false, platform: "kick" },
+    refreshAccountProfile: async () => profile ?? { connected: false, platform: "kick" },
+    beginAccountFlow: () => fakeFlow(flowTokens),
     setKeywordRules: () => {},
     widgets: {
       get: () => undefined,
@@ -81,11 +85,11 @@ interface Harness {
   widgetsRoot: string;
 }
 
-function harness(): Harness {
+function harness(profile?: AccountProfile, flowTokens?: Promise<never>): Harness {
   const handlers = new Map<string, IpcHandler>();
   const opened: string[] = [];
   const windows: string[] = [];
-  const runtime = fakeRuntime();
+  const runtime = fakeRuntime(profile, flowTokens);
   const widgetsRoot = tempDir();
   const deps: ShellIpcDeps = {
     ipc: {
@@ -141,6 +145,28 @@ describe("shell IPC guardrails", () => {
     };
     expect(result.ok).toBe(true);
     expect(result.account.connected).toBe(false);
+  });
+
+  it("attaches the linked account's channel once the flow completes", async () => {
+    let finish: (value: never) => void = () => {};
+    const tokens = new Promise<never>((resolve) => {
+      finish = resolve;
+    });
+    const { handlers, runtime } = harness(
+      {
+        connected: true,
+        platform: "kick",
+        user: { name: "makrozai" },
+        channel: { slug: "makrozai", live: false },
+      },
+      tokens,
+    );
+
+    await call(handlers, "swc:beginConnect");
+    finish(undefined as never);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(runtime.calls.addChannel).toContain("makrozai");
   });
 
   it("swc:beginConnect ignores hostile args and opens only the internally generated Kick URL", async () => {
