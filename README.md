@@ -32,12 +32,22 @@ npm start          # builds to dist/ (prestart) and launches the Electron app
 
 The app boots from the emitted graph in `dist/` and opens the desktop shell.
 The first screen adds a channel by **URL or `@handle`** (for example
-`https://kick.com/makrozai` or `@makrozai`) — no login required.
+`https://kick.com/makrozai` or `@makrozai`) - no login required. When a Kick
+account is linked, its own channel is attached automatically and the manual
+field is hidden, so the same channel is never entered twice.
+
+Every launch mode (development and the packaged app) uses one data folder:
+`%APPDATA%\stream-widgets-connector`. A one-time migration moves an older
+development folder (`%APPDATA%\Electron`) into it, keeping a `.bak` copy of any
+database it replaces; a fresh install has nothing to migrate.
 
 ## Connect your Kick account (optional)
 
-Connecting the account is only needed for the official Kicks leaderboard and
-the channel rewards catalog. Public widgets work without it.
+Connecting the account is only needed for the official Kicks leaderboard, the
+channel rewards catalog and the account identity in the topbar. Public widgets
+work without it. Once linked, the app reads the account's own Kick channel
+(`GET /public/v1/channels`) and attaches it, so the channel list is not asked
+twice.
 
 1. Create a Kick developer app (owner/product registration) with:
    - **Redirect URI:** `http://localhost:8710/oauth/callback` (exact match)
@@ -68,8 +78,15 @@ your machine. The local server binds to `127.0.0.1` only.
 2. In OBS: **Sources → + → Browser**, paste the URL, set the width/height to
    the design's size (shown in the app), and enable **Shutdown source when not
    visible** / **Refresh browser when scene becomes active** as you prefer.
-3. The widget updates live — no page reloads — and renders the last-known
+3. The widget updates live - no page reloads - and renders the last-known
    state instantly whenever OBS reloads the source.
+
+The "last follower / subscriber / donor" pills show the **newest captured
+event of that type across the whole local history** (not just the current
+session). Kick's public API does not expose a follower list, so events from
+before the app first ran cannot be backfilled; the pill says "Sin datos" until
+the first captured event. OBS sources never keep a stale document: widget
+responses are served with `Cache-Control: no-store`.
 
 See [`docs/import-guide.md`](docs/import-guide.md) for building your own
 design, the `swc:` tokens, text slots and goal configuration.

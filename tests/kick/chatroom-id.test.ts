@@ -69,6 +69,24 @@ describe("resolveChannelIds", () => {
     expect(calls).toEqual([V2_URL]);
   });
 
+  it("keeps the public profile (avatar, name, live) for the topbar", async () => {
+    const { fetchImpl } = fakeFetch({
+      [V2_URL]: async () =>
+        jsonResponse({
+          ...v2ChannelResponse,
+          user: { username: "LunaNeko", profile_pic: "https://cdn.example/luna.png" },
+          livestream: { is_live: true, viewer_count: 321 },
+        }),
+    });
+
+    const ids = await resolveChannelIds("lunaneko", { fetchImpl });
+
+    expect(ids.avatarUrl).toBe("https://cdn.example/luna.png");
+    expect(ids.displayName).toBe("LunaNeko");
+    expect(ids.live).toBe(true);
+    expect(ids.viewers).toBe(321);
+  });
+
   it("parses followers_count when it arrives as a numeric string", async () => {
     const { fetchImpl } = fakeFetch({
       [V2_URL]: async () => jsonResponse(v2ChannelResponseStringFollowers),

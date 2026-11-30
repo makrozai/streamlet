@@ -26,7 +26,7 @@ import { dirname, join } from "node:path";
 import type { BusTimers } from "../bus/sse-bus.js";
 import { SseBus } from "../bus/sse-bus.js";
 import type { Platform, StreamEvent } from "../domain/events.js";
-import type { FetchLike, IdCache } from "../kick/chatroom-id.js";
+import type { FetchLike, HttpResponseLike, IdCache } from "../kick/chatroom-id.js";
 import { KickConnector, type EventSink, type TransportFactory } from "../kick/connector.js";
 import { KickPoller } from "../kick/polling.js";
 import { SessionTracker } from "../kick/session-manager.js";
@@ -49,6 +49,11 @@ import {
 } from "../ui/wizard.js";
 import { createGoalConfigResolver, parseWidgetInstanceConfig, widgetConfigSettingKey } from "../ui/widget-config.js";
 import { widgetIdForType } from "../catalog/widget-ids.js";
+import {
+  DISCONNECTED_ACCOUNT,
+  parseAccountProfile,
+  type AccountProfile,
+} from "./account-profile.js";
 import type { KickAuthorizationFlow } from "../auth/kick-oauth.js";
 import { createAccountAuth, type AccountAuth, type KickAccountOptions } from "./account-auth.js";
 import { FileWidgetStore, bridgeInjector } from "./widget-store.js";
@@ -96,7 +101,20 @@ export interface AppChannelInfo {
   slug: string;
   /** Numeric Kick channel id once resolved. */
   channelId?: string;
+  /** Public avatar URL (`user.profile_pic`) when the payload carried one. */
+  avatarUrl?: string;
+  /** Public display name (`user.username`) when the payload carried one. */
+  displayName?: string;
+  /** Platform the channel belongs to (Kick-only today). */
+  platform?: "kick";
+  /** Live state: poller counters win over the attach-time payload. */
+  live?: boolean;
+  /** Current viewers when known. */
+  viewers?: number;
 }
+
+/** Identity of the linked account (and its channel) for the topbar. */
+export type { AccountProfile } from "./account-profile.js";
 
 export interface App {
   readonly store: EventStore;
@@ -119,6 +137,10 @@ export interface App {
   addChannel(slug: string, credentials?: KickCredentials): Promise<void>;
   /** Account action state for the wizard (credentials/connected aware). */
   accountState(): AccountConnectionState;
+  /** Cached linked-account identity (refreshed by `refreshAccountProfile`). */
+  accountProfile(): AccountProfile;
+  /** Fetches the linked account's user + channel with its token. */
+  refreshAccountProfile(): Promise<AccountProfile>;
   /** Starts the OAuth connect flow; returns the pending flow (authorize URL). */
   beginAccountFlow(): KickAuthorizationFlow;
   /** Replaces the keyword rules (settings `keyword.rules` semantics). */
@@ -189,6 +211,53 @@ export function createApp(options: CreateAppOptions): App {
     });
     accountAuth.mountCallback(server.server);
   }
+
+  // 2c. Linked-account identity (S4/S5): the user token reads its own user and
+  //     channel. Cached so `getState` stays synchronous; refreshed on demand
+  //     (after connecting and on the UI's periodic tick).
+  const ACCOUNT_USERS_URL = "https://api.kick.com/public/v1/users";
+  const ACCOUNT_CHANNELS_URL = "https://api.kick.com/public/v1/channels";
+  let accountProfileCache: AccountProfile = {
+    ...DISCONNECTED_ACCOUNT,
+    connected: accountAuth?.isConnected() ?? false,
+  };
+
+  const fetchJson = async (url: string, token: string): Promise<unknown> => {
+    const doFetch =
+      options.fetchImpl ??
+      ((target: string, init?: unknown) =>
+        fetch(target, init as RequestInit) as unknown as Promise<HttpResponseLike>);
+    const response = await doFetch(url, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  };
+
+  const refreshAccountProfile = async (): Promise<AccountProfile> => {
+    if (accountAuth === undefined || !accountAuth.isConnected()) {
+      accountProfileCache = DISCONNECTED_ACCOUNT;
+      return accountProfileCache;
+    }
+    const token = await accountAuth.getAccessToken();
+    if (token === undefined) {
+      accountProfileCache = DISCONNECTED_ACCOUNT;
+      return accountProfileCache;
+    }
+    try {
+      const [users, channels] = await Promise.all([
+        fetchJson(ACCOUNT_USERS_URL, token),
+        fetchJson(ACCOUNT_CHANNELS_URL, token),
+      ]);
+      accountProfileCache = parseAccountProfile(users, channels);
+    } catch (error) {
+      report(error);
+      // Keep the last good identity; the account stays connected.
+      accountProfileCache = { ...accountProfileCache, connected: true };
+    }
+    return accountProfileCache;
+  };
 
   // 3. The shared sink: session-aware persist (the store's session helpers via
   //    SessionTracker) + bus publish (createEventSink semantics), then the
@@ -321,8 +390,29 @@ export function createApp(options: CreateAppOptions): App {
       }),
     listChannels: () =>
       [...wirings.values()].map((wiring) => {
-        const channelId = wiring.connector.ids?.channelId;
-        return channelId !== undefined ? { slug: wiring.slug, channelId } : { slug: wiring.slug };
+        const ids = wiring.connector.ids;
+        if (ids === undefined) return { slug: wiring.slug };
+        const channelId = ids.channelId;
+        if (channelId === undefined) return { slug: wiring.slug };
+        // Live/viewer values come from the persisted counters (the poller keeps
+        // them current) and fall back to the attach-time payload.
+        const counters = bus.snapshot(channelId).counters;
+        const liveCounter = counters["stream_is_live"];
+        const viewersCounter = counters["viewers"];
+        return {
+          slug: wiring.slug,
+          channelId,
+          platform: "kick" as const,
+          ...(ids.avatarUrl !== undefined ? { avatarUrl: ids.avatarUrl } : {}),
+          ...(ids.displayName !== undefined ? { displayName: ids.displayName } : {}),
+          live:
+            typeof liveCounter === "boolean" ? liveCounter : (ids.live ?? false),
+          ...(typeof viewersCounter === "number"
+            ? { viewers: viewersCounter }
+            : ids.viewers !== undefined
+              ? { viewers: ids.viewers }
+              : {}),
+        };
       }),
     async addChannel(slug, credentials) {
       const wiring = attach(slug, credentials);
@@ -333,6 +423,8 @@ export function createApp(options: CreateAppOptions): App {
         hasCredentials: accountAuth !== undefined,
         connected: accountAuth?.isConnected() ?? false,
       }),
+    accountProfile: () => accountProfileCache,
+    refreshAccountProfile,
     beginAccountFlow() {
       if (accountAuth === undefined) {
         throw new Error(

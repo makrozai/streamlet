@@ -48,12 +48,16 @@ body {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 0 16px 0 18px;
-  padding-right: 150px; /* native window controls overlay */
+  padding: 0 0 0 18px;
   border-bottom: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.02);
+  /* Full-width gradient: the window controls sit on it, so no solid block. */
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0) 72%),
+    linear-gradient(95deg, #1c0d2e 0%, #140922 42%, #0c0416 100%);
   -webkit-app-region: drag;
   user-select: none;
+  position: relative;
+  z-index: 5;
 }
 .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .brand-mark {
@@ -72,11 +76,51 @@ body {
 .lamp { width: 9px; height: 9px; border-radius: 50%; background: #8a7f6b; flex: none; }
 .lamp[data-state="live"] { background: var(--signal); box-shadow: 0 0 0 3px rgba(83, 252, 24, 0.16), 0 0 10px rgba(83, 252, 24, 0.6); }
 .lamp[data-state="error"] { background: var(--danger); }
-.avatar {
-  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
-  background: linear-gradient(145deg, var(--accent-2), var(--deep)); color: var(--text);
-  font-size: 12px; font-weight: 600; flex: none; -webkit-app-region: no-drag;
+
+/* Identity: avatar + name + platform + live state. */
+.identity {
+  display: flex; align-items: center; gap: 10px; min-width: 0; padding: 5px 12px 5px 6px;
+  border-radius: 999px; background: rgba(255, 250, 202, 0.05);
+  border: 1px solid rgba(255, 250, 202, 0.08); -webkit-app-region: no-drag;
 }
+.identity[hidden] { display: none; }
+.identity-avatar {
+  position: relative; width: 32px; height: 32px; border-radius: 50%; flex: none;
+  display: grid; place-items: center; overflow: hidden; font-size: 11px; font-weight: 700;
+  color: var(--text); background: linear-gradient(145deg, var(--accent-2), var(--deep));
+}
+.identity-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.identity-avatar img[hidden] { display: none; }
+.identity-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; line-height: 1.15; }
+.identity-name { font-size: 12.5px; font-weight: 600; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.identity-meta { display: flex; align-items: center; gap: 6px; }
+.platform-badge {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600;
+  color: #0c0416; background: var(--signal); border-radius: 999px; padding: 1px 7px 1px 4px;
+  line-height: 1.5;
+}
+.platform-mark { width: 12px; height: 12px; color: #0c0416; }
+.platform-badge[data-platform="twitch"] { background: #a970ff; }
+.platform-badge[data-platform="youtube"] { background: #ff4d4d; }
+.live-pill {
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 1px 7px; border-radius: 999px; color: var(--text-muted);
+  background: rgba(255, 250, 202, 0.08);
+}
+.live-pill[data-live="live"] { color: #0c0416; background: var(--signal); }
+
+/* Frameless window controls drawn over the same gradient. */
+.win-controls {
+  display: flex; align-self: stretch; -webkit-app-region: no-drag; margin-left: 2px;
+}
+.win-btn {
+  width: 46px; height: 100%; border: 0; background: transparent; color: rgba(255, 250, 202, 0.72);
+  display: grid; place-items: center; cursor: default; transition: background 0.12s, color 0.12s;
+}
+.win-btn svg { width: 12px; height: 12px; }
+.win-btn:hover { background: rgba(255, 250, 202, 0.1); color: var(--text); }
+.win-btn:active { background: rgba(255, 250, 202, 0.16); }
+.win-btn.win-close:hover { background: #e5484d; color: #fff; }
 
 /* ── shell ───────────────────────────────────────────────────── */
 .shell { flex: 1; min-height: 0; display: grid; grid-template-columns: 74px 1fr; }
@@ -148,6 +192,15 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .list .slug { font-weight: 600; }
 .list .meta { color: var(--text-muted); font-size: 12px; }
 .panel { padding: 18px; border-radius: 14px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); max-width: 760px; }
+.account-card { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; }
+.account-main { display: flex; align-items: center; gap: 13px; min-width: 0; flex: 1 1 260px; }
+.account-avatar { width: 46px; height: 46px; font-size: 15px; }
+.account-copy { min-width: 0; }
+.account-name { font-size: 15px; font-weight: 600; }
+.account-meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.account-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.account-card .hint { flex-basis: 100%; margin: 0; }
+.account-card .btn[hidden] { display: none; }
 .empty { color: var(--text-muted); font-size: 13px; padding: 14px 0; }
 .empty[hidden] { display: none; }
 

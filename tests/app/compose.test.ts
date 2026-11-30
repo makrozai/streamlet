@@ -288,7 +288,9 @@ describe("app composition", () => {
     await app.start();
     await app.addChannel("LunaNeko"); // the wizard's slug normalization is reused here
 
-    expect(app.listChannels()).toEqual([{ slug: "lunaneko", channelId: "42" }]);
+    expect(app.listChannels()).toEqual([
+      { slug: "lunaneko", channelId: "42", platform: "kick", live: true, viewers: 17 },
+    ]);
     expect(transport.calls.connect).toBe(1);
   });
 });

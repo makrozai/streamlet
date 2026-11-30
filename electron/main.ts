@@ -23,7 +23,8 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { createApp, type App } from "../src/app/compose.js";
 import type { KickAccountOptions } from "../src/app/account-auth.js";
 import { loadKickCredentials, resolveCredentialConfigPath } from "../src/app/credentials.js";
-import { precompileBuiltIns, PREVIEW_CHANNEL } from "../src/app/precompile.js";import { DEFAULT_TOKENS_FILENAME } from "../src/auth/token-store.js";
+import { precompileBuiltIns, PREVIEW_CHANNEL } from "../src/app/precompile.js";
+import { DEFAULT_TOKENS_FILENAME } from "../src/auth/token-store.js";
 import { compileWidget } from "../src/compiler/compile.js";
 import { parseManifest } from "../src/compiler/manifest.js";
 import { DesignSourceStore } from "../src/store/design-source-store.js";
@@ -34,6 +35,7 @@ import {
 } from "../src/ui/widget-config.js";
 import { createBeforeQuitHandler, registerIpc } from "./shell-ipc.js";
 import { isSmokeMode, runSmokeExit, runStartup } from "./startup.js";
+import { migrateUserData } from "./user-data.js";
 
 /** The directory holding package.json / widgets / config (see the header). */
 function findAppRoot(startDir: string): string {
@@ -49,7 +51,27 @@ function findAppRoot(startDir: string): string {
 
 const APP_ROOT = findAppRoot(dirname(fileURLToPath(import.meta.url)));
 
+// One data root (S1): a script launch (`npm start`) defaults to the "Electron"
+// userData folder while a packaged build uses the app name. Point every launch
+// at the same folder and migrate the legacy dev data once (with a backup).
+const dataRoot = migrateUserData({ appDataRoot: app.getPath("appData") });
+app.setPath("userData", dataRoot.targetDir);
+
+// Single writer: the app owns one database; a second instance focuses the
+// first instead of opening a concurrent writer. Smoke runs are exempt so the
+// packaged verification can boot while a dev instance is open.
+const hasSingleInstance = isSmokeMode(process.argv, process.env) || app.requestSingleInstanceLock();
+if (!hasSingleInstance) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    mainWindow?.show();
+    mainWindow?.focus();
+  });
+}
+
 let runtime: App | undefined;
+let mainWindow: BrowserWindow | undefined;
 
 function createWindow(): void {
   const window = new BrowserWindow({
@@ -60,8 +82,9 @@ function createWindow(): void {
     title: "Stream Widgets Connector",
     icon: join(APP_ROOT, "dist", "src", "ui", "assets", "logo.png"),
     backgroundColor: "#0c0416",
-    titleBarStyle: "hidden",
-    titleBarOverlay: { color: "#0c0416", symbolColor: "#fffaca", height: 56 },
+    // The renderer draws the window controls so the topbar gradient runs
+    // edge to edge (S2). Frameless windows keep native resize/snap on Windows.
+    frame: false,
     webPreferences: {
       preload: fileURLToPath(new URL("./preload.cjs", import.meta.url)),
       contextIsolation: true,
@@ -69,10 +92,20 @@ function createWindow(): void {
       sandbox: true,
     },
   });
+  mainWindow = window;
+  window.on("closed", () => {
+    mainWindow = undefined;
+  });
+  const sendState = (): void => {
+    if (!window.isDestroyed()) window.webContents.send("swc:window-state", window.isMaximized());
+  };
+  window.on("maximize", sendState);
+  window.on("unmaximize", sendState);
   void window.loadFile(fileURLToPath(new URL("../src/ui/index.html", import.meta.url)));
 }
 
 async function bootstrap(): Promise<void> {
+  if (!hasSingleInstance) return;
   await app.whenReady();
 
   // Product-owned Kick app credentials (gitignored config; loaded at runtime,
@@ -150,8 +183,37 @@ async function bootstrap(): Promise<void> {
     rebindWidgets: (channelId) => {
       precompile(channelId);
     },
+    windowControls: {
+      minimize: () => mainWindow?.minimize(),
+      toggleMaximize: () => {
+        if (mainWindow === undefined) return;
+        if (mainWindow.isMaximized()) mainWindow.unmaximize();
+        else mainWindow.maximize();
+      },
+      close: () => mainWindow?.close(),
+      isMaximized: () => mainWindow?.isMaximized() ?? false,
+    },
+    onStateChanged: () => {
+      mainWindow?.webContents.send("swc:state-changed");
+    },
   });
   await runtimeApp.start();
+
+  // Linked account (S4): its own channel is the source of truth, so the wizard
+  // does not ask for the slug twice. A persisted channel boots immediately;
+  // the identity still refreshes in the background for the topbar.
+  if (runtimeApp.listChannels().length === 0) {
+    const profile = await runtimeApp.refreshAccountProfile();
+    if (profile.channel !== undefined) {
+      try {
+        await runtimeApp.addChannel(profile.channel.slug);
+      } catch {
+        // The manual slug path stays available when the account attach fails.
+      }
+    }
+  } else {
+    void runtimeApp.refreshAccountProfile();
+  }
 
   // Precompile AFTER start: the connectors have resolved each channel's numeric
   // id by now, so widgets get a real channelId (the SSE /live route rejects an

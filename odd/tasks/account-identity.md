@@ -1,0 +1,104 @@
+# Account, identity and data root
+
+Objective: one data root for dev + installed app, a seamless topbar with real
+identity (avatar, channel, platform, live state), and the channel derived from
+the linked Kick account instead of being typed twice.
+
+Branch: `feat/kick-widget-engine`. Test runner: `npm test` (vitest). Delivery:
+local `npm start` for the owner; installer rebuilt after the change.
+
+## Specs
+
+- **S1 — One data root.** `npm start` and the packaged app must use
+  `%APPDATA%\stream-widgets-connector` (Electron's dev default is
+  `%APPDATA%\Electron`). A one-time migration moves the dev database/designs
+  into the target when the target has no channel yet and the legacy folder
+  does. A fresh install (no legacy folder) is unaffected. Single-instance lock
+  prevents two writers.
+- **S2 — Seamless topbar.** The native window controls must not paint a solid
+  block over the topbar. Draw minimize/maximize/close ourselves over the same
+  gradient, with working hover states and maximize toggle.
+- **S3 — Real identity.** The topbar shows the channel/account avatar (image,
+  initials only as fallback), the name, a platform badge (Kick), and the live
+  state (`EN VIVO` / `offline`) with viewer count when live. No hardcoded
+  `MZ`.
+- **S4 — Channel from the account.** When a Kick account is linked, the app
+  reads its channel (`GET /public/v1/channels` with the user token,
+  `channel:read`) and attaches it automatically; the manual channel field is
+  hidden/disabled. Without a linked account the manual slug field stays.
+- **S5 — Account card.** The Canales screen shows the linked account: avatar,
+  name, platform, connected state and live state; if the account exposes no
+  channel, it says so.
+- **S6 — Real channel data.** The channel avatar/live status comes from the
+  verified public channel payload at attach time and from the poller counters
+  (`stream_is_live`, `viewers`) at runtime; no fabricated data.
+
+Non-goals: Twitch/YouTube connectors (the platform badge is data-driven but only
+Kick exists), Kick follower history backfill (no public endpoint).
+
+## Tasks
+
+- **T1** Data root + migration + single instance — inline, tests for the pure
+  migration decision.
+- **T2** Channel profile fields + `getState` payload + topbar identity/live —
+  inline, tests for parsing and the payload.
+- **T3** Custom window controls over the topbar gradient — inline, renderer
+  probe for the buttons and IPC.
+- **T4** Account channel derivation, auto-attach and account card — inline,
+  tests with a stubbed fetch.
+- **T5** Docs (README) + installer rebuild.
+
+## Log
+
+- **L1:** Owner request (verbatim, 2026-11-30): "si no afecta el correcto
+  funcionamiento si la app esta instalada desde cero si unificalo, ahora veo
+  que sale sin datos lo del ultimo seguidor, y todos los pull, en otras apps si
+  hay un componente que muestra el ultimo seguidor donador o suscriptor de un
+  canal, algo como en stream elements, como hacemos para hacer un correcto
+  funcionamiento de esto? por otro lado en la configuracion de canales veo que
+  tengo que introducir mi canal de kick y tambien vincular mi cuenta de kick, si
+  es la misma data porque no sacar mi canal de kick desde mi cuenta ya vinculada
+  al app? porque veo que se muerstra como duplicado asi. arriba del app donde
+  esta el logo y a la derecha la cuenta y sirviendo y el puerto y un avatar con
+  mz, se muestra todo eso con un degradadoy para los botones de cerrar minimizar
+  etc que estan al lado se ve un color solido, podemos hacer todo igual para que
+  no se vea cortado ese degradado?. ahora porque muestra MZ asumo que es por mi
+  canal, si ya conecte una cuenta trae los datos de esa cuenta correctos,
+  muestra la imagen de perfil de la cuenta la informacion necesaria para saber
+  que se conecto correctamente, tambien puedes mostrar el logo de kick para
+  saber que la cuenta vinculada es de esa plataforma, y si se conecto con otra
+  cuenta como twitch youtube tambien saber eso. tambien ahi mismo saber si estoy
+  o no en stream."- placeholder
+- **L2 (T1):** `electron/user-data.ts` + tests. Every launch now uses
+  `<appData>/stream-widgets-connector`; a startup migration copies the legacy
+  `Electron` DB (WAL sidecars included), `tokens.json` and `designs/` when the
+  target has no channel, backing up any DB it replaces (`swc.db.bak-<ts>`);
+  fresh machines are untouched. Single-instance lock avoids two writers.
+  `main.ts` sets the path before `whenReady`. Dry-run against a copy of the real
+  folders: `replaced`, channels `["makrozai"]`, tokens migrated.
+- **L3 (T2/T3):** `KickChannelIds`/`AppChannelInfo` now carry the public
+  `avatarUrl`, `displayName`, `live` and `viewers` (v2 payload + poller
+  counters). The topbar renders the avatar image (initials only as fallback),
+  the channel name, a platform badge (Kick) and `en vivo`/`offline` with
+  viewers; the status pill shows `slug · EN VIVO · N viewers · :port`. The
+  native title-bar overlay was removed: `frame: false` + drawn minimize/
+  maximize/close buttons over a full-width topbar gradient (IPC
+  `swc:window*`, maximize glyph swaps). Probe: name/avatar/platform/live/
+  controls render with 0 console errors.
+- **L4 (T4/S5):** `account-profile.ts` (pure parse of `users` + `channels`) and
+  `App.refreshAccountProfile()` (user token, 8s cap, cached) feed
+  `getState.account` and a new `swc:refreshAccount`. `beginConnect` now waits
+  for the tokens, attaches the account's channel, recompiles the widgets and
+  nudges the renderer (`swc:state-changed`). Startup attaches the account
+  channel only when no channel is persisted (fast boot; identity refreshes in
+  the background). The account card shows avatar/name/platform/live; the manual
+  slug field and connect button hide once the account provides the channel.
+  Verified with the real token: `makrozai`, avatar URL, channel
+  `makrozai`/`3543923`/`live:false`. Probe: connected card + hidden form, 0
+  errors.
+- **L5:** Last follower/donor/subscriber stay "the newest captured event ever"
+  (no session filter). Kick exposes no follower-history endpoint (docs lack it;
+  `/api/v2/.../followers` 404; `/public/v1/channels/followers` 401), so
+  pre-install history cannot be backfilled; the pills show "Sin datos" until
+  the first captured event. README documents it.
+

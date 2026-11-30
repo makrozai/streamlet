@@ -70,6 +70,8 @@ function harness(): Harness {
     listChannels: () => [{ slug: "makrozai", channelId: "42" }],
     addChannel: async () => {},
     accountState: () => ({ enabled: false, label: "", hint: "" }),
+    accountProfile: () => ({ connected: false, platform: "kick" }),
+    refreshAccountProfile: async () => ({ connected: false, platform: "kick" }),
     beginAccountFlow: () => {
       throw new Error("unused");
     },

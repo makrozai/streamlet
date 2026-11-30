@@ -9,6 +9,7 @@ const api = window.shellApi;
 
 const state = {
   channels: [],
+  account: null,
   baseUrl: "http://localhost:8710",
   widgets: [],
   detail: null,
@@ -135,8 +136,9 @@ function switchScreen(name) {
 async function refreshChannels() {
   const info = await api.getState();
   state.channels = info.channels;
+  state.account = info.account;
   state.baseUrl = `http://localhost:${info.port}`;
-  renderAccount(info.account);
+  renderIdentity(info);
 
   const list = $("channel-list");
   list.innerHTML = "";
@@ -147,18 +149,77 @@ async function refreshChannels() {
     slug.textContent = channel.slug;
     const meta = document.createElement("span");
     meta.className = "meta";
-    meta.textContent = channel.channelId ? `id ${channel.channelId}` : "resolviendo…";
+    const bits = [];
+    if (channel.channelId) bits.push(`id ${channel.channelId}`);
+    else bits.push("resolviendo…");
+    if (channel.live === true) bits.push("en vivo");
+    meta.textContent = bits.join(" · ");
     li.append(slug, meta);
     list.append(li);
   }
   show($("channel-empty"), info.channels.length === 0);
+}
 
-  const lamp = $("lamp");
-  lamp.dataset.state = info.channels.length > 0 ? "live" : "idle";
-  $("topbar-status").textContent =
-    info.channels.length > 0
-      ? `${info.channels.map((c) => c.slug).join(", ")} · sirviendo :${info.port}`
-      : `sin canales · sirviendo :${info.port}`;
+/** First two meaningful letters of a name, for the avatar fallback. */
+function initialsOf(name) {
+  const parts = String(name ?? "").trim().split(/[\s._-]+/).filter(Boolean);
+  if (parts.length === 0) return "—";
+  const letters =
+    parts.length === 1 ? parts[0].slice(0, 2) : `${parts[0][0]}${parts[parts.length - 1][0]}`;
+  return letters.toUpperCase();
+}
+
+/** Renders one avatar box (image when available, initials otherwise). */
+function setAvatar(prefix, name, url) {
+  const initials = $(`${prefix}-initials`);
+  const image = $(`${prefix}-avatar-img`);
+  if (!initials || !image) return;
+  if (typeof url === "string" && url !== "") {
+    image.src = url;
+    image.hidden = false;
+    initials.hidden = true;
+  } else {
+    image.hidden = true;
+    initials.hidden = false;
+    initials.textContent = initialsOf(name);
+  }
+}
+
+function platformName(platform) {
+  if (platform === "twitch") return "Twitch";
+  if (platform === "youtube") return "YouTube";
+  return "Kick";
+}
+
+/** Topbar identity: avatar, name, platform and live state. */
+function renderIdentity(info) {
+  const account = info.account ?? {};
+  const channel = info.channels[0];
+  const profile = account.user ?? {};
+  const name = profile.name || channel?.displayName || channel?.slug || "Sin canal";
+  const live = channel?.live === true;
+  const platform = account.platform || channel?.platform || "kick";
+
+  $("topbar-identity").hidden = channel === undefined && account.connected !== true;
+  $("top-name").textContent = name;
+  setAvatar("top", name, profile.avatarUrl || channel?.avatarUrl);
+
+  const badge = $("top-platform");
+  badge.dataset.platform = platform;
+  $("top-platform-name").textContent = platformName(platform);
+
+  const livePill = $("top-live");
+  livePill.dataset.live = live ? "live" : "offline";
+  livePill.textContent = live ? "en vivo" : "offline";
+
+  const viewers =
+    live && typeof channel?.viewers === "number" ? ` · ${channel.viewers} viewers` : "";
+  $("topbar-status").textContent = channel
+    ? `${channel.slug} · ${live ? "EN VIVO" : "offline"}${viewers} · :${info.port}`
+    : `sin canales · sirviendo :${info.port}`;
+  $("lamp").dataset.state = live ? "live" : "idle";
+
+  renderAccount(account);
 }
 
 function initChannels() {
@@ -187,16 +248,102 @@ function initChannels() {
       return;
     }
     hint.textContent = "Terminá el inicio de sesión en la ventana que se abrió.";
-    await refreshChannels();
+    watchAccountAfterConnect();
   });
+
+  // The main process nudges the renderer after the account attaches a channel.
+  api.onStateChanged?.(() => {
+    void refreshChannels();
+    void loadWidgetList();
+  });
+
+  // Live state drifts while the app is open; refresh the identity cheaply.
+  setInterval(async () => {
+    try {
+      await api.refreshAccount();
+    } catch {
+      // Offline: the cached identity stays.
+    }
+    await refreshChannels();
+  }, 60_000);
 }
 
 function renderAccount(account) {
-  if (!account) return;
+  const connected = account?.connected === true;
+  const user = account?.user;
+  const channel = account?.channel;
+  const name = user?.name || "Sin cuenta vinculada";
+
+  $("account-name").textContent = name;
+  setAvatar("account", name, user?.avatarUrl);
+
+  const platform = $("account-platform");
+  platform.hidden = !connected;
+  if (connected) {
+    const id = account?.platform || "kick";
+    platform.dataset.platform = id;
+    $("account-platform-name").textContent = platformName(id);
+  }
+
+  const live = $("account-live");
+  live.hidden = !connected || channel === undefined;
+  live.dataset.live = channel?.live === true ? "live" : "offline";
+  live.textContent = channel?.live === true ? "en vivo" : "offline";
+
+  $("account-meta").textContent = connected
+    ? channel !== undefined
+      ? `Canal ${channel.slug} · ${channel.live === true ? "en vivo" : "offline"}`
+      : "Cuenta vinculada; Kick no expone un canal para esta cuenta."
+    : "Los datos públicos del canal ya funcionan sin login.";
+
   const btn = $("account-btn");
-  btn.disabled = !account.enabled;
-  btn.textContent = account.label;
-  $("account-hint").textContent = account.hint;
+  btn.hidden = connected;
+  btn.disabled = account?.enabled === false;
+  btn.textContent = account?.label || "Conectar cuenta";
+  $("account-hint").textContent = account?.hint || "";
+
+  // The linked account already provides the channel: do not ask twice (S4).
+  const fromAccount = connected && channel !== undefined;
+  $("add-channel-form").hidden = fromAccount;
+}
+
+/** Polls the account right after the OAuth flow, until it lands. */
+function watchAccountAfterConnect() {
+  let tries = 0;
+  const timer = setInterval(async () => {
+    tries += 1;
+    try {
+      const result = await api.refreshAccount();
+      if (result?.account?.connected === true) {
+        clearInterval(timer);
+        await refreshChannels();
+        await loadWidgetList();
+        return;
+      }
+    } catch {
+      // Keep polling; the flow reports its own failure in the browser.
+    }
+    if (tries >= 80) clearInterval(timer);
+  }, 1500);
+}
+
+function initWindowControls() {
+  if (!$("win-min") || !api.windowMinimize) return;
+  $("win-min").addEventListener("click", () => void api.windowMinimize());
+  $("win-max").addEventListener("click", () => void api.windowToggleMaximize());
+  $("win-close").addEventListener("click", () => void api.windowClose());
+
+  const glyph = (maximized) => {
+    $("win-max").innerHTML = maximized
+      ? '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 3.4h5.3v5.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><rect x="2.2" y="2.2" width="6.6" height="6.6" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>'
+      : '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="2.5" width="7" height="7" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+    $("win-max").title = maximized ? "Restaurar" : "Maximizar";
+    $("win-max").setAttribute("aria-label", maximized ? "Restaurar" : "Maximizar");
+  };
+  api.onWindowState?.(glyph);
+  void Promise.resolve(api.windowState?.())
+    .then((value) => glyph(Boolean(value?.maximized)))
+    .catch(() => {});
 }
 
 /* ── designer: widget list ────────────────────────────────────── */
@@ -842,6 +989,7 @@ async function boot() {
   initChannels();
   initWidgetDesigner();
   initSettings();
+  initWindowControls();
 
   for (const item of document.querySelectorAll(".rail-item")) {
     item.addEventListener("click", () => switchScreen(item.dataset.screen));
@@ -852,6 +1000,11 @@ async function boot() {
     await loadSettings();
     await refreshChannels();
     await loadWidgetList();
+    // The account profile resolves in the background (network); re-render the
+    // identity once it lands without blocking the window.
+    setTimeout(() => {
+      void refreshChannels();
+    }, 4000);
   } catch (error) {
     $("topbar-status").textContent = `error al cargar: ${error.message}`;
     $("lamp").dataset.state = "error";

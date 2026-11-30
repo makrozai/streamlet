@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld("shellApi", {
   getState: () => ipcRenderer.invoke("swc:getState"),
   addChannel: (slug) => ipcRenderer.invoke("swc:addChannel", slug),
   beginConnect: () => ipcRenderer.invoke("swc:beginConnect"),
+  refreshAccount: () => ipcRenderer.invoke("swc:refreshAccount"),
   widgetTypes: () => ipcRenderer.invoke("swc:widgetTypes"),
   guide: (typeId) => ipcRenderer.invoke("swc:guide", typeId),
   pickDesignFolder: () => ipcRenderer.invoke("swc:pickDesignFolder"),
@@ -25,5 +26,19 @@ contextBridge.exposeInMainWorld("shellApi", {
   widgetConfig: (widgetId, goalTarget) => ipcRenderer.invoke("swc:widgetConfig", widgetId, goalTarget),
   saveWidgetConfig: (payload) => ipcRenderer.invoke("swc:saveWidgetConfig", payload),
   openUrl: (url) => ipcRenderer.invoke("swc:openUrl", url),
+  windowMinimize: () => ipcRenderer.invoke("swc:windowMinimize"),
+  windowToggleMaximize: () => ipcRenderer.invoke("swc:windowToggleMaximize"),
+  windowClose: () => ipcRenderer.invoke("swc:windowClose"),
+  windowState: () => ipcRenderer.invoke("swc:windowState"),
+  onWindowState: (callback) => {
+    const listener = (_event, maximized) => callback(Boolean(maximized));
+    ipcRenderer.on("swc:window-state", listener);
+    return () => ipcRenderer.removeListener("swc:window-state", listener);
+  },
+  onStateChanged: (callback) => {
+    const listener = () => callback();
+    ipcRenderer.on("swc:state-changed", listener);
+    return () => ipcRenderer.removeListener("swc:state-changed", listener);
+  },
   saveSettings: (payload) => ipcRenderer.invoke("swc:saveSettings", payload),
 });

@@ -57,6 +57,8 @@ function fakeRuntime(): ShellRuntime & {
       calls.addChannel.push(slug);
     },
     accountState: () => ({ enabled: true, label: "Connect account", hint: "" }),
+    accountProfile: () => ({ connected: false, platform: "kick" }),
+    refreshAccountProfile: async () => ({ connected: false, platform: "kick" }),
     beginAccountFlow: () => fakeFlow(),
     setKeywordRules: () => {},
     widgets: {
@@ -74,6 +76,7 @@ function fakeRuntime(): ShellRuntime & {
 interface Harness {
   handlers: Map<string, IpcHandler>;
   opened: string[];
+  windows: string[];
   runtime: ReturnType<typeof fakeRuntime>;
   widgetsRoot: string;
 }
@@ -81,6 +84,7 @@ interface Harness {
 function harness(): Harness {
   const handlers = new Map<string, IpcHandler>();
   const opened: string[] = [];
+  const windows: string[] = [];
   const runtime = fakeRuntime();
   const widgetsRoot = tempDir();
   const deps: ShellIpcDeps = {
@@ -100,9 +104,15 @@ function harness(): Harness {
     },
     widgetsRoot,
     runtime,
+    windowControls: {
+      minimize: () => windows.push("minimize"),
+      toggleMaximize: () => windows.push("maximize"),
+      close: () => windows.push("close"),
+      isMaximized: () => false,
+    },
   };
   registerIpc(deps);
-  return { handlers, opened, runtime, widgetsRoot };
+  return { handlers, opened, windows, runtime, widgetsRoot };
 }
 
 function call(handlers: Map<string, IpcHandler>, channel: string, ...args: unknown[]): unknown {
@@ -112,6 +122,27 @@ function call(handlers: Map<string, IpcHandler>, channel: string, ...args: unkno
 }
 
 describe("shell IPC guardrails", () => {
+  it("drives the frameless window controls", () => {
+    const { handlers, windows } = harness();
+
+    call(handlers, "swc:windowMinimize");
+    call(handlers, "swc:windowToggleMaximize");
+    call(handlers, "swc:windowClose");
+
+    expect(windows).toEqual(["minimize", "maximize", "close"]);
+    expect(call(handlers, "swc:windowState")).toEqual({ maximized: false });
+  });
+
+  it("returns the cached account identity on refresh", async () => {
+    const { handlers } = harness();
+    const result = (await call(handlers, "swc:refreshAccount")) as {
+      ok: boolean;
+      account: { connected: boolean };
+    };
+    expect(result.ok).toBe(true);
+    expect(result.account.connected).toBe(false);
+  });
+
   it("swc:beginConnect ignores hostile args and opens only the internally generated Kick URL", async () => {
     const { handlers, opened } = harness();
     const result = (await call(

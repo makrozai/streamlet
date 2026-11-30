@@ -24,6 +24,14 @@ export interface KickChannelIds {
   chatroomId: string;
   /** Follower total when the source carried one (string or number upstream). */
   followersCount?: number;
+  /** Public avatar URL (`user.profile_pic`), when present. */
+  avatarUrl?: string;
+  /** Public display name (`user.username`), when present. */
+  displayName?: string;
+  /** Live state from the channel payload (`livestream.is_live`). */
+  live?: boolean;
+  /** Viewer count from the channel payload, when live. */
+  viewers?: number;
 }
 
 /** Map-like cache: slug -> resolved ids. A `Map<string, KickChannelIds>` fits. */
@@ -130,6 +138,19 @@ function extractIds(
   const ids: KickChannelIds = { channelId, chatroomId };
   const followersCount = asCount(body["followers_count"] ?? body["followersCount"]);
   if (followersCount !== undefined) ids.followersCount = followersCount;
+
+  const user = isRecord(body["user"]) ? body["user"] : undefined;
+  const avatar = user?.["profile_pic"];
+  if (typeof avatar === "string" && avatar !== "") ids.avatarUrl = avatar;
+  const displayName = user?.["username"] ?? user?.["name"];
+  if (typeof displayName === "string" && displayName !== "") ids.displayName = displayName;
+
+  const stream = isRecord(body["livestream"]) ? body["livestream"] : undefined;
+  if (stream !== undefined) {
+    ids.live = stream["is_live"] === true;
+    const viewers = asCount(stream["viewer_count"]);
+    if (viewers !== undefined) ids.viewers = viewers;
+  }
   return { ids };
 }
 

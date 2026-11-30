@@ -18,7 +18,7 @@
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
-import type { App } from "../src/app/compose.js";
+import type { AccountProfile, App } from "../src/app/compose.js";
 import { DEFAULT_WIDGET_PORT } from "../src/app/compose.js";
 import type { KickAuthorizationFlow } from "../src/auth/kick-oauth.js";
 import { builtInPackageFor, widgetIdForType, widgetTypeForId } from "../src/catalog/widget-ids.js";
@@ -95,6 +95,10 @@ export interface ShellRuntime {
   listChannels(): { slug: string; channelId?: string }[];
   addChannel(slug: string): Promise<void>;
   accountState(): AccountConnectionState;
+  /** Cached linked-account identity (topbar/account card). */
+  accountProfile(): AccountProfile;
+  /** Refreshes the linked-account identity with its token. */
+  refreshAccountProfile(): Promise<AccountProfile>;
   beginAccountFlow(): KickAuthorizationFlow;
   setKeywordRules(rules: KeywordRulesInput): void;
   widgets: WidgetRegistry;
@@ -121,6 +125,15 @@ export interface ShellIpcDeps {
   onWidgetConfigSaved?: () => void;
   /** Recompiles every built-in widget against a channel (hot channel attach). */
   rebindWidgets?: (channelId: string) => void;
+  /** Frameless-window controls drawn by the renderer (S2). */
+  windowControls?: {
+    minimize(): void;
+    toggleMaximize(): void;
+    close(): void;
+    isMaximized(): boolean;
+  };
+  /** Pushes a "state changed" nudge to the renderer (account attached). */
+  onStateChanged?: () => void;
 }
 
 export interface PreventableEvent {
@@ -185,10 +198,12 @@ export function registerIpc(deps: ShellIpcDeps): void {
   ipc.handle("swc:getState", () => ({
     port: runtime.port() ?? DEFAULT_WIDGET_PORT,
     channels: runtime.listChannels(),
-    account:
-      deps.credentialsError !== undefined
+    account: {
+      ...(deps.credentialsError !== undefined
         ? accountConnectionState({ hasCredentials: false, hint: deps.credentialsError })
-        : runtime.accountState(),
+        : runtime.accountState()),
+      ...runtime.accountProfile(),
+    },
     settings: {
       goals: {
         followers: runtime.getSetting("goal.followers.target") ?? "",
@@ -201,9 +216,27 @@ export function registerIpc(deps: ShellIpcDeps): void {
     widgets: runtime.widgets.list(),
   }));
 
+  ipc.handle("swc:windowMinimize", () => {
+    deps.windowControls?.minimize();
+    return { ok: true };
+  });
+
+  ipc.handle("swc:windowToggleMaximize", () => {
+    deps.windowControls?.toggleMaximize();
+    return { ok: true, maximized: deps.windowControls?.isMaximized() ?? false };
+  });
+
+  ipc.handle("swc:windowClose", () => {
+    deps.windowControls?.close();
+    return { ok: true };
+  });
+
+  ipc.handle("swc:windowState", () => ({
+    maximized: deps.windowControls?.isMaximized() ?? false,
+  }));
+
   /** Opens a widget URL in the default browser (loopback URLs only). */
-  ipc.handle("swc:openUrl", (_event, rawUrl) => {
-    const url = String(rawUrl ?? "");
+  ipc.handle("swc:openUrl", (_event, rawUrl) => {    const url = String(rawUrl ?? "");
     if (!/^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\//.test(url)) {
       return { ok: false, message: "Solo se abren URLs locales del widget." };
     }
@@ -233,12 +266,37 @@ export function registerIpc(deps: ShellIpcDeps): void {
 
   ipc.handle("swc:widgetTypes", () => widgetTypeOptions());
 
+  ipc.handle("swc:refreshAccount", async () => {
+    const profile = await runtime.refreshAccountProfile();
+    return { ok: true, account: { ...runtime.accountState(), ...profile } };
+  });
+
   ipc.handle("swc:beginConnect", (_event, ..._hostile) => {
     try {
       // Renderer args are ignored by design: the authorize URL is generated
       // here (PKCE flow) and is the only URL the shell ever opens.
       const flow = runtime.beginAccountFlow();
       void shell.openExternal(flow.authorizeUrl);
+      // On completion: read the account's channel, attach it (S4) and tell the
+      // renderer to refresh the identity.
+      void flow.tokens
+        .then(async () => {
+          const profile = await runtime.refreshAccountProfile();
+          const slug = profile.channel?.slug;
+          if (slug !== undefined) {
+            try {
+              await runtime.addChannel(slug);
+            } catch {
+              // A failed attach keeps the account linked; the wizard can retry.
+            }
+            const live = runtime.listChannels()[0]?.channelId;
+            if (live !== undefined && live !== "") deps.rebindWidgets?.(live);
+          }
+          deps.onStateChanged?.();
+        })
+        .catch(() => {
+          // The OAuth flow reports its own failure in the browser window.
+        });
       return { ok: true, authorizeUrl: flow.authorizeUrl };
     } catch (error) {
       return { ok: false, message: messageOf(error) };
