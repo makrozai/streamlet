@@ -25,9 +25,16 @@ describe("widget options schema (config.options)", () => {
     expect(defaultWidgetOptions("alert-host")).toEqual({ durationSeconds: 5 });
   });
 
+  it("declares the pill empty-text option", () => {
+    expect(widgetOptionDefs("pill-last-follower")).toEqual([
+      { key: "emptyText", label: "Texto sin datos", type: "text", default: "Sin datos" },
+    ]);
+    expect(defaultWidgetOptions("pill-last-follower")).toEqual({ emptyText: "Sin datos" });
+  });
+
   it("has no options for plain widgets", () => {
-    expect(widgetOptionDefs("pill-last-follower")).toEqual([]);
-    expect(defaultWidgetOptions("pill-last-follower")).toEqual({});
+    expect(widgetOptionDefs("goal-followers")).toEqual([]);
+    expect(defaultWidgetOptions("goal-followers")).toEqual({});
   });
 
   it("normalizes, clamps and drops invalid values", () => {

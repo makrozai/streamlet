@@ -196,7 +196,7 @@
 
 /* Not a design-system primitive: the empty-name fallback is widget copy. */
 .pill-name:empty::before {
-  content: "Sin datos";
+  content: var(--pill-empty, "Sin datos");
   color: var(--mk-text-dim);
 }
 

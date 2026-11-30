@@ -31,23 +31,24 @@ npm start          # builds to dist/ (prestart) and launches the Electron app
 ```
 
 The app boots from the emitted graph in `dist/` and opens the desktop shell.
-The first screen adds a channel by **URL or `@handle`** (for example
-`https://kick.com/makrozai` or `@makrozai`) - no login required. When a Kick
-account is linked, its own channel is attached automatically and the manual
-field is hidden, so the same channel is never entered twice.
+It is **account-first**: the login gate asks you to link your Kick account and
+reads your channel from it (no manual slug, no duplicated channel entry). The
+shell stays behind the gate until the account is connected; disconnecting
+returns to it. A first-run checklist then walks through the channel, capture and
+OBS steps.
 
 Every launch mode (development and the packaged app) uses one data folder:
 `%APPDATA%\stream-widgets-connector`. A one-time migration moves an older
 development folder (`%APPDATA%\Electron`) into it, keeping a `.bak` copy of any
 database it replaces; a fresh install has nothing to migrate.
 
-## Connect your Kick account (optional)
+## Connect your Kick account (required)
 
-Connecting the account is only needed for the official Kicks leaderboard, the
-channel rewards catalog and the account identity in the topbar. Public widgets
-work without it. Once linked, the app reads the account's own Kick channel
-(`GET /public/v1/channels`) and attaches it, so the channel list is not asked
-twice.
+Connecting the account is **required**: the app reads your Kick channel
+(`GET /public/v1/channels`) and captures live events. The login gate covers the
+shell until the account is linked; the channel, widgets and OBS URLs are then
+derived from it (there is no manual channel form). The account also enables the
+official Kicks leaderboard and the rewards catalog.
 
 1. Create a Kick developer app (owner/product registration) with:
    - **Redirect URI:** `http://localhost:8710/oauth/callback` (exact match)

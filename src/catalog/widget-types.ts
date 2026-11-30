@@ -235,7 +235,7 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   },
   {
     id: "chat-overlay",
-    label: "Chat overlay",
+    label: "Chat en vivo",
     description: "Chat messages with badges and colors, plus keyword alerts.",
     requiredVariables: [
       "swc:last_chat.user",

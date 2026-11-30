@@ -54,7 +54,7 @@
       <!-- Canales -->
       <section class="screen" id="screen-channels" hidden>
         <h1>Canales</h1>
-        <p class="lead">Los widgets leen de estos canales. Agregar un canal de Kick no necesita login: los datos públicos alcanzan para capturar eventos y contadores.</p>
+        <p class="lead">La app lee tu canal desde la cuenta de Kick vinculada: no hace falta escribir ningún enlace.</p>
 
         <section class="onboarding" id="onboarding" hidden aria-labelledby="onboarding-title">
           <div class="onboarding-head">
@@ -70,22 +70,9 @@
         </section>
         <button class="btn btn-sm onboarding-show" id="onboarding-show" type="button" hidden>Mostrar guía de inicio</button>
 
-        <form id="add-channel-form" novalidate>
-          <div class="row">
-            <div class="field" style="flex:1;min-width:260px">
-              <label for="slug-input">Canal de Kick</label>
-              <input class="mono" id="slug-input" name="slug" type="text"
-                     placeholder="kick.com/&lt;nombre&gt; o @nombre" autocomplete="off"
-                     aria-describedby="slug-error" />
-            </div>
-            <button class="btn-primary" type="submit">Agregar canal</button>
-          </div>
-          <p class="error" id="slug-error" role="alert"></p>
-        </form>
-
         <h2>Canales conectados</h2>
         <ul class="list" id="channel-list"></ul>
-        <div class="empty" id="channel-empty">Todavía no hay canales. <button class="btn btn-sm" id="empty-add-channel" type="button">Agregar canal</button></div>
+        <div class="empty" id="channel-empty">Sin canal conectado. <button class="btn btn-sm" id="empty-reconnect" type="button">Reconectar cuenta</button></div>
 
         <h2>Captura en vivo</h2>
         <div class="panel capture-card" id="capture-card">
@@ -161,13 +148,8 @@
                 <div class="hint" id="wd-channel-hint"></div>
                 <div class="actions">
                   <button class="btn" id="wd-open" type="button">Abrir</button>
-                  <details class="more" id="wd-more">
-                    <summary class="btn">Más</summary>
-                    <div class="more-menu">
-                      <button class="btn" id="wd-demo" type="button">Ver con datos de ejemplo</button>
-                      <button class="btn" id="wd-test" type="button">Probar widget</button>
-                    </div>
-                  </details>
+                  <button class="btn" id="wd-demo" type="button">Abrir en prueba</button>
+                  <button class="btn" id="wd-test" type="button">Probar widget</button>
                 </div>
               </div>
 
@@ -263,13 +245,39 @@
     <symbol id="mk-i-sparkle" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4.6c.7 4.6 3.5 7.4 8.1 8.1-4.6.7-7.4 3.5-8.1 8.1-.7-4.6-3.5-7.4-8.1-8.1 4.6-.7 7.4-3.5 8.1-8.1z"/><path d="M19 2c.3 1.9 1.6 3.2 3.5 3.5-1.9.3-3.2 1.6-3.5 3.5-.3-1.9-1.6-3.2-3.5-3.5 1.9-.3 3.2-1.6 3.5-3.5z"/><path d="M20 16.8c.2 1.2 1 2 2.2 2.2-1.2.2-2 1-2.2 2.2-.2-1.2-1-2-2.2-2.2 1.2-.2 2-1 2.2-2.2z"/></symbol>
   </svg>
 
-  <script src="vendor/motion.js"></script>
-  <script src="app.js"></script>
+  <div class="login-gate" id="login-gate" hidden>
+    <div class="login-card">
+      <img class="login-logo" src="assets/logo.png" alt="" />
+      <div class="login-kicker">Stream Widgets Connector</div>
+      <h1>Conectá tu cuenta de Kick</h1>
+      <p>La app lee tu canal desde la cuenta vinculada y captura follows, subs, donaciones, canjes y chat. Sin cuenta no hay datos para mostrar.</p>
+      <button class="btn-primary" id="gate-connect" type="button">Conectar mi cuenta</button>
+      <p class="hint" id="gate-hint"></p>
+      <div class="login-foot">
+        <span class="platform-badge" id="gate-platform" title="Kick" aria-label="Kick"></span>
+        <span>Se abre el inicio de sesión de Kick en tu navegador.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="confirm-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+      <h3 id="confirm-title"></h3>
+      <p id="confirm-message"></p>
+      <div class="modal-actions">
+        <button class="btn" id="confirm-cancel" type="button">Cancelar</button>
+        <button class="btn-primary" id="confirm-ok" type="button">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
   <div class="boot" id="boot" role="status" aria-live="polite">
     <img class="boot-logo" src="assets/logo.png" alt="" />
     <div class="boot-title">Stream Widgets Connector</div>
     <div class="boot-text">Cargando tu canal y tus widgets…</div>
     <div class="boot-bar"><span></span></div>
   </div>
+  <script src="vendor/motion.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

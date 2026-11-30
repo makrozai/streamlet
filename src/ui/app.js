@@ -145,6 +145,7 @@ async function refreshChannels() {
   state.baseUrl = `http://localhost:${info.port}`;
   renderIdentity(info);
   renderOnboarding();
+  renderLoginGate(info);
 
   const list = $("channel-list");
   list.innerHTML = "";
@@ -223,6 +224,16 @@ function renderIdentity(info) {
   const live = channel?.live === true;
   const platform = account.platform || channel?.platform || "kick";
 
+  // Logged out: hide the identity (the channel stays stored, but the gate owns
+  // the screen and the topbar must not look like the account is still linked).
+  if (account.connected !== true) {
+    $("topbar-identity").hidden = true;
+    $("topbar-status").textContent = `sirviendo :${info.port}`;
+    $("lamp").dataset.state = "live";
+    renderAccount(account);
+    return;
+  }
+
   $("topbar-identity").hidden = channel === undefined && account.connected !== true;
   $("top-name").textContent = name;
   setAvatar("top", name, profile.avatarUrl || channel?.avatarUrl);
@@ -245,37 +256,22 @@ function renderIdentity(info) {
 }
 
 function initChannels() {
-  $("add-channel-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const input = $("slug-input");
-    const error = $("slug-error");
-    error.textContent = "";
-    const result = await api.addChannel(input.value);
-    if (!result.ok) {
-      error.textContent = result.message;
-      input.focus();
-      return;
-    }
-    input.value = "";
-    await refreshChannels();
-    await loadWidgetList();
-  });
+  // Account-first: the gate, the card and the reconnect action share one flow.
+  $("account-btn").addEventListener("click", () => void connectAccount());
+  $("account-reconnect").addEventListener("click", () => void connectAccount());
+  $("gate-connect").addEventListener("click", () => void connectAccount());
+  $("empty-reconnect").addEventListener("click", () => void connectAccount());
 
-  const account = $("account-btn");
-  const startConnect = async () => {
-    const hint = $("account-hint");
-    const result = await api.beginConnect();
-    if (!result.ok) {
-      hint.textContent = result.message;
-      return;
-    }
-    hint.textContent = "Terminá el inicio de sesión en la ventana que se abrió.";
-    watchAccountAfterConnect();
-  };
-  account.addEventListener("click", () => void startConnect());
-  $("account-reconnect").addEventListener("click", () => void startConnect());
   $("account-disconnect").addEventListener("click", async () => {
-    if (!window.confirm("¿Desconectar la cuenta? El canal y los widgets siguen funcionando.")) return;
+    const proceed = await confirmDialog({
+      title: "Desconectar cuenta",
+      message:
+        "Vas a cerrar la sesión de Kick. El canal y los widgets quedan guardados, pero la app te va a pedir la cuenta de nuevo.",
+      confirmLabel: "Desconectar",
+      cancelLabel: "Cancelar",
+      danger: true,
+    });
+    if (!proceed) return;
     const result = await api.disconnectAccount();
     if (result.ok) {
       toast("Cuenta desconectada");
@@ -285,11 +281,14 @@ function initChannels() {
     }
   });
 
-  // Empty state: the CTA focuses the slug field instead of leaving a dead end.
-  $("empty-add-channel")?.addEventListener("click", () => {
-    const input = $("slug-input");
-    input?.scrollIntoView({ block: "center" });
-    input?.focus();
+  // Confirm modal: one instance, wired once.
+  $("confirm-ok").addEventListener("click", () => settleConfirm(true));
+  $("confirm-cancel").addEventListener("click", () => settleConfirm(false));
+  $("confirm-modal").addEventListener("click", (event) => {
+    if (event.target === $("confirm-modal")) settleConfirm(false);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && confirmResolve !== null) settleConfirm(false);
   });
 
   // First-run checklist: dismiss/reopen and step actions.
@@ -317,13 +316,7 @@ function initChannels() {
     if (!button) return;
     const step = button.dataset.step;
     if (step === "channel") {
-      const accountButton = $("account-btn");
-      if (accountButton !== null && !accountButton.hidden && !accountButton.disabled) {
-        accountButton.click();
-      } else {
-        $("slug-input").focus();
-        $("slug-input").scrollIntoView({ block: "center" });
-      }
+      void connectAccount();
     } else if (step === "capture") {
       $("capture-card").scrollIntoView({ behavior: "smooth", block: "center" });
     } else if (step === "obs") {
@@ -522,7 +515,6 @@ function renderAccount(account) {
     disconnect.hidden = true;
     tokenLine.hidden = true;
     $("account-hint").textContent = "Estamos leyendo la cuenta vinculada.";
-    $("add-channel-form").hidden = false;
     return;
   }
 
@@ -570,9 +562,7 @@ function renderAccount(account) {
     }
   }
 
-  // The linked account already provides the channel: do not ask twice (S4).
-  const fromAccount = connected && channel !== undefined;
-  $("add-channel-form").hidden = fromAccount;
+  // The linked account already provides the channel: the manual form is gone.
 }
 
 /** First-run checklist: derived from live state, dismissible. */
@@ -584,12 +574,14 @@ function onboardingSteps() {
   return [
     {
       key: "channel",
-      title: "Conectar tu canal",
+      title: "Conectar tu cuenta de Kick",
       hint: channelDone
         ? "Canal listo."
-        : "Vinculá tu cuenta de Kick o agregá el nombre del canal a mano.",
+        : state.account?.connected === true
+          ? "La cuenta está vinculada pero el canal no se pudo leer: reconectá."
+          : "Iniciá sesión para que la app lea tu canal.",
       done: channelDone,
-      action: "Conectar",
+      action: state.account?.connected === true ? "Reconectar" : "Conectar",
     },
     {
       key: "capture",
@@ -663,6 +655,62 @@ function markOnboardingCopied() {
   state.onboarding = { ...(state.onboarding ?? { dismissed: false }), copied: true };
   void api.setOnboarding?.({ copied: true }).catch(() => {});
   renderOnboarding();
+}
+
+/** Starts the Kick OAuth flow (gate, account card and reconnect all use it). */
+async function connectAccount() {
+  const result = await api.beginConnect();
+  const hint = $("account-hint");
+  const gateHint = $("gate-hint");
+  if (!result.ok) {
+    if (hint) hint.textContent = result.message;
+    if (gateHint) gateHint.textContent = result.message;
+    return;
+  }
+  if (hint) hint.textContent = "Terminá el inicio de sesión en la ventana que se abrió.";
+  if (gateHint) gateHint.textContent = "Terminá el inicio de sesión en el navegador.";
+  watchAccountAfterConnect();
+}
+
+/** Account-first gate: the shell stays covered until the account is linked. */
+function renderLoginGate(info) {
+  const gate = $("login-gate");
+  if (!gate) return;
+  const connected = info.account?.connected === true;
+  gate.hidden = connected;
+  if (connected) return;
+
+  renderPlatformBadge($("gate-platform"), info.account?.platform || "kick");
+  const enabled = info.account?.enabled !== false;
+  const button = $("gate-connect");
+  button.disabled = !enabled;
+  $("gate-hint").textContent = enabled
+    ? "La app necesita tu cuenta para leer tu canal y capturar eventos en vivo."
+    : info.account?.hint ||
+      "Faltan las credenciales de la app de Kick (config/kick-app.local.json).";
+}
+
+/** Promise-based confirm modal in the app's own visual language. */
+let confirmResolve = null;
+
+function confirmDialog({ title, message, confirmLabel = "Confirmar", cancelLabel = "Cancelar", danger = false }) {
+  return new Promise((resolve) => {
+    confirmResolve = resolve;
+    $("confirm-title").textContent = title;
+    $("confirm-message").textContent = message;
+    $("confirm-ok").textContent = confirmLabel;
+    $("confirm-cancel").textContent = cancelLabel;
+    $("confirm-ok").classList.toggle("danger", danger);
+    show($("confirm-modal"), true);
+    $("confirm-ok").focus();
+  });
+}
+
+function settleConfirm(value) {
+  show($("confirm-modal"), false);
+  const resolve = confirmResolve;
+  confirmResolve = null;
+  if (resolve) resolve(value);
 }
 
 /** Polls the account right after the OAuth flow, until it lands. */
@@ -830,7 +878,7 @@ const TYPE_NAME = {
   "top-donors": "Top donadores y gifters",
   "session-counters": "Contadores de sesión",
   "viewers-uptime": "Viewers y uptime",
-  "chat-overlay": "Chat overlay",
+  "chat-overlay": "Chat en vivo",
   "poll-overlay": "Encuesta en vivo",
   "redeem-moderation": "Canjes y moderación",
   "pin-banner": "Mensaje fijado",
@@ -926,7 +974,14 @@ async function selectWidget(id, options = {}) {
   // Clicking the already-open widget keeps the in-progress edits.
   if (!force && state.detail?.id === id && state.dirty === false) return;
   if (!force && state.dirty && state.detail !== null && state.detail.id !== id) {
-    if (!window.confirm("Tenés cambios sin guardar. ¿Descartarlos?")) return;
+    const proceed = await confirmDialog({
+      title: "Cambios sin guardar",
+      message: "Vas a descartar los ajustes que no guardaste en este widget.",
+      confirmLabel: "Descartar",
+      cancelLabel: "Seguir editando",
+      danger: true,
+    });
+    if (!proceed) return;
   }
   const result = await api.widgetDetail(id);
   if (!result.ok) {
@@ -1422,12 +1477,6 @@ function initWidgetDesigner() {
     }
   });
 
-  // The overflow menu closes after choosing an action or clicking outside.
-  const more = $("wd-more");
-  document.addEventListener("click", (event) => {
-    if (more && more.open && !more.contains(event.target)) more.open = false;
-  });
-
   $("wd-copy").addEventListener("click", async () => {
     const url = $("wd-url").textContent.trim();
     if (!url) return;
@@ -1442,7 +1491,6 @@ function initWidgetDesigner() {
   $("wd-test").addEventListener("click", async () => {
     const d = state.detail;
     if (!d) return;
-    if (more) more.open = false;
     const result = await api.simulateWidget(d.id);
     toast(result.ok ? "Prueba lanzada - mirá el preview" : result.message || "No se pudo probar");
   });
@@ -1457,7 +1505,6 @@ function initWidgetDesigner() {
   $("wd-demo").addEventListener("click", async () => {
     const d = state.detail;
     if (!d) return;
-    if (more) more.open = false;
     await api.openUrl(`${d.url}?demo=1&v=${Date.now()}`);
   });
   $("wd-save").addEventListener("click", () => void saveConfig());

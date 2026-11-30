@@ -41,10 +41,16 @@ const ALERT_OPTIONS: readonly WidgetOptionDef[] = [
   { key: "durationSeconds", label: "Duración en pantalla (s)", type: "number", default: 5, min: 1, max: 30 },
 ];
 
+/** Pills: what to show while there is no captured event yet. */
+const PILL_OPTIONS: readonly WidgetOptionDef[] = [
+  { key: "emptyText", label: "Texto sin datos", type: "text", default: "Sin datos" },
+];
+
 /** Options declared by a widget type (empty when it has none). */
 export function widgetOptionDefs(typeId: string): readonly WidgetOptionDef[] {
   if (typeId === "chat-overlay") return CHAT_OPTIONS;
   if (typeId.startsWith("alert-")) return ALERT_OPTIONS;
+  if (typeId.startsWith("pill-")) return PILL_OPTIONS;
   return [];
 }
 

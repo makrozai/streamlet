@@ -151,6 +151,20 @@ Kick exists), Kick follower history backfill (no public endpoint).
   `swc:onboarding` IPC and `getState.onboarding`; a "Mostrar guía de inicio"
   button reopens it. Probe: 2/3 with progress 67%, dismiss hides + persists,
   reopen works, 0 errors. **850/850** + typecheck + build + check:entry.
+- **L11 (owner round):** (a) Removed the clipped **Más** menu: the hero shows
+  **Abrir / Abrir en prueba / Probar** directly. (b) Pills gained the
+  `emptyText` option (default "Sin datos"): the package `widget.js` turns it into
+  `--pill-empty` and the CSS `::before` uses it; verified with `"-"`. (c) The app
+  is **account-first**: a login gate covers the shell until the Kick account is
+  linked (disconnect returns to it), the topbar identity hides while logged out,
+  and the manual channel form is gone (the channel comes from the account).
+  (d) Native `window.confirm` replaced by the app's own confirm modal for
+  disconnect and unsaved changes. (e) The widget-list border now spans the full
+  height (`#screen-designer` is a flex column). (f) Chat label is "Chat en vivo".
+  The scripts moved to the end of `<body>` (the boot ran before the gate/modal
+  markup existed). Probes: connected/logged-out, modal, full-height list, demo
+  label, pill placeholder, 0 errors. **851/851** + typecheck + build + check:entry.
+
 
 
 

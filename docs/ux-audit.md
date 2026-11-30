@@ -36,6 +36,13 @@ streamer who opens it once before going live.
   copied). Progress bar, persistent dismissal (`onboarding.dismissed`) and the
   "URL copiada" mark when the user copies/opens a widget URL
   (`onboarding.copied`). A "Mostrar guía de inicio" button reopens it.
+- **Account-first gate + modal:** the shell stays behind a login gate until the
+  Kick account is linked (disconnecting returns to it); the manual channel form
+  is gone. Destructive choices (disconnect, discard unsaved settings) use the
+  app's own confirm modal, not the native dialog. The widget hero shows
+  **Abrir / Abrir en prueba / Probar** directly (no clipped menu); the widget
+  list border spans the full height; the chat label is Spanish; pills accept a
+  configurable **"Texto sin datos"** option (default "Sin datos").
 
 
 ## What exists today
