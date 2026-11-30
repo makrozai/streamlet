@@ -129,6 +129,8 @@ The example widgets' per-event accents, kept as brand-adjacent tokens. Set
 | `--mk-tint-donation` | `#ffc857` | Donation (gold) |
 | `--mk-tint-redeem` | `#9d7bff` | Redeem (violet) |
 | `--mk-tint-host` | `#6eb6ff` | Host / raid (blue) |
+| `--mk-tint-silver` | `#cfd6ea` | Medal rank 2 (silver; the rank number stays so color is never the only signal) |
+| `--mk-tint-bronze` | `#d98a5f` | Medal rank 3 (bronze; same color-plus-number rule) |
 
 ### 2.5 Glass surfaces and ingredients
 
@@ -327,10 +329,12 @@ Rules:
 | Icon id | Meaning | Use for |
 |---------|---------|---------|
 | `mk-i-paw` | Follow | Last follower, follow alerts, goal-followers |
-| `mk-i-star` | Sub / favorite | Last subscriber, sub alerts |
+| `mk-i-moon` | Sub / subscriber | Last subscriber, sub alerts, subs lists |
+| `mk-i-star` | Donor / top supporter | Last donor, donor lists, donation alerts |
 | `mk-i-gift` | Gift | Gifted subs, gifter lists |
 | `mk-i-bolt` | Kicks / energy | Kicks counters, goal-stream-kicks |
-| `mk-i-gem` | Donation | Last donor, donor lists, donation alerts |
+| `mk-i-gem` | Gem / premium accent | Free accent, not tied to an event |
+| `mk-i-sparkle` | Sparkle / accent | Twinkle accents on pills and goal bars |
 | `mk-i-heart` | Support / like | Donation/support variants |
 | `mk-i-ticket` | Redeem | Redeem alerts, reward ledger |
 | `mk-i-megaphone` | Host / raid | Host alerts |
@@ -344,7 +348,6 @@ Rules:
 | `mk-i-flame` | Hype / streak | Session highlights |
 | `mk-i-eye` | Viewers | Viewers counter |
 | `mk-i-clock` | Uptime | Uptime counter |
-| `mk-i-moon` | Night / theme | Theme marks, night mode |
 
 Adding an icon: hand-author the 24px solid shape, register it in
 `icons/registry.json`, add the per-icon SVG **and** the `mk-i-*` symbol in

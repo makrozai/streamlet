@@ -49,6 +49,8 @@
   --mk-tint-donation: #ffc857;
   --mk-tint-redeem: #9d7bff;
   --mk-tint-host: #6eb6ff;
+  --mk-tint-silver: #cfd6ea;
+  --mk-tint-bronze: #d98a5f;
 
   /* Glass surfaces — the multi-layer depth scale. */
   --mk-surface-base: var(--mk-abyss);
@@ -316,6 +318,13 @@ body {
   font-weight: var(--mk-weight-bold);
   font-variant-numeric: tabular-nums;
 }
+
+/* Podium: the leader's amount already runs the gold gradient, so the rank
+   numbers themselves carry the medal colors. The number stays visible, so
+   color is never the only signal. */
+.rows .row:nth-child(1) .rank { color: var(--mk-tint-donation); }
+.rows .row:nth-child(2) .rank { color: var(--mk-tint-silver); }
+.rows .row:nth-child(3) .rank { color: var(--mk-tint-bronze); }
 
 .amt {
   font-family: var(--mk-font);

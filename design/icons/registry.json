@@ -12,10 +12,11 @@
     },
     "star": {
       "file": "star.svg",
-      "label": "Sub / favorite",
+      "label": "Donor / top supporter",
       "aliases": [
-        "sub",
-        "favorite"
+        "donor",
+        "donation",
+        "top"
       ]
     },
     "gift": {
@@ -36,10 +37,10 @@
     },
     "gem": {
       "file": "gem.svg",
-      "label": "Donation",
+      "label": "Gem / premium accent",
       "aliases": [
-        "donation",
-        "donor"
+        "premium",
+        "jewel"
       ]
     },
     "heart": {
@@ -148,10 +149,18 @@
     },
     "moon": {
       "file": "moon.svg",
-      "label": "Night / theme",
+      "label": "Sub / subscriber",
       "aliases": [
-        "night",
-        "theme"
+        "sub",
+        "subscriber"
+      ]
+    },
+    "sparkle": {
+      "file": "sparkle.svg",
+      "label": "Sparkle / accent",
+      "aliases": [
+        "accent",
+        "twinkle"
       ]
     }
   }

@@ -80,15 +80,20 @@
     <symbol id="mk-i-moon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M20.6 14.7A8.7 8.7 0 0 1 9.3 3.4 8.8 8.8 0 1 0 20.6 14.7z"/>
   </symbol>
+    <symbol id="mk-i-sparkle" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M10 4.6c.7 4.6 3.5 7.4 8.1 8.1-4.6.7-7.4 3.5-8.1 8.1-.7-4.6-3.5-7.4-8.1-8.1 4.6-.7 7.4-3.5 8.1-8.1z"/>
+      <path d="M19 2c.3 1.9 1.6 3.2 3.5 3.5-1.9.3-3.2 1.6-3.5 3.5-.3-1.9-1.6-3.2-3.5-3.5 1.9-.3 3.2-1.6 3.5-3.5z"/>
+      <path d="M20 16.8c.2 1.2 1 2 2.2 2.2-1.2.2-2 1-2.2 2.2-.2-1.2-1-2-2.2-2.2 1.2-.2 2-1 2.2-2.2z"/>
+    </symbol>
   </svg>
 
   <!-- 189x50 counter pill: mk-pill + cream overhang badge + registry icon,
        name text bound to the frozen catalog. -->
   <div class="mk-pill">
     <span class="mk-badge mk-badge-cream mk-badge-overhang" data-mk-text="badgeText">ÚLTIMO DONADOR</span>
-    <span class="mk-pill-icon"><svg class="mk-icon"><use href="#mk-i-gem"/></svg></span>
+    <span class="mk-pill-icon"><svg class="mk-icon"><use href="#mk-i-star"/></svg></span>
     <span class="mk-pill-text">{{swc:last_donor.name}}</span>
-    <span class="pill-sparkle mk-twinkle" aria-hidden="true"><svg class="mk-icon mk-icon-sm"><use href="#mk-i-star"/></svg></span>
+    <span class="pill-sparkle mk-twinkle" aria-hidden="true"><svg class="mk-icon mk-icon-sm"><use href="#mk-i-sparkle"/></svg></span>
   </div>
 </body>
 </html>

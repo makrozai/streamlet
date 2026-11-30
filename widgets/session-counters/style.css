@@ -49,6 +49,8 @@
   --mk-tint-donation: #ffc857;
   --mk-tint-redeem: #9d7bff;
   --mk-tint-host: #6eb6ff;
+  --mk-tint-silver: #cfd6ea;
+  --mk-tint-bronze: #d98a5f;
 
   /* Glass surfaces — the multi-layer depth scale. */
   --mk-surface-base: var(--mk-abyss);
