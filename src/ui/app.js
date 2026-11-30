@@ -448,6 +448,72 @@ function showIssues(result) {
 
 /* ── designer: template ───────────────────────────────────────── */
 
+/**
+ * Measures an uploaded design's natural size (S4/T10) without running its JS:
+ * load the HTML + CSS in a sandboxed same-origin iframe (no allow-scripts) and
+ * read the body box. Honors optional `--widget-width` / `--widget-height` CSS
+ * vars for tricky designs. Resolves null when it cannot measure.
+ */
+function measureDesign(files) {
+  return new Promise((resolve) => {
+    const frame = document.createElement("iframe");
+    frame.setAttribute("sandbox", "allow-same-origin");
+    frame.style.cssText =
+      "position:fixed;left:-99999px;top:0;width:1200px;height:900px;border:0;";
+    let html = String(files.html ?? "");
+    if (files.css) {
+      const style = `<style>${files.css}</style>`;
+      html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${style}</head>`) : style + html;
+    }
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      try {
+        const doc = frame.contentDocument;
+        const body = doc && doc.body;
+        if (!body) return resolve(null);
+        let w = 0;
+        let h = 0;
+        const kids = [...body.children].filter(
+          (node) => !["SCRIPT", "STYLE", "LINK", "META"].includes(node.tagName),
+        );
+        const rects = kids
+          .map((node) => node.getBoundingClientRect())
+          .filter((rect) => rect.width > 0 || rect.height > 0);
+        if (rects.length > 0) {
+          const left = Math.min(...rects.map((rect) => rect.left));
+          const top = Math.min(...rects.map((rect) => rect.top));
+          const right = Math.max(...rects.map((rect) => rect.right));
+          const bottom = Math.max(...rects.map((rect) => rect.bottom));
+          w = right - left;
+          h = bottom - top;
+        }
+        if (!w || !h) {
+          w = body.offsetWidth || body.scrollWidth;
+          h = body.offsetHeight || body.scrollHeight;
+        }
+        const rootStyle = doc.documentElement
+          ? frame.contentWindow.getComputedStyle(doc.documentElement)
+          : null;
+        const cw = rootStyle ? parseFloat(rootStyle.getPropertyValue("--widget-width")) : NaN;
+        const ch = rootStyle ? parseFloat(rootStyle.getPropertyValue("--widget-height")) : NaN;
+        if (Number.isFinite(cw) && cw > 0) w = cw;
+        if (Number.isFinite(ch) && ch > 0) h = ch;
+        resolve(w > 0 && h > 0 ? { width: Math.round(w), height: Math.round(h) } : null);
+      } catch {
+        resolve(null);
+      } finally {
+        frame.remove();
+      }
+    };
+    frame.addEventListener("load", () => setTimeout(finish, 40));
+    frame.srcdoc = html;
+    document.body.append(frame);
+    setTimeout(finish, 1500);
+  });
+}
+
 async function replaceTemplate() {
   const d = state.detail;
   if (!d) return;
@@ -457,7 +523,15 @@ async function replaceTemplate() {
     showIssues(picked);
     return;
   }
-  const result = await api.replaceWidgetDesign({ id: d.id, files: picked.files });
+  let size;
+  if (String(picked.files.manifest ?? "").trim() === "") {
+    size = await measureDesign(picked.files);
+  }
+  const result = await api.replaceWidgetDesign({
+    id: d.id,
+    files: picked.files,
+    ...(size ? { size } : {}),
+  });
   if (!result.ok) {
     showIssues(result);
     return;
