@@ -42,7 +42,7 @@ Objective: build the approved Kick-first, local-first widget engine (Electron) p
 | T17 | Owner feedback fixes: token/placeholder visibility ("variables raras"), goal config panel (targets + progress states, saved), per-widget text overrides | S4,S6,S14 | inline | done | a2b98a5 |
 | T18 | MakroZai Design System: EinUI analysis, `design/` tokens+primitives+motion, Font Awesome vendored iconography, `docs/design-system.md` manual + in-repo skill | S14 | inline | done | 9a2bd57 |
 | T19 | Refactor the 14 widgets onto the design system (colors preserved from official palette; sizes kept) | S1,S14 | delegated | done | decc23c |
-| T20 | Import the design system by default in the app (designer + built-ins) + brand polish (icon semantics, sparkle, medal tokens) | S6,S14 | inline | done | - |
+| T20 | Import the design system by default in the app (designer + built-ins) + brand polish (icon semantics, sparkle, medal tokens) | S6,S14 | inline | done | 8ad07ee, 151e0b2 |
 
 Route evidence: all inline — sequential single-session work, no Writer trigger (no parallel independent units launched together, context well under backstop). Per-action delegation allowed for long installs/builds per routing rules.
 
