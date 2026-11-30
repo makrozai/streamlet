@@ -41,6 +41,29 @@ function show(element, visible) {
   element.hidden = !visible;
 }
 
+/**
+ * Copies text to the clipboard. The renderer runs on `file://`, which is not a
+ * secure context, so `navigator.clipboard` is unavailable there - fall back to
+ * a hidden textarea + `document.execCommand("copy")`.
+ */
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.top = "-1000px";
+  area.style.opacity = "0";
+  document.body.append(area);
+  area.select();
+  const ok = document.execCommand("copy");
+  area.remove();
+  if (!ok) throw new Error("copy command failed");
+}
+
 /* ── navigation ───────────────────────────────────────────────── */
 
 function switchScreen(name) {
@@ -224,9 +247,27 @@ function initDesigner() {
     await onDesignLoaded(result, "design-error");
   });
 
+  /** Loads one built-in package into the designer (sets state.design). */
+  async function loadBuiltIn(name) {
+    if (!name) return;
+    const result = await api.importBuiltIn(name);
+    await onDesignLoaded(result, "design-error");
+  }
+
   $("import-builtin-btn").addEventListener("click", async () => {
     if (state.builtIns.length === 0) {
-      state.builtIns = await api.listBuiltIns();
+      try {
+        state.builtIns = await api.listBuiltIns();
+      } catch (error) {
+        $("design-error").textContent = `Could not list built-in designs: ${
+          error && error.message ? error.message : error
+        }`;
+        return;
+      }
+    }
+    if (state.builtIns.length === 0) {
+      $("design-error").textContent = "No built-in designs found.";
+      return;
     }
     let select = $("builtin-select");
     if (!select) {
@@ -239,12 +280,15 @@ function initDesigner() {
         option.textContent = name;
         select.append(option);
       }
-      select.addEventListener("change", async () => {
-        const result = await api.importBuiltIn(select.value);
-        await onDesignLoaded(result, "design-error");
+      select.addEventListener("change", () => {
+        if (select.value) void loadBuiltIn(select.value);
       });
       $("import-builtin-btn").before(select);
     }
+    // A bare click must load a design. Previously only a *change* did, so the
+    // first (pre-selected) option never loaded and Compile then complained
+    // "import a design first" with no URL to copy.
+    await loadBuiltIn(select.value || state.builtIns[0]);
     select.focus();
   });
 
@@ -283,10 +327,13 @@ function initDesigner() {
   });
 
   $("copy-url-btn").addEventListener("click", async () => {
-    const url = $("widget-url").textContent;
-    if (!url) return;
+    const url = $("widget-url").textContent.trim();
+    if (!url) {
+      $("design-error").textContent = "Compile a widget first — there is no URL to copy yet.";
+      return;
+    }
     try {
-      await navigator.clipboard.writeText(url);
+      await copyText(url);
       $("copy-url-btn").textContent = "Copied";
       setTimeout(() => {
         $("copy-url-btn").textContent = "Copy OBS URL";
