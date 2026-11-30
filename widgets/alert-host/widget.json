@@ -1,0 +1,31 @@
+{
+  "type": "alert-host",
+  "designSystem": false,
+  "size": {
+    "width": 480,
+    "height": 160
+  },
+  "variables": [
+    "swc:on.host",
+    "swc:last_host.host",
+    "swc:last_host.viewers",
+    "swc:last_host.message",
+    "swc:last_host.at"
+  ],
+  "config": {
+    "texts": {
+      "hostHeadline": {
+        "label": "Host headline",
+        "default": "Incoming host"
+      },
+      "hostViewersPrefix": {
+        "label": "Host viewers prefix",
+        "default": "brought"
+      },
+      "hostViewersSuffix": {
+        "label": "Host viewers suffix",
+        "default": "viewers"
+      }
+    }
+  }
+}

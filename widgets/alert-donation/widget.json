@@ -1,0 +1,29 @@
+{
+  "type": "alert-donation",
+  "designSystem": false,
+  "size": {
+    "width": 480,
+    "height": 160
+  },
+  "variables": [
+    "swc:on.donation",
+    "swc:last_donor.name",
+    "swc:last_donor.amount",
+    "swc:last_donor.gift_name",
+    "swc:last_donor.tier",
+    "swc:last_donor.message",
+    "swc:last_donor.at"
+  ],
+  "config": {
+    "texts": {
+      "donationHeadline": {
+        "label": "Donation headline",
+        "default": "New donation"
+      },
+      "unitKicks": {
+        "label": "Kicks unit label",
+        "default": "Kicks"
+      }
+    }
+  }
+}

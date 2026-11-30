@@ -29,7 +29,12 @@ const DESIGN_DIR = path.join(ROOT, "design");
 const ICONS_DIR = path.join(DESIGN_DIR, "icons");
 
 const PACKAGES = [
-  "alert-box",
+  "alert-follow",
+  "alert-sub",
+  "alert-gift",
+  "alert-donation",
+  "alert-redeem",
+  "alert-host",
   "chat-overlay",
   "goal-followers",
   "goal-subs",

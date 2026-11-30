@@ -1,0 +1,32 @@
+{
+  "type": "alert-sub",
+  "designSystem": false,
+  "size": {
+    "width": 480,
+    "height": 160
+  },
+  "variables": [
+    "swc:on.sub",
+    "swc:last_sub.name",
+    "swc:last_sub.months",
+    "swc:last_sub.is_gift",
+    "swc:last_sub.gifter",
+    "swc:last_sub.at"
+  ],
+  "config": {
+    "texts": {
+      "subHeadline": {
+        "label": "Subscriber headline",
+        "default": "New subscriber"
+      },
+      "subMonthsSuffix": {
+        "label": "Months line suffix",
+        "default": "-month subscriber"
+      },
+      "subGiftedPrefix": {
+        "label": "Gifted-by prefix",
+        "default": "gifted by"
+      }
+    }
+  }
+}

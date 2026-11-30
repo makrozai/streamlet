@@ -1,0 +1,26 @@
+{
+  "type": "alert-follow",
+  "designSystem": false,
+  "size": {
+    "width": 480,
+    "height": 160
+  },
+  "variables": [
+    "swc:on.follow",
+    "swc:last_follow.name",
+    "swc:last_follow.avatar",
+    "swc:last_follow.at"
+  ],
+  "config": {
+    "texts": {
+      "followHeadline": {
+        "label": "Follow headline",
+        "default": "New follower"
+      },
+      "followDetail": {
+        "label": "Follow detail line",
+        "default": "joined the community"
+      }
+    }
+  }
+}

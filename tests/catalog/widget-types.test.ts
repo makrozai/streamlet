@@ -19,20 +19,12 @@ const PACK_KEY_VARIABLES: Record<string, string[]> = {
   "goal-followers": ["swc:goal.followers.*"],
   "goal-subs": ["swc:goal.subs.*"],
   "goal-stream-kicks": ["swc:goal.kicks.*"],
-  "alert-box": [
-    "swc:on.follow",
-    "swc:on.sub",
-    "swc:on.gift",
-    "swc:on.donation",
-    "swc:on.redeem",
-    "swc:on.host",
-    "swc:last_follow.*",
-    "swc:last_sub.*",
-    "swc:last_gift.*",
-    "swc:last_donor.*",
-    "swc:last_redeem.*",
-    "swc:last_host.*",
-  ],
+  "alert-follow": ["swc:on.follow", "swc:last_follow.*"],
+  "alert-sub": ["swc:on.sub", "swc:last_sub.*"],
+  "alert-gift": ["swc:on.gift", "swc:last_gift.*"],
+  "alert-donation": ["swc:on.donation", "swc:last_donor.*"],
+  "alert-redeem": ["swc:on.redeem", "swc:last_redeem.*"],
+  "alert-host": ["swc:on.host", "swc:last_host.*"],
   "last-n-lists": ["swc:list.*"],
   "top-donors": ["swc:top.*"],
   "session-counters": ["swc:count.*_stream"],
@@ -51,7 +43,12 @@ const PACK_TYPE_IDS = [
   "goal-followers",
   "goal-subs",
   "goal-stream-kicks",
-  "alert-box",
+  "alert-follow",
+  "alert-sub",
+  "alert-gift",
+  "alert-donation",
+  "alert-redeem",
+  "alert-host",
   "last-n-lists",
   "top-donors",
   "session-counters",
@@ -73,7 +70,7 @@ function expand(pattern: string): string[] {
 }
 
 describe("widget type registry", () => {
-  it("contains the 15 pack types plus custom", () => {
+  it("contains the 20 pack types plus custom", () => {
     expect(WIDGET_TYPES.map((t) => t.id).sort()).toEqual([...PACK_TYPE_IDS].sort());
   });
 

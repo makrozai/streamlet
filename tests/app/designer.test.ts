@@ -22,7 +22,7 @@ function design(overrides: Partial<DesignSource> = {}): DesignSource {
 describe("designer / variable inserter logic", () => {
   it("lists the 14 pack types plus custom", () => {
     const options = widgetTypeOptions();
-    expect(options).toHaveLength(16);
+    expect(options).toHaveLength(21);
     expect(options.map((t) => t.id)).toContain("pill-last-follower");
     expect(options.map((t) => t.id)).toContain("custom");
   });

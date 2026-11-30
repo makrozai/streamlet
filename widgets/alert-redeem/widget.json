@@ -1,0 +1,29 @@
+{
+  "type": "alert-redeem",
+  "designSystem": false,
+  "size": {
+    "width": 480,
+    "height": 160
+  },
+  "variables": [
+    "swc:on.redeem",
+    "swc:last_redeem.user",
+    "swc:last_redeem.reward",
+    "swc:last_redeem.cost",
+    "swc:last_redeem.user_input",
+    "swc:last_redeem.status",
+    "swc:last_redeem.at"
+  ],
+  "config": {
+    "texts": {
+      "redeemHeadline": {
+        "label": "Redeem headline",
+        "default": "Reward redeemed"
+      },
+      "unitKicks": {
+        "label": "Kicks unit label",
+        "default": "Kicks"
+      }
+    }
+  }
+}

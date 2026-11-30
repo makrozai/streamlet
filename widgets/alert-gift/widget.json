@@ -1,0 +1,35 @@
+{
+  "type": "alert-gift",
+  "designSystem": false,
+  "size": {
+    "width": 480,
+    "height": 160
+  },
+  "variables": [
+    "swc:on.gift",
+    "swc:last_gift.gifter",
+    "swc:last_gift.count",
+    "swc:last_gift.giftees",
+    "swc:last_gift.at"
+  ],
+  "config": {
+    "texts": {
+      "giftHeadline": {
+        "label": "Gift headline",
+        "default": "Gifted subs"
+      },
+      "giftCountPrefix": {
+        "label": "Gift count prefix",
+        "default": "gifted"
+      },
+      "giftCountSuffix": {
+        "label": "Gift count suffix",
+        "default": "subs"
+      },
+      "giftGifteesPrefix": {
+        "label": "Giftees prefix",
+        "default": "to"
+      }
+    }
+  }
+}
