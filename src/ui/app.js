@@ -117,6 +117,16 @@ function switchScreen(name) {
   for (const screen of document.querySelectorAll(".screen")) {
     screen.hidden = screen.id !== `screen-${name}`;
   }
+  const titles = {
+    channels: ["Canales", "Conectá tu canal de Kick y, si querés, tu cuenta."],
+    designer: ["Diseñador", "Elegí un widget, copiá su URL de OBS y ajustalo."],
+    settings: ["Ajustes", "Reglas del chat que valen para todos los widgets."],
+  };
+  const title = titles[name];
+  if (title) {
+    $("top-title").textContent = title[0];
+    $("top-sub").textContent = title[1];
+  }
   if (name === "designer" && state.widgets.length === 0) void loadWidgetList();
 }
 
@@ -662,48 +672,21 @@ function initWidgetDesigner() {
 
 /* ── settings ─────────────────────────────────────────────────── */
 
-function settingsFieldId(field) {
-  return field === "followersEvery" ? "goal-every-error" : `goal-${field}-error`;
-}
-
 async function loadSettings() {
   const info = await api.getState();
-  const goals = info.settings.goals;
-  $("goal-followers").value = goals.followers ?? "";
-  $("goal-kicks").value = goals.kicks ?? "";
-  $("goal-subs").value = goals.subs ?? "";
-  $("goal-every").value = goals.followersEvery ?? "";
   $("keyword-rules").value = info.settings.keywordRules ?? "";
 }
 
 function initSettings() {
   $("save-settings-btn").addEventListener("click", async () => {
     $("settings-ok").hidden = true;
-    for (const id of [
-      "goal-followers-error",
-      "goal-kicks-error",
-      "goal-subs-error",
-      "goal-every-error",
-      "keyword-rules-error",
-    ]) {
-      $(id).textContent = "";
-    }
+    $("keyword-rules-error").textContent = "";
 
-    const result = await api.saveSettings({
-      goals: {
-        followers: $("goal-followers").value,
-        kicks: $("goal-kicks").value,
-        subs: $("goal-subs").value,
-        followersEvery: $("goal-every").value,
-      },
-      keywordRules: $("keyword-rules").value,
-    });
+    const result = await api.saveSettings({ keywordRules: $("keyword-rules").value });
 
     if (result.issues.length > 0) {
       for (const issue of result.issues) {
-        const target =
-          issue.field === "keywordRules" ? "keyword-rules-error" : settingsFieldId(issue.field);
-        $(target).textContent = issue.message;
+        $("keyword-rules-error").textContent = issue.message;
       }
       return;
     }

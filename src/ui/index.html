@@ -9,11 +9,15 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="lamp" id="lamp" data-state="idle" aria-hidden="true"></span>
-      <span class="brand-name">stream widgets</span>
-      <span class="brand-sub">connector</span>
+      <span class="brand-mark">M</span>
+      <div>
+        <div class="brand-title" id="top-title">Diseñador</div>
+        <div class="brand-sub" id="top-sub">Elegí un widget, copiá su URL de OBS y ajustalo.</div>
+      </div>
     </div>
-    <div class="topbar-status" id="topbar-status" aria-live="polite">iniciando…</div>
+    <div class="spacer"></div>
+    <div class="status"><span class="lamp" id="lamp" data-state="idle" aria-hidden="true"></span><span id="topbar-status">iniciando…</span></div>
+    <div class="avatar">MZ</div>
   </header>
 
   <div class="shell">
@@ -24,17 +28,14 @@
     </nav>
 
     <main class="content">
-      <!-- ── Canales ─────────────────────────────────────────────── -->
+      <!-- Canales -->
       <section class="screen" id="screen-channels" hidden>
         <h1>Canales</h1>
-        <p class="lead">
-          Los widgets leen de estos canales. Agregar un canal de Kick no necesita
-          login: los datos públicos alcanzan para capturar eventos y contadores.
-        </p>
+        <p class="lead">Los widgets leen de estos canales. Agregar un canal de Kick no necesita login: los datos públicos alcanzan para capturar eventos y contadores.</p>
 
         <form id="add-channel-form" novalidate>
           <div class="row">
-            <div class="field">
+            <div class="field" style="flex:1;min-width:260px">
               <label for="slug-input">Canal de Kick</label>
               <input class="mono" id="slug-input" name="slug" type="text"
                      placeholder="kick.com/&lt;nombre&gt; o @nombre" autocomplete="off"
@@ -47,20 +48,16 @@
 
         <h2>Canales conectados</h2>
         <ul class="list" id="channel-list"></ul>
-        <div class="empty" id="channel-empty">
-          Todavía no hay canales — agregá uno de Kick para empezar a capturar eventos.
-        </div>
+        <div class="empty" id="channel-empty">Todavía no hay canales — agregá uno de Kick para empezar a capturar eventos.</div>
 
         <h2>Cuenta</h2>
         <div class="panel">
           <button class="btn" id="account-btn" type="button" disabled>Conectar cuenta</button>
-          <p class="hint" id="account-hint">
-            Requiere las credenciales de la app de Kick. Los datos públicos del canal ya funcionan sin login.
-          </p>
+          <p class="hint" id="account-hint">Requiere las credenciales de la app de Kick. Los datos públicos del canal ya funcionan sin login.</p>
         </div>
       </section>
 
-      <!-- ── Diseñador (widget-first) ────────────────────────────── -->
+      <!-- Diseñador -->
       <section class="screen" id="screen-designer" hidden>
         <div class="designer">
           <aside class="widget-list">
@@ -69,16 +66,14 @@
           </aside>
 
           <section class="widget-detail">
-            <div class="wd-empty" id="wd-empty">
-              Elegí un widget de la izquierda para ver su URL, preview y ajustes.
-            </div>
+            <div class="wd-empty" id="wd-empty">Elegí un widget de la izquierda para ver su URL, preview y ajustes.</div>
 
             <div id="wd-body" hidden>
               <div class="wd-head">
                 <div><h1 id="wd-title"></h1><p id="wd-desc"></p></div>
                 <div class="chips">
                   <span class="chip mono" id="wd-id"></span>
-                  <span class="chip ready"><span class="lamp"></span> listo</span>
+                  <span class="chip ready"><span class="lamp" data-state="live"></span> listo</span>
                 </div>
               </div>
 
@@ -86,12 +81,9 @@
                 <div class="hero-label">URL para OBS (Browser Source)</div>
                 <div class="url-row">
                   <code id="wd-url"></code>
-                  <button class="btn primary" id="wd-copy" type="button">Copiar</button>
+                  <button class="btn-primary" id="wd-copy" type="button">Copiar</button>
                 </div>
-                <div class="hint">
-                  Pegá esto en OBS → Fuentes → Navegador. Tamaño detectado:
-                  <b id="wd-size"></b>. La URL no cambia al editar o cambiar el template.
-                </div>
+                <div class="hint">Pegá esto en OBS → Fuentes → Navegador. Tamaño detectado: <b id="wd-size"></b>. La URL no cambia al editar o cambiar el template.</div>
               </div>
 
               <div class="split">
@@ -103,7 +95,7 @@
                 <div class="settings">
                   <div class="block-head"><h2>Ajustes del widget</h2><span class="hint">del diseño</span></div>
                   <div class="form" id="wd-settings"></div>
-                  <div class="actions"><button class="btn primary" id="wd-save" type="button" hidden>Guardar y recompilar</button></div>
+                  <div class="actions"><button class="btn-primary" id="wd-save" type="button" hidden>Guardar y recompilar</button></div>
                 </div>
               </div>
 
@@ -115,10 +107,7 @@
                   <button class="btn ghost" id="wd-reset" type="button">Volver al incluido</button>
                   <button class="btn ghost" id="wd-docs" type="button">Documentación</button>
                 </div>
-                <p class="note">
-                  Subí solo <code>index.html</code> (y opcional <code>style.css</code> / <code>widget.js</code>).
-                  No hace falta <code>widget.json</code>: la app toma el tipo de este widget, mide tu diseño y detecta los textos.
-                </p>
+                <p class="note">Subí solo <code>index.html</code> (y opcional <code>style.css</code> / <code>widget.js</code>). No hace falta <code>widget.json</code>: la app toma el tipo de este widget, mide tu diseño y detecta los textos.</p>
                 <div class="callout" id="wd-issues" hidden></div>
               </div>
             </div>
@@ -126,61 +115,22 @@
         </div>
       </section>
 
-      <!-- ── Ajustes ─────────────────────────────────────────────── -->
+      <!-- Ajustes -->
       <section class="screen" id="screen-settings" hidden>
         <h1>Ajustes</h1>
-        <p class="lead">
-          Reglas del chat (valen para todos los widgets) y metas globales de
-          respaldo. Las metas por widget se ajustan dentro de cada widget de meta.
-        </p>
-
-        <h2>Metas globales (respaldo)</h2>
-        <div class="grid-2">
-          <div class="field">
-            <label for="goal-followers">Meta de seguidores</label>
-            <input class="mono" id="goal-followers" type="text" inputmode="numeric"
-                   aria-describedby="goal-followers-error" />
-            <p class="error" id="goal-followers-error" role="alert"></p>
-          </div>
-          <div class="field">
-            <label for="goal-kicks">Meta de Kicks (por stream)</label>
-            <input class="mono" id="goal-kicks" type="text" inputmode="numeric"
-                   aria-describedby="goal-kicks-error" />
-            <p class="error" id="goal-kicks-error" role="alert"></p>
-          </div>
-          <div class="field">
-            <label for="goal-subs">Meta de suscriptores</label>
-            <input class="mono" id="goal-subs" type="text" inputmode="numeric"
-                   aria-describedby="goal-subs-error" />
-            <p class="error" id="goal-subs-error" role="alert"></p>
-          </div>
-          <div class="field">
-            <label for="goal-every">Hito cada N seguidores</label>
-            <input class="mono" id="goal-every" type="text" inputmode="numeric"
-                   aria-describedby="goal-every-error" />
-            <p class="error" id="goal-every-error" role="alert"></p>
-          </div>
-        </div>
+        <p class="lead">Reglas del chat que valen para todos los widgets. Las metas son por widget: se ajustan dentro de cada widget de meta.</p>
 
         <h2>Reglas de palabras clave</h2>
-        <div class="field">
+        <div class="field" style="max-width:760px">
           <label for="keyword-rules">Reglas del chat (JSON)</label>
           <textarea class="mono" id="keyword-rules" spellcheck="false"
                     aria-describedby="keyword-rules-hint keyword-rules-error"></textarea>
-          <p class="note" id="keyword-rules-hint">
-            Una lista de <code>[{ "pattern": "…", "label": "…" }]</code>. Cada regla
-            resalta los mensajes que la contienen y dispara la alerta por keyword en el chat.
-          </p>
+          <p class="note" id="keyword-rules-hint">Una lista de <code>[{ "pattern": "…", "label": "…" }]</code>. Cada regla resalta los mensajes que la contienen y dispara la alerta por keyword en el chat.</p>
           <p class="error" id="keyword-rules-error" role="alert"></p>
         </div>
 
-        <div class="actions">
-          <button class="btn-primary" id="save-settings-btn" type="button">Guardar ajustes</button>
-        </div>
-        <div class="ok-line" id="settings-ok" hidden>
-          <span class="lamp" data-state="live" aria-hidden="true"></span>
-          <span>Guardado.</span>
-        </div>
+        <div class="actions"><button class="btn-primary" id="save-settings-btn" type="button">Guardar ajustes</button></div>
+        <div class="ok-line" id="settings-ok" hidden><span class="lamp" data-state="live" aria-hidden="true"></span><span>Guardado.</span></div>
       </section>
     </main>
   </div>

@@ -54,14 +54,14 @@ let runtime: App | undefined;
 
 function createWindow(): void {
   const window = new BrowserWindow({
-    width: 1180,
-    height: 780,
-    minWidth: 960,
-    minHeight: 620,
+    width: 1320,
+    height: 860,
+    minWidth: 1040,
+    minHeight: 680,
     title: "Stream Widgets Connector",
-    backgroundColor: "#171310",
+    backgroundColor: "#0c0416",
     titleBarStyle: "hidden",
-    titleBarOverlay: { color: "#171310", symbolColor: "#f0e9dc", height: 40 },
+    titleBarOverlay: { color: "#0c0416", symbolColor: "#fffaca", height: 56 },
     webPreferences: {
       preload: fileURLToPath(new URL("./preload.cjs", import.meta.url)),
       contextIsolation: true,
