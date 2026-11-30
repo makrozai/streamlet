@@ -1,39 +1,52 @@
 import { describe, expect, it } from "vitest";
-import { sampleEventForWidget } from "../../src/app/simulate.js";
+import { sampleEventsForWidget } from "../../src/app/simulate.js";
 
-describe("sampleEventForWidget (Probar)", () => {
+describe("sampleEventsForWidget (Probar / auto-seed)", () => {
   it("builds a follow event for the follow alert/pill", () => {
-    const e = sampleEventForWidget("alert-follow", "42");
-    expect(e?.type).toBe("follow");
-    expect(e?.channelId).toBe("42");
-    expect(e?.actor?.name).toBeTruthy();
+    const events = sampleEventsForWidget("alert-follow", "42");
+    expect(events[0]?.type).toBe("follow");
+    expect(events[0]?.channelId).toBe("42");
+    expect(events[0]?.actor?.name).toBeTruthy();
   });
 
   it("maps the six alert types to their event types", () => {
-    expect(sampleEventForWidget("alert-sub", "42")?.type).toBe("subscription");
-    expect(sampleEventForWidget("alert-gift", "42")?.type).toBe("gift");
-    expect(sampleEventForWidget("alert-donation", "42")?.type).toBe("donation");
-    expect(sampleEventForWidget("alert-redeem", "42")?.type).toBe("redeem");
-    expect(sampleEventForWidget("alert-host", "42")?.type).toBe("host");
+    expect(sampleEventsForWidget("alert-sub", "42")[0]?.type).toBe("subscription");
+    expect(sampleEventsForWidget("alert-gift", "42")[0]?.type).toBe("gift");
+    expect(sampleEventsForWidget("alert-donation", "42")[0]?.type).toBe("donation");
+    expect(sampleEventsForWidget("alert-redeem", "42")[0]?.type).toBe("redeem");
+    expect(sampleEventsForWidget("alert-host", "42")[0]?.type).toBe("host");
   });
 
-  it("carries sample data the bridge derives from", () => {
-    const donation = sampleEventForWidget("alert-donation", "42");
-    expect(donation?.payload.amount).toBe(250);
-    expect(donation?.payload.tier).toBe("Tier 2");
-    const host = sampleEventForWidget("alert-host", "42");
-    expect(host?.payload.viewers).toBe(128);
+  it("seeds goal current/target counters with the configured target", () => {
+    const events = sampleEventsForWidget("goal-followers", "42", 1000);
+    const byName = new Map(events.map((e) => [String(e.payload.counter), e.payload.value]));
+    expect(byName.get("goal_followers_target")).toBe(1000);
+    expect(Number(byName.get("goal_followers_current"))).toBeGreaterThan(0);
+    expect(Number(byName.get("goal_followers_current"))).toBeLessThanOrEqual(1000);
+  });
+
+  it("falls back to a sample target when none is configured", () => {
+    const events = sampleEventsForWidget("goal-subs", "42");
+    expect(events.some((e) => e.payload.counter === "goal_subs_target")).toBe(true);
+  });
+
+  it("seeds counters, viewers and lists", () => {
+    expect(sampleEventsForWidget("session-counters", "42").length).toBeGreaterThan(3);
+    expect(sampleEventsForWidget("viewers-uptime", "42").length).toBeGreaterThan(1);
+    const donors = sampleEventsForWidget("top-donors", "42").find(
+      (e) => e.payload.counter === "top_donors_stream",
+    );
+    expect(typeof donors?.payload.value).toBe("string");
+    expect(String(donors?.payload.value)).toContain("LunaNeko");
   });
 
   it("covers chat, poll and pin", () => {
-    expect(sampleEventForWidget("chat-overlay", "42")?.type).toBe("chat");
-    expect(sampleEventForWidget("poll-overlay", "42")?.type).toBe("poll");
-    expect(sampleEventForWidget("pin-banner", "42")?.type).toBe("pin");
+    expect(sampleEventsForWidget("chat-overlay", "42")[0]?.type).toBe("chat");
+    expect(sampleEventsForWidget("poll-overlay", "42")[0]?.type).toBe("poll");
+    expect(sampleEventsForWidget("pin-banner", "42")[0]?.type).toBe("pin");
   });
 
-  it("returns undefined for types without a sample", () => {
-    expect(sampleEventForWidget("goal-followers", "42")).toBeUndefined();
-    expect(sampleEventForWidget("session-counters", "42")).toBeUndefined();
-    expect(sampleEventForWidget("custom", "42")).toBeUndefined();
+  it("returns an empty list for types without a sample", () => {
+    expect(sampleEventsForWidget("custom", "42")).toEqual([]);
   });
 });

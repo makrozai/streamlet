@@ -11,6 +11,7 @@ const copies = [
   ["src/ui/index.html", "dist/src/ui/index.html"],
   ["src/ui/styles.css", "dist/src/ui/styles.css"],
   ["src/ui/app.js", "dist/src/ui/app.js"],
+  ["src/ui/assets/logo.png", "dist/src/ui/assets/logo.png"],
   ["node_modules/motion/dist/motion.js", "dist/src/ui/vendor/motion.js"],
 ];
 

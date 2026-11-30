@@ -190,9 +190,17 @@ describe("widget write IPC (T5)", () => {
     expect(published[0]?.channelId).toBe("42");
   });
 
-  it("reports when a widget has no sample event", () => {
+  it("publishes counter seeds for a goal widget", () => {
     const { handlers, published } = harness();
     const res = call(handlers, "swc:simulateWidget", "goal-followers");
+    expect(res.ok).toBe(true);
+    expect(published.length).toBeGreaterThanOrEqual(2);
+    expect(published.every((e) => e.type === "counter_update")).toBe(true);
+  });
+
+  it("reports when a widget has no sample event", () => {
+    const { handlers, published } = harness();
+    const res = call(handlers, "swc:simulateWidget", "custom");
     expect(res.ok).toBe(false);
     expect(published).toHaveLength(0);
   });

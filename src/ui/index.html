@@ -9,7 +9,7 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="brand-mark">M</span>
+      <span class="brand-mark"><img class="brand-logo" src="assets/logo.png" alt="" /></span>
       <div>
         <div class="brand-title" id="top-title">Diseñador</div>
         <div class="brand-sub" id="top-sub">Elegí un widget, copiá su URL de OBS y ajustalo.</div>
@@ -84,11 +84,12 @@
                   <button class="btn-primary" id="wd-copy" type="button">Copiar</button>
                 </div>
                 <div class="hint">Pegá esto en OBS → Fuentes → Navegador. Tamaño detectado: <b id="wd-size"></b>. La URL no cambia al editar o cambiar el template.</div>
+                <div class="actions"><button class="btn" id="wd-test" type="button">Probar widget</button></div>
               </div>
 
               <div class="split">
                 <div class="preview-card">
-                  <div class="block-head"><h2>Vista previa en vivo</h2><button class="btn ghost" id="wd-test" type="button">Probar</button><span class="hint">con datos reales</span></div>
+                  <div class="block-head"><h2>Vista previa en vivo</h2><span class="hint">con datos reales</span></div>
                   <div class="stage"><div class="frame-wrap" id="wd-frame"><iframe id="wd-preview" title="Vista previa del widget"></iframe></div></div>
                 </div>
 

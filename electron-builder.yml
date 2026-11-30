@@ -24,6 +24,7 @@ asar: true
 npmRebuild: false
 
 win:
+  icon: build/icon.png
   target:
     - target: nsis
       arch:

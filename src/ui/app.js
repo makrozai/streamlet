@@ -272,6 +272,34 @@ function iconOf(type) {
   return TYPE_ICON[type] ?? "sparkle";
 }
 
+/** Spanish display names from the approved design (list + detail title). */
+const TYPE_NAME = {
+  "pill-last-follower": "Último seguidor",
+  "pill-last-subscriber": "Último suscriptor",
+  "pill-last-donor": "Último donador (Kicks)",
+  "goal-followers": "Meta de seguidores",
+  "goal-subs": "Meta de suscriptores",
+  "goal-stream-kicks": "Meta de Kicks del stream",
+  "alert-follow": "Alerta: nuevo seguidor",
+  "alert-sub": "Alerta: nuevo suscriptor",
+  "alert-gift": "Alerta: subs regalados",
+  "alert-donation": "Alerta: donación (Kicks)",
+  "alert-redeem": "Alerta: canje de recompensa",
+  "alert-host": "Alerta: host / raid",
+  "last-n-lists": "Listas recientes",
+  "top-donors": "Top donadores y gifters",
+  "session-counters": "Contadores de sesión",
+  "viewers-uptime": "Viewers y uptime",
+  "chat-overlay": "Chat overlay",
+  "poll-overlay": "Encuesta en vivo",
+  "redeem-moderation": "Canjes y moderación",
+  "pin-banner": "Mensaje fijado",
+};
+
+function nameOf(type, fallback) {
+  return TYPE_NAME[type] ?? fallback;
+}
+
 async function loadWidgetList() {
   try {
     state.widgets = await api.widgetList();
@@ -309,7 +337,7 @@ function renderWidgetGroups() {
       const tile = el("button", "tile");
       tile.type = "button";
       tile.dataset.id = widget.id;
-      tile.innerHTML = `<span class="tico"><svg class="ic"><use href="#mk-i-${iconOf(widget.type)}"/></svg></span><span>${escapeHtml(widget.name)}</span>`;
+      tile.innerHTML = `<span class="tico"><svg class="ic"><use href="#mk-i-${iconOf(widget.type)}"/></svg></span><span>${escapeHtml(nameOf(widget.type, widget.name))}</span>`;
       tile.addEventListener("click", () => void selectWidget(widget.id));
       body.append(tile);
     }
@@ -349,7 +377,7 @@ async function selectWidget(id) {
 function renderDetail() {
   const d = state.detail;
   if (!d) return;
-  $("wd-title").textContent = d.name;
+  $("wd-title").textContent = nameOf(d.type, d.name);
   $("wd-desc").textContent = d.description;
   $("wd-id").textContent = `/w/${d.id}`;
   $("wd-url").textContent = d.url;
@@ -365,8 +393,24 @@ function refreshPreview() {
   const d = state.detail;
   const frame = $("wd-preview");
   if (!d) return;
+  frame.onload = () => scheduleSeed();
   frame.src = `${d.url}?t=${Date.now()}`;
   fitPreview();
+}
+
+let seedTimer;
+/** Best-effort: populate the preview with sample data after it loads. */
+function scheduleSeed() {
+  clearTimeout(seedTimer);
+  seedTimer = setTimeout(async () => {
+    const d = state.detail;
+    if (!d) return;
+    try {
+      await api.simulateWidget(d.id);
+    } catch {
+      /* preview seeding is best-effort */
+    }
+  }, 800);
 }
 
 /** Scales the native-size widget iframe to fit the preview stage. */
@@ -644,7 +688,7 @@ async function resetTemplate() {
 async function openDocs() {
   const d = state.detail;
   if (!d) return;
-  $("docs-title").textContent = `${d.name} — documentación`;
+  $("docs-title").textContent = `${nameOf(d.type, d.name)} — documentación`;
   const body = $("docs-body");
 
   let tokens = [];
@@ -660,7 +704,7 @@ async function openDocs() {
 <head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head>
 <body>
   <div class="mk-pill">
-    <span class="mk-badge" data-mk-text="badgeText">${escapeHtml(d.name)}</span>
+    <span class="mk-badge" data-mk-text="badgeText">${escapeHtml(nameOf(d.type, d.name))}</span>
     <span class="mk-pill-text">{{${firstToken}}}</span>
   </div>
 </body>
