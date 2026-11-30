@@ -210,6 +210,11 @@ async function bootstrap(): Promise<void> {
   const runtimeApp = createApp({
     dbPath: join(app.getPath("userData"), "swc.db"),
     kick: { slug: "" }, // channels attach from stored settings below (wizard-added)
+    // Test/dev only: a second instance (or a smoke run) can bind another port
+    // while the normal app keeps 8710. OAuth redirects still assume 8710.
+    ...(Number.isInteger(Number(process.env.SWC_PORT)) && Number(process.env.SWC_PORT) > 0
+      ? { port: Number(process.env.SWC_PORT) }
+      : {}),
     ...(account !== undefined ? { account } : {}),
     onError: () => {
       // Surfaced through getState; the app never dies on source errors.
@@ -339,6 +344,7 @@ app.on(
 runStartup({
   boot: bootstrap,
   showError: (title, content) => {
+    console.error(`[startup] ${title}: ${content}`);
     dialog.showErrorBox(title, content);
   },
   exit: (code) => {
