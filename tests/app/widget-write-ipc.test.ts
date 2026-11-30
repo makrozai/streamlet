@@ -9,6 +9,7 @@ import {
   type ShellRuntime,
 } from "../../electron/shell-ipc.js";
 import type { DesignFiles, DesignSourceStoreLike } from "../../src/store/design-source-store.js";
+import type { StreamEvent } from "../../src/domain/events.js";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -37,6 +38,7 @@ interface Harness {
   settings: Map<string, string>;
   writes: Array<{ id: string; files: DesignFiles }>;
   resets: string[];
+  published: StreamEvent[];
 }
 
 function harness(): Harness {
@@ -49,10 +51,12 @@ function harness(): Harness {
 
   const widgets = new Map<string, { html: string; channelId: string }>([
     ["goal-followers", { html: "<old>", channelId: "42" }],
+    ["alert-follow", { html: "<old>", channelId: "42" }],
   ]);
   const settings = new Map<string, string>();
   const writes: Array<{ id: string; files: DesignFiles }> = [];
   const resets: string[] = [];
+  const published: StreamEvent[] = [];
 
   const runtime: ShellRuntime = {
     port: () => 8710,
@@ -67,6 +71,7 @@ function harness(): Harness {
       throw new Error("unused");
     },
     setKeywordRules: () => {},
+    bus: { publish: (event: StreamEvent) => published.push(event) },
     widgets: {
       get: (id) => widgets.get(id),
       put: (id, widget) => {
@@ -102,7 +107,7 @@ function harness(): Harness {
     runtime,
   };
   registerIpc(deps);
-  return { handlers, widgets, settings, writes, resets };
+  return { handlers, widgets, settings, writes, resets, published };
 }
 
 interface CallResult {
@@ -174,5 +179,21 @@ describe("widget write IPC (T5)", () => {
     const res = call(handlers, "swc:resetWidgetDesign", "goal-followers");
     expect(res.ok).toBe(true);
     expect(resets).toEqual(["goal-followers"]);
+  });
+
+  it("publishes a sample event for an alert (Probar)", () => {
+    const { handlers, published } = harness();
+    const res = call(handlers, "swc:simulateWidget", "alert-follow");
+    expect(res.ok).toBe(true);
+    expect(published).toHaveLength(1);
+    expect(published[0]?.type).toBe("follow");
+    expect(published[0]?.channelId).toBe("42");
+  });
+
+  it("reports when a widget has no sample event", () => {
+    const { handlers, published } = harness();
+    const res = call(handlers, "swc:simulateWidget", "goal-followers");
+    expect(res.ok).toBe(false);
+    expect(published).toHaveLength(0);
   });
 });

@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld("shellApi", {
   listWidgets: () => ipcRenderer.invoke("swc:listWidgets"),
   widgetList: () => ipcRenderer.invoke("swc:widgetList"),
   widgetDetail: (id) => ipcRenderer.invoke("swc:widgetDetail", id),
+  simulateWidget: (id) => ipcRenderer.invoke("swc:simulateWidget", id),
   widgetSaveConfig: (payload) => ipcRenderer.invoke("swc:widgetSaveConfig", payload),
   replaceWidgetDesign: (payload) => ipcRenderer.invoke("swc:replaceWidgetDesign", payload),
   resetWidgetDesign: (id) => ipcRenderer.invoke("swc:resetWidgetDesign", id),

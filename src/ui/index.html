@@ -22,9 +22,9 @@
 
   <div class="shell">
     <nav class="rail" aria-label="Secciones">
-      <button class="rail-item" data-screen="channels" type="button"><svg class="rail-ic"><use href="#ic-user"/></svg>Canales</button>
-      <button class="rail-item" data-screen="designer" aria-current="page" type="button"><svg class="rail-ic"><use href="#ic-sparkle"/></svg>Diseñador</button>
-      <button class="rail-item" data-screen="settings" type="button"><svg class="rail-ic"><use href="#ic-sliders"/></svg>Ajustes</button>
+      <button class="rail-item" data-screen="channels" type="button" title="Canales" aria-label="Canales"><svg class="rail-ic"><use href="#ic-user"/></svg><span class="rail-label">Canales</span></button>
+      <button class="rail-item" data-screen="designer" aria-current="page" type="button" title="Diseñador" aria-label="Diseñador"><svg class="rail-ic"><use href="#ic-sparkle"/></svg><span class="rail-label">Diseñador</span></button>
+      <button class="rail-item" data-screen="settings" type="button" title="Ajustes" aria-label="Ajustes"><svg class="rail-ic"><use href="#ic-sliders"/></svg><span class="rail-label">Ajustes</span></button>
     </nav>
 
     <main class="content">
@@ -88,8 +88,8 @@
 
               <div class="split">
                 <div class="preview-card">
-                  <div class="block-head"><h2>Vista previa en vivo</h2><span class="hint">se actualiza sin recargar</span></div>
-                  <div class="stage"><iframe id="wd-preview" title="Vista previa del widget"></iframe></div>
+                  <div class="block-head"><h2>Vista previa en vivo</h2><button class="btn ghost" id="wd-test" type="button">Probar</button><span class="hint">con datos reales</span></div>
+                  <div class="stage"><div class="frame-wrap" id="wd-frame"><iframe id="wd-preview" title="Vista previa del widget"></iframe></div></div>
                 </div>
 
                 <div class="settings">
@@ -152,6 +152,20 @@
     <symbol id="ic-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></symbol>
     <symbol id="ic-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 3v4M17 5h4"/></symbol>
     <symbol id="ic-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="11" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="12" cy="14" r="2"/><path d="M6 3v18M18 3v18M12 3v18"/></symbol>
+    <symbol id="ic-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="mk-i-paw" viewBox="0 0 24 24" fill="currentColor"><ellipse cx="5.4" cy="10.6" rx="2.5" ry="3.2"/><ellipse cx="9.9" cy="6.9" rx="2.7" ry="3.5"/><ellipse cx="16.3" cy="6.9" rx="2.7" ry="3.5"/><ellipse cx="20.4" cy="11.2" rx="2.4" ry="3"/><path d="M13.2 11.4c3.6 0 6.4 2.6 6.4 5.6 0 2.5-2.2 4-4.5 3.6-.9-.2-1.5-.1-2.1.3-.8.6-1.8.9-2.9.6-2.5-.6-4.1-2.5-4.1-4.6 0-3 2.6-5.5 7.2-5.5z"/></symbol>
+    <symbol id="mk-i-star" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.4 14.9 9l6.6.9-4.8 4.6 1.2 6.6-5.9-3.2-5.9 3.2 1.2-6.6L2.5 9.9 9.1 9z"/></symbol>
+    <symbol id="mk-i-gift" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M4 10.6h16a1.6 1.6 0 0 1 1.6 1.6v7.8a2.6 2.6 0 0 1-2.6 2.6H5a2.6 2.6 0 0 1-2.6-2.6v-7.8A1.6 1.6 0 0 1 4 10.6zm7.1 0h1.8v12h-1.8zM2.6 5.4c0-.8.7-1.5 1.5-1.5h5.5c.7 0 1.3.3 1.7.8l.7.9.7-.9c.4-.5 1-.8 1.7-.8h5.5c.8 0 1.5.7 1.5 1.5v3.7H2.6z"/></symbol>
+    <symbol id="mk-i-bolt" viewBox="0 0 24 24" fill="currentColor"><path d="M13.6 2 5.4 13.4h4.3L8.9 22l8.7-11.6h-4.6z"/></symbol>
+    <symbol id="mk-i-ticket" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M4.6 5.6h14.8a2 2 0 0 1 2 2v1.3a2.6 2.6 0 0 0 0 5.2v1.3a2 2 0 0 1-2 2H4.6a2 2 0 0 1-2-2v-1.3a2.6 2.6 0 0 0 0-5.2V7.6a2 2 0 0 1 2-2zm7.4 3.2v6.4h1.6V8.8z"/></symbol>
+    <symbol id="mk-i-megaphone" viewBox="0 0 24 24" fill="currentColor"><path d="M20.6 3.6v16.8l-8.2-4.1H5.5A2.5 2.5 0 0 1 3 13.8v-3.6a2.5 2.5 0 0 1 2.5-2.5h6.9z"/><rect x="5.8" y="15.2" width="3.2" height="6.4" rx="1.4"/></symbol>
+    <symbol id="mk-i-medal" viewBox="0 0 24 24" fill="currentColor"><path d="M8.6 2 5.7 8.6 9 10.4 10.6 6.9h2.8L15 10.4l3.3-1.8L15.4 2z"/><circle cx="12" cy="15.4" r="5.7"/></symbol>
+    <symbol id="mk-i-eye" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M12 4.4c4.9 0 8.9 4 10 7.6-1.1 3.6-5.1 7.6-10 7.6S3.1 15.6 2 12c1.1-3.6 5.1-7.6 10-7.6zm0 3.1a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/><circle cx="12" cy="12" r="2.4"/></symbol>
+    <symbol id="mk-i-chat" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3h14a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5h-8.7l-5 3.9.9-3.9H5A2.5 2.5 0 0 1 2.5 14.5v-9A2.5 2.5 0 0 1 5 3z"/></symbol>
+    <symbol id="mk-i-poll" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="4.2" width="18" height="4.2" rx="2.1"/><rect x="3" y="10.6" width="12.6" height="4.2" rx="2.1"/><rect x="3" y="17" width="7.6" height="4.2" rx="2.1"/></symbol>
+    <symbol id="mk-i-pin" viewBox="0 0 24 24" fill="currentColor"><path d="M14.2 2.2 21.8 9.8l-1.4 1.4-1-.2-3.2 3.2.3 2.2-1.4 1.4-3.7-3.7-4.4 4.4-.9-.9 4.4-4.4-3.7-3.7 1.4-1.4 2.2.3 3.2-3.2-.2-1z"/></symbol>
+    <symbol id="mk-i-moon" viewBox="0 0 24 24" fill="currentColor"><path d="M20.6 14.7A8.7 8.7 0 0 1 9.3 3.4 8.8 8.8 0 1 0 20.6 14.7z"/></symbol>
+    <symbol id="mk-i-sparkle" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4.6c.7 4.6 3.5 7.4 8.1 8.1-4.6.7-7.4 3.5-8.1 8.1-.7-4.6-3.5-7.4-8.1-8.1 4.6-.7 7.4-3.5 8.1-8.1z"/><path d="M19 2c.3 1.9 1.6 3.2 3.5 3.5-1.9.3-3.2 1.6-3.5 3.5-.3-1.9-1.6-3.2-3.5-3.5 1.9-.3 3.2-1.6 3.5-3.5z"/><path d="M20 16.8c.2 1.2 1 2 2.2 2.2-1.2.2-2 1-2.2 2.2-.2-1.2-1-2-2.2-2.2 1.2-.2 2-1 2.2-2.2z"/></symbol>
   </svg>
 
   <script src="vendor/motion.js"></script>

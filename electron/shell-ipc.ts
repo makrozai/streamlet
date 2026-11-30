@@ -23,6 +23,8 @@ import { DEFAULT_WIDGET_PORT } from "../src/app/compose.js";
 import type { KickAuthorizationFlow } from "../src/auth/kick-oauth.js";
 import { builtInPackageFor, widgetIdForType, widgetTypeForId } from "../src/catalog/widget-ids.js";
 import { parseManifest } from "../src/compiler/manifest.js";
+import { sampleEventForWidget } from "../src/app/simulate.js";
+import type { StreamEvent } from "../src/domain/events.js";
 import type { DesignSourceStoreLike } from "../src/store/design-source-store.js";
 import { buildWidgetDetail } from "../src/ui/widget-model.js";
 import { normalizeWidgetOptions } from "../src/ui/widget-options.js";
@@ -94,6 +96,8 @@ export interface ShellRuntime {
   beginAccountFlow(): KickAuthorizationFlow;
   setKeywordRules(rules: KeywordRulesInput): void;
   widgets: WidgetRegistry;
+  /** The SSE bus (used by "Probar" to publish a sample event). */
+  bus?: { publish(event: StreamEvent): void };
   stop(): Promise<void>;
 }
 
@@ -349,6 +353,19 @@ export function registerIpc(deps: ShellIpcDeps): void {
     } catch (error) {
       return { ok: false, message: messageOf(error) };
     }
+  });
+
+  /** Publish a sample event so the preview shows the widget ("Probar"). */
+  ipc.handle("swc:simulateWidget", (_event, rawId) => {
+    const id = String(rawId ?? "");
+    const type = widgetTypeForId(id);
+    if (!type) return { ok: false, message: "Unknown widget." };
+    const stored = runtime.widgets.get(id);
+    const event = sampleEventForWidget(type, stored?.channelId ?? "");
+    if (!event) return { ok: false, message: "Este widget no tiene una prueba simulada." };
+    if (!runtime.bus) return { ok: false, message: "Vista previa no disponible." };
+    runtime.bus.publish(event);
+    return { ok: true };
   });
 
   /** Save one widget's config: the main reads the resolved source and recompiles. */

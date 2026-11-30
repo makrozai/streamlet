@@ -245,6 +245,33 @@ function groupOf(type) {
   return TYPE_GROUP[type] ?? "Otros";
 }
 
+const TYPE_ICON = {
+  "pill-last-follower": "paw",
+  "pill-last-subscriber": "moon",
+  "pill-last-donor": "star",
+  "goal-followers": "paw",
+  "goal-subs": "moon",
+  "goal-stream-kicks": "bolt",
+  "alert-follow": "paw",
+  "alert-sub": "moon",
+  "alert-gift": "gift",
+  "alert-donation": "star",
+  "alert-redeem": "ticket",
+  "alert-host": "megaphone",
+  "last-n-lists": "gift",
+  "top-donors": "medal",
+  "session-counters": "bolt",
+  "viewers-uptime": "eye",
+  "chat-overlay": "chat",
+  "poll-overlay": "poll",
+  "redeem-moderation": "ticket",
+  "pin-banner": "pin",
+};
+
+function iconOf(type) {
+  return TYPE_ICON[type] ?? "sparkle";
+}
+
 async function loadWidgetList() {
   try {
     state.widgets = await api.widgetList();
@@ -275,14 +302,14 @@ function renderWidgetGroups() {
     const wrap = el("div", "group collapsed");
     const head = el("button", "group-head");
     head.type = "button";
-    head.innerHTML = `<span>${name}</span><span class="gcount">${items.length}</span>`;
+    head.innerHTML = `<svg class="chev"><use href="#ic-chevron"/></svg><span>${name}</span><span class="gcount">${items.length}</span>`;
     head.addEventListener("click", () => wrap.classList.toggle("collapsed"));
     const body = el("div", "group-body");
     for (const widget of items) {
       const tile = el("button", "tile");
       tile.type = "button";
       tile.dataset.id = widget.id;
-      tile.textContent = widget.name;
+      tile.innerHTML = `<span class="tico"><svg class="ic"><use href="#mk-i-${iconOf(widget.type)}"/></svg></span><span>${escapeHtml(widget.name)}</span>`;
       tile.addEventListener("click", () => void selectWidget(widget.id));
       body.append(tile);
     }
@@ -339,6 +366,26 @@ function refreshPreview() {
   const frame = $("wd-preview");
   if (!d) return;
   frame.src = `${d.url}?t=${Date.now()}`;
+  fitPreview();
+}
+
+/** Scales the native-size widget iframe to fit the preview stage. */
+function fitPreview() {
+  const d = state.detail;
+  const frame = $("wd-preview");
+  const wrap = $("wd-frame");
+  const stage = wrap ? wrap.parentElement : null;
+  if (!d || !frame || !wrap || !stage) return;
+  frame.style.width = `${d.size.width}px`;
+  frame.style.height = `${d.size.height}px`;
+  const pad = 44;
+  const availW = Math.max(120, stage.clientWidth - pad);
+  const availH = Math.max(120, stage.clientHeight - pad);
+  const scale = Math.max(0.15, Math.min(1, availW / d.size.width, availH / d.size.height));
+  frame.style.transformOrigin = "top left";
+  frame.style.transform = `scale(${scale})`;
+  wrap.style.width = `${Math.round(d.size.width * scale)}px`;
+  wrap.style.height = `${Math.round(d.size.height * scale)}px`;
 }
 
 function renderSettings() {
@@ -657,6 +704,12 @@ function initWidgetDesigner() {
       toast("No se pudo copiar");
     }
   });
+  $("wd-test").addEventListener("click", async () => {
+    const d = state.detail;
+    if (!d) return;
+    const result = await api.simulateWidget(d.id);
+    toast(result.ok ? "Prueba lanzada — mirá el preview" : result.message || "No se pudo probar");
+  });
   $("wd-save").addEventListener("click", () => void saveConfig());
   $("wd-replace").addEventListener("click", () => void replaceTemplate());
   $("wd-reset").addEventListener("click", () => void resetTemplate());
@@ -667,6 +720,11 @@ function initWidgetDesigner() {
   });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") show($("docs-modal"), false);
+  });
+  let resizeTimer;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(fitPreview, 120);
   });
 }
 
