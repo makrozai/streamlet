@@ -140,6 +140,7 @@ async function bootstrap(): Promise<void> {
       showOpenDialog: (options) => dialog.showOpenDialog(options),
     },
     widgetsRoot: join(APP_ROOT, "widgets"),
+    sourceStore,
     runtime: runtimeApp,
     credentialsError,
   });

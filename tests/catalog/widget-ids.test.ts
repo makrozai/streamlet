@@ -8,6 +8,7 @@ import {
   builtInPackageFor,
   fixedWidgets,
   widgetIdForType,
+  widgetTypeForId,
 } from "../../src/catalog/widget-ids.js";
 
 const WIDGETS_DIR = fileURLToPath(new URL("../../widgets/", import.meta.url));
@@ -37,6 +38,13 @@ describe("fixed widget ids (S2)", () => {
 
   it("throws for an unknown type", () => {
     expect(() => widgetIdForType("pill-unknown")).toThrow(/No fixed widget id/);
+  });
+
+  it("round-trips type <-> id", () => {
+    for (const type of WIDGET_TYPES) {
+      expect(widgetTypeForId(widgetIdForType(type.id))).toBe(type.id);
+    }
+    expect(widgetTypeForId("nope")).toBeUndefined();
   });
 
   it("lists every fixed widget in registry order", () => {

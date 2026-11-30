@@ -406,3 +406,60 @@ describe("widget config panel IPC (T17b)", () => {
     expect(stored.get("w1")?.channelId).toBe("42");
   });
 });
+
+describe("widget list + detail IPC (T5)", () => {
+  it("lists every non-custom widget with its fixed id", () => {
+    const { handlers } = harness();
+    const list = call(handlers, "swc:widgetList") as Array<{
+      id: string;
+      type: string;
+      name: string;
+      hasOverride: boolean;
+    }>;
+    expect(list.length).toBeGreaterThanOrEqual(15);
+    expect(list.every((w) => w.type !== "custom")).toBe(true);
+    expect(list.every((w) => w.hasOverride === false)).toBe(true);
+    expect(list.find((w) => w.type === "pill-last-follower")?.id).toBe("last-follower");
+    expect(list.find((w) => w.type === "chat-overlay")?.id).toBe("chat");
+  });
+
+  it("returns the detail (url/size/slots/options) for a built-in widget", () => {
+    const { handlers, widgetsRoot } = harness();
+    const dir = join(widgetsRoot, "chat-overlay");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, "widget.json"),
+      JSON.stringify({
+        type: "chat-overlay",
+        size: { width: 420, height: 720 },
+        config: { texts: { hint: { label: "Empty hint", default: "Chat messages will appear here" } } },
+      }),
+      "utf8",
+    );
+    writeFileSync(
+      join(dir, "index.html"),
+      `<html><body><li data-mk-text="hint">Chat messages will appear here</li></body></html>`,
+      "utf8",
+    );
+    const res = call(handlers, "swc:widgetDetail", "chat") as {
+      ok: boolean;
+      detail?: {
+        url: string;
+        size: { width: number; height: number };
+        options: Array<{ key: string }>;
+        textSlots: Array<{ key: string }>;
+      };
+    };
+    expect(res.ok).toBe(true);
+    expect(res.detail?.url).toBe("http://localhost:8710/w/chat");
+    expect(res.detail?.size).toEqual({ width: 420, height: 720 });
+    expect(res.detail?.options.map((o) => o.key)).toContain("excludedUsers");
+    expect(res.detail?.textSlots[0]?.key).toBe("hint");
+  });
+
+  it("rejects an unknown widget id", () => {
+    const { handlers } = harness();
+    const res = call(handlers, "swc:widgetDetail", "nope") as { ok: boolean };
+    expect(res.ok).toBe(false);
+  });
+});

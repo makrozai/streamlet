@@ -66,6 +66,15 @@ export function builtInPackageFor(typeId: string): string | undefined {
   return WIDGET_PACKAGE_BY_TYPE[typeId];
 }
 
+const TYPE_BY_ID: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(Object.entries(WIDGET_ID_BY_TYPE).map(([type, id]) => [id, type])),
+);
+
+/** The widget type for a fixed id (reverse of {@link widgetIdForType}). */
+export function widgetTypeForId(id: string): string | undefined {
+  return TYPE_BY_ID[id];
+}
+
 /** Every registered type paired with its fixed id, in registry order. */
 export function fixedWidgets(): ReadonlyArray<{ type: string; id: string }> {
   return WIDGET_TYPES.map((type) => ({ type: type.id, id: widgetIdForType(type.id) }));

@@ -21,6 +21,9 @@ import { basename, join } from "node:path";
 import type { App } from "../src/app/compose.js";
 import { DEFAULT_WIDGET_PORT } from "../src/app/compose.js";
 import type { KickAuthorizationFlow } from "../src/auth/kick-oauth.js";
+import { builtInPackageFor, widgetIdForType, widgetTypeForId } from "../src/catalog/widget-ids.js";
+import type { DesignSourceStore } from "../src/store/design-source-store.js";
+import { buildWidgetDetail } from "../src/ui/widget-model.js";
 import type { KeywordRulesInput } from "../src/projection/keyword-matcher.js";
 import { KeywordMatcher } from "../src/projection/keyword-matcher.js";
 import type { StoredWidget } from "../src/server/widget-server.js";
@@ -98,6 +101,8 @@ export interface ShellIpcDeps {
   dialog: DialogLike;
   /** Absolute path of the built-in widgets folder. */
   widgetsRoot: string;
+  /** Per-widget design source overrides (userData/designs). Optional in tests. */
+  sourceStore?: DesignSourceStore;
   runtime: ShellRuntime;
   /** Credential-load failure to surface on the account action, when any. */
   credentialsError?: string;
@@ -296,6 +301,53 @@ export function registerIpc(deps: ShellIpcDeps): void {
   });
 
   ipc.handle("swc:listWidgets", () => runtime.widgets.list());
+
+  ipc.handle("swc:widgetList", () => {
+    const store = deps.sourceStore;
+    return widgetTypeOptions()
+      .filter((type) => type.id !== "custom")
+      .map((type) => {
+        const id = widgetIdForType(type.id);
+        return {
+          type: type.id,
+          id,
+          name: type.label,
+          description: type.description,
+          hasOverride: store ? store.hasOverride(id) : false,
+        };
+      });
+  });
+
+  ipc.handle("swc:widgetDetail", (_event, rawId) => {
+    const id = String(rawId ?? "");
+    const type = widgetTypeForId(id);
+    if (!type) return { ok: false, message: "Unknown widget." };
+    const meta = widgetTypeOptions().find((entry) => entry.id === type);
+    if (!meta) return { ok: false, message: "Unknown widget." };
+    const pkg = builtInPackageFor(type);
+    if (pkg === undefined) {
+      return { ok: false, message: "This widget needs an uploaded template." };
+    }
+    const builtInDir = join(deps.widgetsRoot, pkg);
+    const store = deps.sourceStore;
+    try {
+      const files = store ? store.resolve(id, builtInDir) : readDesignFiles(builtInDir);
+      const config = parseWidgetInstanceConfig(runtime.getSetting(widgetConfigSettingKey(id)));
+      const detail = buildWidgetDetail({
+        type,
+        id,
+        name: meta.label,
+        description: meta.description,
+        files,
+        ...(config !== undefined ? { config } : {}),
+        baseUrl: `http://localhost:${runtime.port() ?? DEFAULT_WIDGET_PORT}`,
+        hasOverride: store ? store.hasOverride(id) : false,
+      });
+      return { ok: true, detail };
+    } catch (error) {
+      return { ok: false, message: messageOf(error) };
+    }
+  });
 
   /** Live readout inputs for one instance (goal + latest derived current). */
   function panelReadout(
