@@ -38,6 +38,34 @@ export function widgetIdForType(typeId: string): string {
   return id;
 }
 
+/**
+ * Built-in package directory (under `widgets/`) for each type. `custom` has
+ * none: it requires an uploaded template. Used by precompile and the built-in
+ * picker to map a type to its default design source.
+ */
+export const WIDGET_PACKAGE_BY_TYPE: Readonly<Record<string, string>> = Object.freeze({
+  "pill-last-follower": "stream-pill-follower",
+  "pill-last-subscriber": "stream-pill-subscriber",
+  "pill-last-donor": "stream-pill-donor",
+  "goal-followers": "goal-followers",
+  "goal-subs": "goal-subs",
+  "goal-stream-kicks": "goal-stream-kicks",
+  "alert-box": "alert-box",
+  "last-n-lists": "last-n-lists",
+  "top-donors": "top-donors",
+  "session-counters": "session-counters",
+  "viewers-uptime": "viewers-uptime",
+  "chat-overlay": "chat-overlay",
+  "poll-overlay": "poll-overlay",
+  "pin-banner": "pin-banner",
+  "redeem-moderation": "redeem-moderation",
+});
+
+/** The built-in package dir for a type, or undefined for `custom`. */
+export function builtInPackageFor(typeId: string): string | undefined {
+  return WIDGET_PACKAGE_BY_TYPE[typeId];
+}
+
 /** Every registered type paired with its fixed id, in registry order. */
 export function fixedWidgets(): ReadonlyArray<{ type: string; id: string }> {
   return WIDGET_TYPES.map((type) => ({ type: type.id, id: widgetIdForType(type.id) }));

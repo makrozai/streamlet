@@ -23,8 +23,16 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { createApp, type App } from "../src/app/compose.js";
 import type { KickAccountOptions } from "../src/app/account-auth.js";
 import { loadKickCredentials, resolveCredentialConfigPath } from "../src/app/credentials.js";
+import { precompileBuiltIns } from "../src/app/precompile.js";
 import { DEFAULT_TOKENS_FILENAME } from "../src/auth/token-store.js";
+import { compileWidget } from "../src/compiler/compile.js";
+import { parseManifest } from "../src/compiler/manifest.js";
+import { DesignSourceStore } from "../src/store/design-source-store.js";
 import { CHANNELS_SETTINGS_KEY, parseChannelsSettings } from "../src/ui/wizard.js";
+import {
+  parseWidgetInstanceConfig,
+  widgetConfigSettingKey,
+} from "../src/ui/widget-config.js";
 import { createBeforeQuitHandler, registerIpc } from "./shell-ipc.js";
 import { isSmokeMode, runSmokeExit, runStartup } from "./startup.js";
 
@@ -107,6 +115,21 @@ async function bootstrap(): Promise<void> {
       // A bad stored slug skips that channel; the rest still run.
     }
   }
+
+  // Precompile the built-in widgets under their fixed ids so every widget has
+  // a live URL + preview from the start (S3). Safe to re-run; a broken package
+  // is skipped without blocking the rest.
+  const sourceStore = new DesignSourceStore(join(app.getPath("userData"), "designs"));
+  precompileBuiltIns({
+    widgetsRoot: join(APP_ROOT, "widgets"),
+    resolve: (id, builtInDir) => sourceStore.resolve(id, builtInDir),
+    getConfig: (id) =>
+      parseWidgetInstanceConfig(runtimeApp.getSetting(widgetConfigSettingKey(id))),
+    put: (id, widget) => runtimeApp.widgets.put(id, widget),
+    channelId: runtimeApp.listChannels()[0]?.channelId ?? "",
+    compile: compileWidget,
+    parseManifest,
+  });
 
   registerIpc({
     ipc: ipcMain,
