@@ -233,3 +233,43 @@ required variables.
 - Exact `::part` theming list per Web Awesome component (iterate visually).
 - Whether to keep `swc:compileDesign` or fully retire it.
 - The app icon (`.ico`) for the installer — unrelated, still open.
+
+## Revision 2 — owner mockup review (2026-11-30)
+
+The owner reviewed the navigable mockup and confirmed these changes; this
+section supersedes the earlier scope where it differs.
+
+- **Per-event alerts.** Replace the single combined `alert-box` with six types
+  and packages: `alert-follow`, `alert-sub`, `alert-gift`, `alert-donation`,
+  `alert-redeem`, `alert-host` (480×160 each; fixed ids = type). Each carries
+  only its event's tokens and text slots (e.g. `alert-sub`: `swc:on.sub`,
+  `swc:last_sub.*`; `alert-gift`: `swc:last_gift.*`; `alert-donation`:
+  `swc:last_donor.*`; `alert-redeem`: `swc:last_redeem.*`; `alert-host`:
+  `swc:last_host.*`). The combined `alert-box` is retired.
+- **Template = HTML/CSS/JS only.** The user uploads `index.html` (+ optional
+  `style.css`, `widget.js`); **no `widget.json` required**. The app supplies the
+  type (selected widget), the text slots (from `data-mk-text`, label = element
+  text), the goal (from `swc:goal.*` tokens) and the design-system flag. An
+  optional `widget.json` may still override defaults for advanced use.
+- **Size is intrinsic.** Measure the design (render in a same-origin iframe
+  without running its `widget.js`, read `scrollWidth`/`scrollHeight`) and show
+  it read-only as the OBS recommendation. Honor optional
+  `--widget-width`/`--widget-height` CSS vars when present. No editable size.
+- **`config.options` (new).** Per-widget display options in
+  `widget.<id>.config.options`, validated against a per-type option schema,
+  injected into the compiled widget (e.g. `window.swc.config`) and read by
+  `widget.js`. Chat: `excludedUsers` (default `streamelements, botrix,
+  nightbot, streamlabs`), `maxMessages`, `showBadges`, `showColors`,
+  `hideCommands`. Alerts: `durationSeconds`.
+- **Goals are per widget.** Remove the global goal targets from Settings; each
+  goal widget owns its target + mode (already supported by the per-instance
+  goal config). Global Settings keeps keyword rules (they highlight chat and
+  fire `swc:on.keyword`) and app preferences.
+- **Layout.** Widgets are grouped (Pills, Metas, Alertas, Listas y rankings,
+  Estadísticas, Chat e interacción, Moderación y fijados) and **collapsed by
+  default**; the list shows only the widget name; **preview + settings side by
+  side**; glass cards only for the URL hero and the preview; icons for actions
+  (copy, upload, reset, docs, save, close); everything in **Spanish**.
+- **Theme.** Solid dark background `#0c0416` (no gradient), higher glass/text
+  contrast; editable inputs use a darker fill (`#06010c`) with a visible border
+  so they never blend into the background.

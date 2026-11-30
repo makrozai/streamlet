@@ -24,6 +24,7 @@
 import { scanTextSlots } from "../compiler/html-scan.js";
 import type { WidgetManifest } from "../compiler/manifest.js";
 import { positiveNumber, provided, type FieldIssue } from "./settings.js";
+import type { WidgetOptionValue } from "./widget-options.js";
 
 export type GoalKey = "followers" | "kicks" | "subs";
 export type GoalModeOption = "total" | "session";
@@ -32,6 +33,8 @@ export type GoalModeOption = "total" | "session";
 export interface WidgetInstanceConfig {
   goal?: { target: number; mode: GoalModeOption };
   texts?: Record<string, string>;
+  /** Display options (`widget-options.ts` validates them against the type). */
+  options?: Record<string, WidgetOptionValue>;
 }
 
 /** The settings key holding one instance's config JSON. */
@@ -39,11 +42,12 @@ export function widgetConfigSettingKey(widgetId: string): string {
   return `widget.${widgetId}.config`;
 }
 
-/** Canonical settings JSON (key order: goal, then texts). */
+/** Canonical settings JSON (key order: goal, texts, options). */
 export function widgetConfigSettingsValue(config: WidgetInstanceConfig): string {
   return JSON.stringify({
     ...(config.goal !== undefined ? { goal: config.goal } : {}),
     ...(config.texts !== undefined ? { texts: config.texts } : {}),
+    ...(config.options !== undefined ? { options: config.options } : {}),
   });
 }
 
@@ -84,6 +88,20 @@ export function parseWidgetInstanceConfig(
     config.texts = normalized;
   }
 
+  const options = obj.options;
+  if (typeof options === "object" && options !== null && !Array.isArray(options)) {
+    const normalized: Record<string, WidgetOptionValue> = {};
+    for (const [key, value] of Object.entries(options)) {
+      if (
+        key.trim() !== "" &&
+        (typeof value === "string" || typeof value === "number" || typeof value === "boolean")
+      ) {
+        normalized[key] = value;
+      }
+    }
+    config.options = normalized;
+  }
+
   return config;
 }
 
@@ -92,6 +110,7 @@ export interface WidgetConfigFormInput {
   goalTarget?: string | number;
   goalMode?: string | number;
   texts?: Record<string, string | number | undefined>;
+  options?: Record<string, string | number | boolean | undefined>;
 }
 
 export interface WidgetConfigFormResult {
@@ -146,6 +165,18 @@ export function widgetConfigSettings(
       if (text !== "") texts[key] = text;
     }
     if (Object.keys(texts).length > 0) config.texts = texts;
+  }
+
+  const optionsIn = input.options;
+  if (optionsIn !== undefined) {
+    const options: Record<string, WidgetOptionValue> = {};
+    for (const [key, value] of Object.entries(optionsIn)) {
+      if (key.trim() === "" || value === undefined) continue;
+      if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+        options[key] = value;
+      }
+    }
+    if (Object.keys(options).length > 0) config.options = options;
   }
 
   if (issues.length > 0) return { settings: {}, issues };
