@@ -16,6 +16,48 @@
   var MAX_SEEN = 240;
   var EMOTE_RE = /\[emote:([A-Za-z0-9_-]+):([^\]]*)\]/g;
 
+  // Display options (injected by the compiler as #swc-config). Absent values
+  // fall back to the safe defaults below; excludedUsers defaults to the usual
+  // chat bots so the wall is not flooded.
+  var CFG = (function () {
+    try {
+      var node = document.getElementById("swc-config");
+      return node && node.textContent ? JSON.parse(node.textContent) || {} : {};
+    } catch (e) {
+      return {};
+    }
+  })();
+  var EXCLUDED = (function () {
+    var raw =
+      typeof CFG.excludedUsers === "string"
+        ? CFG.excludedUsers
+        : "streamelements, botrix, nightbot, streamlabs";
+    var set = Object.create(null);
+    raw.split(",").forEach(function (part) {
+      var user = part.trim().toLowerCase();
+      if (user) set[user] = true;
+    });
+    return set;
+  })();
+  function intOpt(value, min, max, fallback) {
+    var n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+    if (!isFinite(n)) return fallback;
+    n = Math.floor(n);
+    return n < min ? min : n > max ? max : n;
+  }
+  var MAX_MESSAGES = intOpt(CFG.maxMessages, 1, 100, MAX_ROWS);
+  var SHOW_BADGES = CFG.showBadges !== false;
+  var SHOW_COLORS = CFG.showColors !== false;
+  var HIDE_COMMANDS = CFG.hideCommands !== false;
+
+  function shouldSkip(msg) {
+    if (msg.user && EXCLUDED[String(msg.user).toLowerCase()]) return true;
+    if (HIDE_COMMANDS && typeof msg.content === "string" && msg.content.trim().charAt(0) === "!") {
+      return true;
+    }
+    return false;
+  }
+
   var swc = window.swc;
   var rows = document.getElementById("swc-chat-rows");
   if (!rows || !swc || typeof swc.on !== "function") return;
@@ -168,6 +210,7 @@
 
   function appendRow(msg) {
     if (!msg.content && !msg.user) return null;
+    if (shouldSkip(msg)) return null;
     var key = keyOf(msg);
     var existing = seen[key];
     if (existing) return existing;
@@ -179,7 +222,7 @@
     row.className = "row mk-row mk-rise swc-anim";
     if (msg.id) row.setAttribute("data-msg-id", msg.id);
 
-    if (msg.badges.length) {
+    if (msg.badges.length && SHOW_BADGES) {
       var badges = document.createElement("span");
       badges.className = "badges";
       for (var i = 0; i < msg.badges.length; i += 1) {
@@ -191,7 +234,7 @@
     var name = document.createElement("span");
     name.className = "name";
     name.textContent = msg.user;
-    if (msg.color) name.style.color = msg.color;
+    if (msg.color && SHOW_COLORS) name.style.color = msg.color;
     row.appendChild(name);
 
     var body = document.createElement("span");
@@ -202,7 +245,7 @@
     rows.appendChild(row);
     remember(key, row, msg.id);
 
-    while (rows.children.length > MAX_ROWS) {
+    while (rows.children.length > MAX_MESSAGES) {
       rows.removeChild(rows.firstElementChild);
     }
     scrollDown();

@@ -66,6 +66,13 @@ export interface CompileInstanceConfig {
    * declared default, else the element's current text stays.
    */
   texts?: Record<string, string>;
+  /**
+   * Per-widget display options (validated/clamped by `widget-options.ts`).
+   * Injected into the document as `<script type="application/json"
+   * id="swc-config">` so the design's `widget.js` can read them. Only injected
+   * when non-empty, so option-less widgets keep a byte-identical output.
+   */
+  options?: Record<string, string | number | boolean>;
 }
 
 export interface BindingTarget {
@@ -363,6 +370,15 @@ export function compileWidget(input: CompileInput): CompileResult {
       JSON.stringify(bindingTable),
     )}</script>\n`,
   });
+  const optionValues = instanceConfig?.options;
+  if (optionValues && Object.keys(optionValues).length > 0) {
+    insertions.push({
+      at: endAt,
+      text: `<script type="application/json" id="swc-config">${escapeScriptJson(
+        JSON.stringify(optionValues),
+      )}</script>\n`,
+    });
+  }
   insertions.push({ at: endAt, text: `${BRIDGE_PLACEHOLDER}\n` });
   if (design.js) {
     assets.push("widget.js");
