@@ -25,10 +25,18 @@ export interface DesignFiles {
   manifest: string;
 }
 
+/** Structural surface the shell needs (lets tests fake the store). */
+export interface DesignSourceStoreLike {
+  hasOverride(id: string): boolean;
+  resolve(id: string, builtInDir: string): DesignFiles;
+  write(id: string, files: DesignFiles): void;
+  reset(id: string): void;
+}
+
 /** Fixed ids are url-safe slugs; anything else is rejected (no path traversal). */
 const ID_PATTERN = /^[a-z0-9-]+$/;
 
-export class DesignSourceStore {
+export class DesignSourceStore implements DesignSourceStoreLike {
   readonly #root: string;
 
   constructor(root: string) {

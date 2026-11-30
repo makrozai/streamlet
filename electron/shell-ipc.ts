@@ -22,8 +22,10 @@ import type { App } from "../src/app/compose.js";
 import { DEFAULT_WIDGET_PORT } from "../src/app/compose.js";
 import type { KickAuthorizationFlow } from "../src/auth/kick-oauth.js";
 import { builtInPackageFor, widgetIdForType, widgetTypeForId } from "../src/catalog/widget-ids.js";
-import type { DesignSourceStore } from "../src/store/design-source-store.js";
+import { parseManifest } from "../src/compiler/manifest.js";
+import type { DesignSourceStoreLike } from "../src/store/design-source-store.js";
 import { buildWidgetDetail } from "../src/ui/widget-model.js";
+import { normalizeWidgetOptions } from "../src/ui/widget-options.js";
 import type { KeywordRulesInput } from "../src/projection/keyword-matcher.js";
 import { KeywordMatcher } from "../src/projection/keyword-matcher.js";
 import type { StoredWidget } from "../src/server/widget-server.js";
@@ -102,7 +104,7 @@ export interface ShellIpcDeps {
   /** Absolute path of the built-in widgets folder. */
   widgetsRoot: string;
   /** Per-widget design source overrides (userData/designs). Optional in tests. */
-  sourceStore?: DesignSourceStore;
+  sourceStore?: DesignSourceStoreLike;
   runtime: ShellRuntime;
   /** Credential-load failure to surface on the account action, when any. */
   credentialsError?: string;
@@ -344,6 +346,135 @@ export function registerIpc(deps: ShellIpcDeps): void {
         hasOverride: store ? store.hasOverride(id) : false,
       });
       return { ok: true, detail };
+    } catch (error) {
+      return { ok: false, message: messageOf(error) };
+    }
+  });
+
+  /** Save one widget's config: the main reads the resolved source and recompiles. */
+  ipc.handle("swc:widgetSaveConfig", (_event, payload) => {
+    const input = (payload ?? {}) as { id?: unknown; config?: unknown };
+    const id = String(input.id ?? "");
+    const type = widgetTypeForId(id);
+    if (!type) return { ok: false, message: "Unknown widget." };
+    const pkg = builtInPackageFor(type);
+    if (pkg === undefined) return { ok: false, message: "This widget needs an uploaded template." };
+    const stored = runtime.widgets.get(id);
+    if (stored === undefined) return { ok: false, message: "Precompile the widget first." };
+    const config = parseWidgetInstanceConfig(JSON.stringify(input.config ?? {})) ?? {};
+    const options = normalizeWidgetOptions(type, config.options);
+    if (Object.keys(options).length > 0) config.options = options;
+    else delete config.options;
+    const builtInDir = join(deps.widgetsRoot, pkg);
+    const store = deps.sourceStore;
+    try {
+      const files = store ? store.resolve(id, builtInDir) : readDesignFiles(builtInDir);
+      const outcome = compileDesign(files, {
+        widgetId: id,
+        baseUrl: `http://localhost:${runtime.port() ?? DEFAULT_WIDGET_PORT}`,
+        instanceConfig: config,
+      });
+      if (!outcome.ok) return { ok: false, issues: outcome.issues };
+      runtime.setSetting(widgetConfigSettingKey(id), widgetConfigSettingsValue(config));
+      runtime.widgets.put(id, { html: outcome.html, channelId: stored.channelId });
+      return { ok: true, url: outcome.url, config };
+    } catch (error) {
+      return { ok: false, message: messageOf(error) };
+    }
+  });
+
+  /** Replace a widget's template: validate, persist the override, recompile. */
+  ipc.handle("swc:replaceWidgetDesign", (_event, payload) => {
+    const input = (payload ?? {}) as {
+      id?: unknown;
+      files?: DesignSource;
+      designSystem?: unknown;
+      size?: unknown;
+    };
+    const id = String(input.id ?? "");
+    const type = widgetTypeForId(id);
+    if (!type) return { ok: false, message: "Unknown widget." };
+    const pkg = builtInPackageFor(type);
+    if (pkg === undefined) return { ok: false, message: "This widget needs an uploaded template." };
+    const files = input.files;
+    if (files === undefined || String(files.html ?? "").trim() === "") {
+      return { ok: false, message: "The folder has no index.html." };
+    }
+    const store = deps.sourceStore;
+    if (!store) return { ok: false, message: "Design storage is unavailable." };
+    const builtInDir = join(deps.widgetsRoot, pkg);
+    try {
+      let manifestSource = String(files.manifest ?? "").trim();
+      if (manifestSource === "") {
+        const builtInManifest = parseManifest(readDesignFiles(builtInDir).manifest);
+        const sizeObj = input.size as { width?: unknown; height?: unknown } | undefined;
+        const isDim = (d: unknown): d is number =>
+          typeof d === "number" && Number.isInteger(d) && d > 0;
+        const size =
+          sizeObj && isDim(sizeObj.width) && isDim(sizeObj.height)
+            ? { width: sizeObj.width, height: sizeObj.height }
+            : builtInManifest.size;
+        manifestSource = JSON.stringify({
+          type,
+          size,
+          ...(typeof input.designSystem === "boolean" ? { designSystem: input.designSystem } : {}),
+        });
+      } else {
+        // The selected widget owns the type: validate, then force it.
+        const parsed = parseManifest(manifestSource);
+        manifestSource = JSON.stringify({ ...parsed, type });
+      }
+      const candidate: DesignSource = { ...files, manifest: manifestSource };
+      const config = parseWidgetInstanceConfig(runtime.getSetting(widgetConfigSettingKey(id))) ?? {};
+      const outcome = compileDesign(candidate, {
+        widgetId: id,
+        baseUrl: `http://localhost:${runtime.port() ?? DEFAULT_WIDGET_PORT}`,
+        instanceConfig: config,
+        ...(typeof input.designSystem === "boolean"
+          ? { designSystem: input.designSystem }
+          : {}),
+      });
+      if (!outcome.ok) return { ok: false, issues: outcome.issues };
+      store.write(id, {
+        html: candidate.html,
+        ...(candidate.css !== undefined ? { css: candidate.css } : {}),
+        ...(candidate.js !== undefined ? { js: candidate.js } : {}),
+        manifest: manifestSource,
+      });
+      runtime.widgets.put(id, {
+        html: outcome.html,
+        channelId: runtime.widgets.get(id)?.channelId ?? runtime.listChannels()[0]?.channelId ?? "",
+      });
+      return { ok: true, url: outcome.url, source: "override" as const };
+    } catch (error) {
+      return { ok: false, message: messageOf(error) };
+    }
+  });
+
+  /** Discard a widget's uploaded template and recompile the built-in one. */
+  ipc.handle("swc:resetWidgetDesign", (_event, rawId) => {
+    const id = String(rawId ?? "");
+    const type = widgetTypeForId(id);
+    if (!type) return { ok: false, message: "Unknown widget." };
+    const pkg = builtInPackageFor(type);
+    if (pkg === undefined) return { ok: false, message: "This widget needs an uploaded template." };
+    const store = deps.sourceStore;
+    if (store) store.reset(id);
+    const builtInDir = join(deps.widgetsRoot, pkg);
+    try {
+      const builtInFiles = readDesignFiles(builtInDir);
+      const config = parseWidgetInstanceConfig(runtime.getSetting(widgetConfigSettingKey(id))) ?? {};
+      const outcome = compileDesign(builtInFiles, {
+        widgetId: id,
+        baseUrl: `http://localhost:${runtime.port() ?? DEFAULT_WIDGET_PORT}`,
+        instanceConfig: config,
+      });
+      if (!outcome.ok) return { ok: false, issues: outcome.issues };
+      runtime.widgets.put(id, {
+        html: outcome.html,
+        channelId: runtime.widgets.get(id)?.channelId ?? runtime.listChannels()[0]?.channelId ?? "",
+      });
+      return { ok: true, url: outcome.url, source: "builtin" as const };
     } catch (error) {
       return { ok: false, message: messageOf(error) };
     }
