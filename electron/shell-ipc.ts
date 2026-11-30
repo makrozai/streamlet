@@ -414,12 +414,24 @@ export function registerIpc(deps: ShellIpcDeps): void {
       .filter((type) => type.id !== "custom")
       .map((type) => {
         const id = widgetIdForType(type.id);
+        const pkg = builtInPackageFor(type.id);
+        let size: { width: number; height: number } | undefined;
+        if (pkg !== undefined) {
+          try {
+            const dir = join(deps.widgetsRoot, pkg);
+            const files = store ? store.resolve(id, dir) : readDesignFiles(dir);
+            size = parseManifest(files.manifest).size;
+          } catch {
+            size = undefined;
+          }
+        }
         return {
           type: type.id,
           id,
           name: type.label,
           description: type.description,
           hasOverride: store ? store.hasOverride(id) : false,
+          ...(size !== undefined ? { size } : {}),
         };
       });
   });

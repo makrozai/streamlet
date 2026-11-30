@@ -115,7 +115,11 @@
         <div class="designer">
           <aside class="widget-list">
             <div class="wl-head"><h2>Widgets</h2><span class="count" id="widget-count">0</span></div>
+            <div class="wl-search">
+              <input id="widget-search" type="search" placeholder="Buscar widget…" autocomplete="off" aria-label="Buscar widget" />
+            </div>
             <div class="widget-groups" id="widget-groups"></div>
+            <div class="empty" id="widget-no-results" hidden>No hay widgets que coincidan.</div>
           </aside>
 
           <section class="widget-detail">
@@ -140,8 +144,13 @@
                 <div class="hint" id="wd-channel-hint"></div>
                 <div class="actions">
                   <button class="btn" id="wd-open" type="button">Abrir</button>
-                  <button class="btn" id="wd-demo" type="button">Ver con datos de ejemplo</button>
-                  <button class="btn" id="wd-test" type="button">Probar widget</button>
+                  <details class="more" id="wd-more">
+                    <summary class="btn">Más</summary>
+                    <div class="more-menu">
+                      <button class="btn" id="wd-demo" type="button">Ver con datos de ejemplo</button>
+                      <button class="btn" id="wd-test" type="button">Probar widget</button>
+                    </div>
+                  </details>
                 </div>
               </div>
 

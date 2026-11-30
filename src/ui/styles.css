@@ -299,6 +299,12 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .widget-list { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
 .wl-head { display: flex; align-items: center; gap: 10px; padding: 16px 18px 8px; flex: none; }
 .wl-head h2 { font-size: 13px; margin: 0; font-weight: 600; }
+.wl-search { padding: 0 14px 8px; flex: none; }
+.wl-search input {
+  width: 100%; padding: 8px 11px; border-radius: 9px; border: 1px solid var(--line);
+  background: rgba(10, 3, 18, 0.55); color: var(--text); font: 12.5px var(--sans);
+}
+.wl-search input:focus { outline: none; border-color: rgba(217, 139, 240, 0.55); }
 .count { margin-left: auto; font-size: 11px; color: var(--text-muted); background: rgba(255, 250, 202, 0.08); border-radius: 999px; padding: 2px 9px; }
 .widget-groups { overflow: auto; padding: 2px 8px 16px; min-height: 0; }
 .group { margin-top: 4px; }
@@ -329,6 +335,26 @@ code { font-family: var(--mono); font-size: 0.92em; }
   background: rgba(255, 250, 202, 0.06); color: var(--accent);
 }
 .tile .tico .ic { width: 16px; height: 16px; }
+.tile .tmeta { margin-left: auto; display: flex; align-items: center; gap: 5px; flex: none; }
+.tile .tname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tchip {
+  font-size: 10px; font-weight: 600; color: var(--text-muted); background: rgba(255, 250, 202, 0.07);
+  border-radius: 999px; padding: 1px 7px; font-family: var(--mono);
+}
+.tchip.own { color: #12041f; background: var(--accent); font-family: var(--sans); }
+
+/* Hero overflow menu: one primary action stays visible. */
+.more { position: relative; }
+.more > summary { list-style: none; cursor: pointer; }
+.more > summary::-webkit-details-marker { display: none; }
+.more-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 6; min-width: 210px;
+  display: flex; flex-direction: column; gap: 6px; padding: 8px;
+  background: var(--panel-raised); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+.more-menu .btn { justify-content: flex-start; }
+.more-menu .btn[hidden] { display: none; }
 
 .widget-detail { overflow: auto; padding: 24px 28px 44px; min-height: 0; }
 .wd-empty { padding: 60px 24px; color: var(--text-muted); text-align: center; }

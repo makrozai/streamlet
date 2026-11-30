@@ -527,8 +527,7 @@ function initWindowControls() {
 /* ── designer: widget list ────────────────────────────────────── */
 
 /** The grouping the Designer shows (top to bottom). */
-const GROUP_ORDER = [
-  "Pills",
+const GROUP_ORDER = [  "Pills",
   "Metas",
   "Alertas",
   "Listas y rankings",
@@ -568,6 +567,28 @@ const TYPE_GROUP = {
 
 function groupOf(type) {
   return TYPE_GROUP[type] ?? "Otros";
+}
+
+/** Designer list: remembered collapsed groups (first run = all collapsed). */
+const COLLAPSED_GROUPS_KEY = "swc.designer.collapsed";
+
+function collapsedGroups() {
+  try {
+    const raw = localStorage.getItem(COLLAPSED_GROUPS_KEY);
+    if (raw === null) return new Set(GROUP_ORDER);
+    const parsed = JSON.parse(raw);
+    return new Set(Array.isArray(parsed) ? parsed.filter((name) => typeof name === "string") : []);
+  } catch {
+    return new Set(GROUP_ORDER);
+  }
+}
+
+function saveCollapsedGroups(groups) {
+  try {
+    localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify([...groups]));
+  } catch {
+    // Private/denied storage: the list still works, it just forgets.
+  }
 }
 
 const TYPE_ICON = {
@@ -652,10 +673,19 @@ async function loadWidgetList() {
 function renderWidgetGroups() {
   const container = $("widget-groups");
   container.innerHTML = "";
-  $("widget-count").textContent = String(state.widgets.length);
+  const query = ($("widget-search")?.value ?? "").trim().toLowerCase();
+  const matches = (widget) =>
+    query === "" ||
+    `${nameOf(widget.type, widget.name)} ${widget.description ?? ""} ${widget.type}`
+      .toLowerCase()
+      .includes(query);
+  const visible = state.widgets.filter(matches);
+  $("widget-count").textContent =
+    query === "" ? String(state.widgets.length) : `${visible.length}/${state.widgets.length}`;
+  show($("widget-no-results"), visible.length === 0);
 
   const byGroup = new Map();
-  for (const widget of state.widgets) {
+  for (const widget of visible) {
     const group = groupOf(widget.type);
     if (!byGroup.has(group)) byGroup.set(group, []);
     byGroup.get(group).push(widget);
@@ -664,19 +694,32 @@ function renderWidgetGroups() {
     [...byGroup.keys()].filter((name) => !GROUP_ORDER.includes(name)),
   );
 
+  const collapsed = collapsedGroups();
   for (const name of groups) {
     const items = byGroup.get(name);
-    const wrap = el("div", "group collapsed");
+    // A search always opens the matching groups; otherwise the stored state
+    // decides (all collapsed on the first run).
+    const isCollapsed = query === "" && collapsed.has(name);
+    const wrap = el("div", `group${isCollapsed ? " collapsed" : ""}`);
     const head = el("button", "group-head");
     head.type = "button";
     head.innerHTML = `<svg class="chev"><use href="#ic-chevron"/></svg><span>${name}</span><span class="gcount">${items.length}</span>`;
-    head.addEventListener("click", () => wrap.classList.toggle("collapsed"));
+    head.addEventListener("click", () => {
+      wrap.classList.toggle("collapsed");
+      if (query === "") {
+        const next = collapsedGroups();
+        if (wrap.classList.contains("collapsed")) next.add(name);
+        else next.delete(name);
+        saveCollapsedGroups(next);
+      }
+    });
     const body = el("div", "group-body");
     for (const widget of items) {
       const tile = el("button", "tile");
       tile.type = "button";
       tile.dataset.id = widget.id;
-      tile.innerHTML = `<span class="tico"><svg class="ic"><use href="#mk-i-${iconOf(widget.type)}"/></svg></span><span>${escapeHtml(nameOf(widget.type, widget.name))}</span>`;
+      const size = widget.size ? `${widget.size.width}×${widget.size.height}` : "";
+      tile.innerHTML = `<span class="tico"><svg class="ic"><use href="#mk-i-${iconOf(widget.type)}"/></svg></span><span class="tname">${escapeHtml(nameOf(widget.type, widget.name))}</span><span class="tmeta">${size ? `<span class="tchip">${size}</span>` : ""}${widget.hasOverride ? '<span class="tchip own">propio</span>' : ""}</span>`;
       tile.addEventListener("click", () => void selectWidget(widget.id));
       body.append(tile);
     }
@@ -698,7 +741,13 @@ function markSelected(id) {
 
 /* ── designer: detail ─────────────────────────────────────────── */
 
-async function selectWidget(id) {
+async function selectWidget(id, options = {}) {
+  const force = options.force === true;
+  // Clicking the already-open widget keeps the in-progress edits.
+  if (!force && state.detail?.id === id && state.dirty === false) return;
+  if (!force && state.dirty && state.detail !== null && state.detail.id !== id) {
+    if (!window.confirm("Tenés cambios sin guardar. ¿Descartarlos?")) return;
+  }
   const result = await api.widgetDetail(id);
   if (!result.ok) {
     toast(result.message ?? "No se pudo abrir el widget.");
@@ -922,8 +971,8 @@ async function saveConfig() {
   $("wd-issues").hidden = true;
   state.dirty = false;
   $("wd-save").hidden = true;
-  toast("Guardado — recompilado en vivo");
-  await selectWidget(d.id);
+  toast("Guardado - recompilado en vivo");
+  await selectWidget(d.id, { force: true });
 }
 
 function showIssues(result) {
@@ -1030,7 +1079,7 @@ async function replaceTemplate() {
   }
   $("wd-issues").hidden = true;
   toast("Template reemplazado — recompilado");
-  await selectWidget(d.id);
+  await selectWidget(d.id, { force: true });
 }
 
 async function resetTemplate() {
@@ -1043,7 +1092,7 @@ async function resetTemplate() {
   }
   $("wd-issues").hidden = true;
   toast("Volviste al diseño incluido");
-  await selectWidget(d.id);
+  await selectWidget(d.id, { force: true });
 }
 
 /* ── designer: docs ───────────────────────────────────────────── */
@@ -1101,6 +1150,15 @@ async function openDocs() {
 /* ── designer: init ───────────────────────────────────────────── */
 
 function initWidgetDesigner() {
+  // Search filters the 20 widgets and opens the matching groups.
+  $("widget-search")?.addEventListener("input", () => renderWidgetGroups());
+
+  // The overflow menu closes after choosing an action or clicking outside.
+  const more = $("wd-more");
+  document.addEventListener("click", (event) => {
+    if (more && more.open && !more.contains(event.target)) more.open = false;
+  });
+
   $("wd-copy").addEventListener("click", async () => {
     const url = $("wd-url").textContent.trim();
     if (!url) return;
@@ -1114,6 +1172,7 @@ function initWidgetDesigner() {
   $("wd-test").addEventListener("click", async () => {
     const d = state.detail;
     if (!d) return;
+    if (more) more.open = false;
     const result = await api.simulateWidget(d.id);
     toast(result.ok ? "Prueba lanzada - mirá el preview" : result.message || "No se pudo probar");
   });
@@ -1127,6 +1186,7 @@ function initWidgetDesigner() {
   $("wd-demo").addEventListener("click", async () => {
     const d = state.detail;
     if (!d) return;
+    if (more) more.open = false;
     await api.openUrl(`${d.url}?demo=1&v=${Date.now()}`);
   });
   $("wd-save").addEventListener("click", () => void saveConfig());

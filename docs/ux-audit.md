@@ -15,6 +15,12 @@ streamer who opens it once before going live.
 - The panel exposed a real query bug: `recentEvents` took the newest 40 rows and
   filtered counters afterwards, which hid older chat/pin/poll events. The store
   now excludes `counter_update`/`raw` in SQL.
+- **Designer simplifier:** search box (filters name/description/type and opens
+  the matching groups), remembered collapsed groups, tile chips (size,
+  "propio"), the hero reduced to **Abrir** + a **Más** menu (demo/test), and an
+  unsaved-changes guard when switching widgets (`force` reloads after save or
+  template changes).
+
 
 ## What exists today
 

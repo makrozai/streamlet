@@ -124,4 +124,14 @@ Kick exists), Kick follower history backfill (no public endpoint).
   live channel: socket connected, poller fresh, chat event listed, no
   follow/sub/donation captured (matching the pills). **848/848** + typecheck +
   build + check:entry + capture probe.
+- **L8 (designer simplifier, P1 #4/#5/#8):** Search box filters the 20 widgets
+  by name/description/type and auto-opens matching groups; collapsed groups are
+  remembered in `localStorage` (first run: all collapsed). Tiles show size and
+  a `propio` chip (`widgetList` now carries `size`). The hero keeps **Abrir**
+  and moves demo/test into a **Más** menu (`<details>`), closing on action or
+  outside click. Switching widgets with unsaved settings asks before discarding
+  (save/template paths force a reload). Probe: search `meta` → 1 tile, count
+  `1/3`, group opened, chips rendered, 0 errors. **848/848** + typecheck + build
+  + check:entry.
+
 
