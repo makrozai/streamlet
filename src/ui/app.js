@@ -201,7 +201,7 @@ function platformName(platform) {
 
 /** Platform glyphs drawn inside the small colored square (icon only). */
 const PLATFORM_ICONS = {
-  kick: '<path d="M8 6.5v11M8 12l6-5.5M8 12l6 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  kick: '<path d="M1.333 0h8v5.333H12V2.667h2.667V0h8v8H20v2.667h-2.667v2.666H20V16h2.667v8h-8v-2.667H12v-2.666H9.333V24h-8Z" fill="currentColor"/>',
   twitch: '<path d="M4 3h16v11l-5 5h-4l-3 3v-3H4z" fill="currentColor"/>',
   youtube: '<path d="M9.5 8.2 16 12l-6.5 3.8z" fill="currentColor"/>',
 };
@@ -1084,7 +1084,9 @@ function fitPreview() {
   const pad = 44;
   const availW = Math.max(120, stage.clientWidth - pad);
   const availH = Math.max(120, stage.clientHeight - pad);
-  const scale = Math.max(0.15, Math.min(2, availW / d.size.width, availH / d.size.height));
+  // Never magnify: a 213x74 pill previewed at 2x made its 24px icons look
+  // huge. Small widgets stay at their real size; large ones scale down.
+  const scale = Math.max(0.15, Math.min(1, availW / d.size.width, availH / d.size.height));
   frame.style.transform = `scale(${scale})`;
   wrap.style.width = `${Math.round(d.size.width * scale)}px`;
   wrap.style.height = `${Math.round(d.size.height * scale)}px`;
