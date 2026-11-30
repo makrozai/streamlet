@@ -40,12 +40,15 @@ import {
   type WidgetServer,
 } from "../server/widget-server.js";
 import { EventStore, type AddEventInput } from "../store/event-store.js";
+import { DEMO_CHANNEL } from "../domain/demo-channel.js";
+import { seedDemoChannel } from "./demo-seed.js";
 import {
   accountConnectionState,
   normalizeChannelSlug,
   type AccountConnectionState,
 } from "../ui/wizard.js";
-import { createGoalConfigResolver } from "../ui/widget-config.js";
+import { createGoalConfigResolver, parseWidgetInstanceConfig, widgetConfigSettingKey } from "../ui/widget-config.js";
+import { widgetIdForType } from "../catalog/widget-ids.js";
 import type { KickAuthorizationFlow } from "../auth/kick-oauth.js";
 import { createAccountAuth, type AccountAuth, type KickAccountOptions } from "./account-auth.js";
 import { FileWidgetStore, bridgeInjector } from "./widget-store.js";
@@ -106,6 +109,11 @@ export interface App {
   setSetting(key: string, value: string): void;
   /** Latest `counter_update` value per name for one channel (live readouts). */
   counterSnapshot(channelId: string): Record<string, string | number | boolean>;
+  /**
+   * Rebuilds the Designer demo channel from the saved widget configs (goal
+   * targets included). Returns the number of sample events written.
+   */
+  reseedDemo(): number;
   listChannels(): AppChannelInfo[];
   /** Wizard action: attach (and start, when running) a Kick channel by slug. */
   addChannel(slug: string, credentials?: KickCredentials): Promise<void>;
@@ -300,6 +308,17 @@ export function createApp(options: CreateAppOptions): App {
     getSetting: (key) => store.getSetting(key),
     setSetting: (key, value) => store.setSetting(key, value),
     counterSnapshot: (channelId) => bus.snapshot(channelId).counters,
+    reseedDemo: () =>
+      seedDemoChannel({
+        store,
+        channelId: DEMO_CHANNEL,
+        targetFor: (typeId) => {
+          const config = parseWidgetInstanceConfig(
+            store.getSetting(widgetConfigSettingKey(widgetIdForType(typeId))),
+          );
+          return config?.goal?.target;
+        },
+      }),
     listChannels: () =>
       [...wirings.values()].map((wiring) => {
         const channelId = wiring.connector.ids?.channelId;

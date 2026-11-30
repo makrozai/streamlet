@@ -1,7 +1,7 @@
 {
   "type": "poll-overlay",
   "designSystem": false,
-  "size": { "width": 360, "height": 280 },
+  "size": { "width": 360, "height": 461 },
   "variables": ["swc:poll.title", "swc:poll.options", "swc:poll.remaining"],
   "config": {
     "texts": {

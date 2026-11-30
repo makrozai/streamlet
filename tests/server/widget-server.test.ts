@@ -96,8 +96,17 @@ describe("widget server", () => {
     expect(injectCalls[0]?.options).toEqual({ busUrl: "/live", channelId: "chan-1" });
   });
 
-  it("returns 404 for an unknown widget id", async () => {
+  it("binds ?demo=1 to the reserved demo channel", async () => {
     await startServer(stubBus());
+
+    const res = await request(port, "/w/abc?demo=1");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toContain('window.__bridge={"busUrl":"/live","channelId":"preview"}');
+    expect(injectCalls.at(-1)?.options).toEqual({ busUrl: "/live", channelId: "preview" });
+  });
+
+  it("returns 404 for an unknown widget id", async () => {    await startServer(stubBus());
 
     const res = await request(port, "/w/nope");
 

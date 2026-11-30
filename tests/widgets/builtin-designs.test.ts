@@ -32,28 +32,28 @@ const PACKAGES: readonly PackageExpectation[] = [
   {
     dir: "stream-pill-follower",
     type: "pill-last-follower",
-    size: { width: 189, height: 50 },
+    size: { width: 213, height: 74 },
     ids: ["swc:last_follow.name"],
     badge: "ÚLTIMO SEGUIDOR",
   },
   {
     dir: "stream-pill-subscriber",
     type: "pill-last-subscriber",
-    size: { width: 189, height: 50 },
+    size: { width: 213, height: 74 },
     ids: ["swc:last_sub.name"],
     badge: "ÚLTIMO SUSCRIPTOR",
   },
   {
     dir: "stream-pill-donor",
     type: "pill-last-donor",
-    size: { width: 189, height: 50 },
+    size: { width: 213, height: 74 },
     ids: ["swc:last_donor.name"],
     badge: "ÚLTIMO DONADOR",
   },
   {
     dir: "goal-followers",
     type: "goal-followers",
-    size: { width: 208, height: 50 },
+    size: { width: 232, height: 74 },
     ids: [
       "swc:goal.followers.current",
       "swc:goal.followers.percent",
@@ -64,7 +64,7 @@ const PACKAGES: readonly PackageExpectation[] = [
   {
     dir: "goal-subs",
     type: "goal-subs",
-    size: { width: 208, height: 50 },
+    size: { width: 232, height: 74 },
     ids: [
       "swc:goal.subs.current",
       "swc:goal.subs.percent",

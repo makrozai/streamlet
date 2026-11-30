@@ -17,6 +17,7 @@
  */
 
 import { createServer, type Server, type ServerResponse } from "node:http";
+import { DEMO_CHANNEL } from "../domain/demo-channel.js";
 import type { StreamEvent } from "../domain/events.js";
 import type { AddEventInput } from "../store/event-store.js";
 
@@ -150,7 +151,10 @@ function route(
     }
     const html = options.bridgeInjector(widget.html, {
       busUrl: BUS_PATH,
-      channelId: widget.channelId,
+      // `?demo=1` binds the widget to the app-owned demo channel so a browser
+      // tab can show the same seeded sample data as the Designer preview.
+      channelId:
+        url.searchParams.get("demo") === "1" ? DEMO_CHANNEL : widget.channelId,
     });
     respond(res, 200, "text/html; charset=utf-8", html);
     return;

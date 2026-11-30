@@ -1,7 +1,7 @@
 {
   "type": "pill-last-subscriber",
   "designSystem": false,
-  "size": { "width": 189, "height": 50 },
+  "size": { "width": 213, "height": 74 },
   "variables": ["swc:last_sub.name"],
   "config": {
     "texts": {

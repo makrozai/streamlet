@@ -1,7 +1,7 @@
 {
   "type": "goal-stream-kicks",
   "designSystem": false,
-  "size": { "width": 208, "height": 64 },
+  "size": { "width": 232, "height": 88 },
   "variables": [
     "swc:goal.kicks.current",
     "swc:goal.kicks.target",

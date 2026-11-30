@@ -130,6 +130,9 @@ async function bootstrap(): Promise<void> {
     sourceStore,
     runtime: runtimeApp,
     credentialsError,
+    onWidgetConfigSaved: () => {
+      runtimeApp.reseedDemo();
+    },
   });
   await runtimeApp.start();
 
@@ -147,6 +150,11 @@ async function bootstrap(): Promise<void> {
     compile: compileWidget,
     parseManifest,
   });
+
+  // Persist the Designer demo data under the reserved channel: the preview and
+  // its `?demo=1` URL then render real content from the SSE snapshot, with no
+  // publish-before-connect race.
+  runtimeApp.reseedDemo();
 
   createWindow();
 

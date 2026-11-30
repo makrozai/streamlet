@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { WIDGET_TYPES } from "../catalog/widget-types.js";
 import { builtInPackageFor, widgetIdForType } from "../catalog/widget-ids.js";
 import type { CompileInput, CompileResult } from "../compiler/compile.js";
-import type { WidgetManifest } from "../compiler/manifest.js";
+import { DEMO_CHANNEL } from "../domain/demo-channel.js";import type { WidgetManifest } from "../compiler/manifest.js";
 import type { DesignFiles } from "../store/design-source-store.js";
 import type { WidgetInstanceConfig } from "../ui/widget-config.js";
 
@@ -44,8 +44,11 @@ export interface PrecompileResult {
   errors: Array<{ type: string; message: string }>;
 }
 
-/** Channel id used when no real channel is attached (the SSE route needs one). */
-export const PREVIEW_CHANNEL = "preview";
+/**
+ * Channel id used when no real channel is attached (the SSE route needs one)
+ * and for the Designer's persisted demo data.
+ */
+export const PREVIEW_CHANNEL = DEMO_CHANNEL;
 
 const DEFAULT_TYPES: readonly string[] = WIDGET_TYPES.map((type) => type.id).filter(
   (id) => id !== "custom",

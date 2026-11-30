@@ -185,9 +185,22 @@ describe("widget write IPC (T5)", () => {
     const { handlers, published } = harness();
     const res = call(handlers, "swc:simulateWidget", "alert-follow");
     expect(res.ok).toBe(true);
-    expect(published).toHaveLength(1);
-    expect(published[0]?.type).toBe("follow");
-    expect(published[0]?.channelId).toBe("42");
+    // One copy per listening surface: the widget's channel and the demo one.
+    expect(published.map((e) => e.channelId).sort()).toEqual(["42", "preview"]);
+    expect(published.every((e) => e.type === "follow")).toBe(true);
+  });
+
+  it("keeps the automatic seed demo-only", () => {
+    const { handlers, published } = harness();
+    const res = call(handlers, "swc:simulateWidget", "alert-follow", { demoOnly: true });
+    expect(res.ok).toBe(true);
+    expect(published.map((e) => e.channelId)).toEqual(["preview"]);
+  });
+
+  it("opens only loopback widget URLs in the browser", () => {
+    const { handlers } = harness();
+    expect(call(handlers, "swc:openUrl", "http://127.0.0.1:8710/w/alert-follow").ok).toBe(true);
+    expect(call(handlers, "swc:openUrl", "https://example.com/evil").ok).toBe(false);
   });
 
   it("publishes counter seeds for a goal widget", () => {

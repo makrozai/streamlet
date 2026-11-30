@@ -35,7 +35,7 @@ const PACKAGES: readonly PackageExpectation[] = [
   {
     dir: "goal-stream-kicks",
     type: "goal-stream-kicks",
-    size: { width: 208, height: 64 },
+    size: { width: 232, height: 88 },
     ids: [
       "swc:goal.kicks.current",
       "swc:goal.kicks.target",
@@ -46,7 +46,7 @@ const PACKAGES: readonly PackageExpectation[] = [
   {
     dir: "viewers-uptime",
     type: "viewers-uptime",
-    size: { width: 230, height: 150 },
+    size: { width: 230, height: 333 },
     ids: [
       "swc:count.viewers",
       "swc:count.viewers_peak",

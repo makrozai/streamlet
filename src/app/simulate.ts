@@ -30,7 +30,11 @@ function make(
   };
 }
 
-function counter(channelId: string, name: string, value: string | number): StreamEvent {
+function counter(
+  channelId: string,
+  name: string,
+  value: string | number | boolean,
+): StreamEvent {
   return make("counter_update", channelId, { counter: name, value });
 }
 
@@ -210,7 +214,10 @@ export function sampleEventsForWidget(
       return [
         counter(channelId, "viewers", 1284),
         counter(channelId, "viewers_peak", 1530),
-        counter(channelId, "stream_uptime", "3h 12m"),
+        counter(channelId, "stream_is_live", true),
+        counter(channelId, "stream_started_at", new Date(Date.now() - 2 * 3600 * 1000).toISOString()),
+        counter(channelId, "stream_title", "Ranked hasta el amanecer"),
+        counter(channelId, "stream_category", "Just Chatting"),
       ];
 
     case "redeem-moderation":

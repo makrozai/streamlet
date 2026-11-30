@@ -83,13 +83,17 @@
                   <code id="wd-url"></code>
                   <button class="btn-primary" id="wd-copy" type="button">Copiar</button>
                 </div>
-                <div class="hint">Pegá esto en OBS → Fuentes → Navegador. Tamaño detectado: <b id="wd-size"></b>. La URL no cambia al editar o cambiar el template.</div>
-                <div class="actions"><button class="btn" id="wd-test" type="button">Probar widget</button></div>
+                <div class="hint">Pegá esto en OBS → Fuentes → Navegador. Tamaño detectado: <b id="wd-size"></b>. La URL muestra los datos reales del canal; la vista previa usa datos de ejemplo.</div>
+                <div class="actions">
+                  <button class="btn" id="wd-open" type="button">Abrir</button>
+                  <button class="btn" id="wd-demo" type="button">Ver con datos de ejemplo</button>
+                  <button class="btn" id="wd-test" type="button">Probar widget</button>
+                </div>
               </div>
 
               <div class="split">
                 <div class="preview-card">
-                  <div class="block-head"><h2>Vista previa en vivo</h2><span class="hint">con datos reales</span></div>
+                  <div class="block-head"><h2>Vista previa en vivo</h2><span class="hint">con datos de ejemplo</span></div>
                   <div class="stage"><div class="frame-wrap" id="wd-frame"><iframe id="wd-preview" title="Vista previa del widget" scrolling="no"></iframe></div></div>
                 </div>
 

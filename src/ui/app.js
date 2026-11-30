@@ -409,7 +409,10 @@ function refreshPreview() {
   const frame = $("wd-preview");
   if (!d) return;
   frame.onload = () => scheduleSeed();
-  frame.src = `${d.url}?t=${Date.now()}`;
+  // `?demo=1` binds the iframe to the app-owned demo channel, which the app
+  // seeds in the store: the preview renders from the SSE snapshot (no publish
+  // race) and matches the "Ver con datos de ejemplo" URL exactly.
+  frame.src = `${d.url}?demo=1&t=${Date.now()}`;
   fitPreview();
 }
 
@@ -421,7 +424,9 @@ function scheduleSeed() {
     const d = state.detail;
     if (!d) return;
     try {
-      await api.simulateWidget(d.id);
+      // Demo-only: the auto seed must never fire a phantom alert on a live OBS
+      // overlay. "Probar" (the button) is what reaches the real channel too.
+      await api.simulateWidget(d.id, { demoOnly: true });
     } catch {
       /* preview seeding is best-effort */
     }
@@ -440,7 +445,7 @@ function fitPreview() {
   const pad = 44;
   const availW = Math.max(120, stage.clientWidth - pad);
   const availH = Math.max(120, stage.clientHeight - pad);
-  const scale = Math.max(0.15, Math.min(1, availW / d.size.width, availH / d.size.height));
+  const scale = Math.max(0.15, Math.min(2, availW / d.size.width, availH / d.size.height));
   frame.style.transformOrigin = "top left";
   frame.style.transform = `scale(${scale})`;
   wrap.style.width = `${Math.round(d.size.width * scale)}px`;
@@ -767,7 +772,17 @@ function initWidgetDesigner() {
     const d = state.detail;
     if (!d) return;
     const result = await api.simulateWidget(d.id);
-    toast(result.ok ? "Prueba lanzada — mirá el preview" : result.message || "No se pudo probar");
+    toast(result.ok ? "Prueba lanzada - mirá el preview" : result.message || "No se pudo probar");
+  });
+  $("wd-open").addEventListener("click", async () => {
+    const d = state.detail;
+    if (!d) return;
+    await api.openUrl(d.url);
+  });
+  $("wd-demo").addEventListener("click", async () => {
+    const d = state.detail;
+    if (!d) return;
+    await api.openUrl(`${d.url}?demo=1`);
   });
   $("wd-save").addEventListener("click", () => void saveConfig());
   $("wd-replace").addEventListener("click", () => void replaceTemplate());

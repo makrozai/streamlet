@@ -1,7 +1,7 @@
 {
   "type": "viewers-uptime",
   "designSystem": false,
-  "size": { "width": 230, "height": 150 },
+  "size": { "width": 230, "height": 333 },
   "variables": [
     "swc:count.viewers",
     "swc:count.viewers_peak",

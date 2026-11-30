@@ -135,6 +135,11 @@ export class EventStore {
     }
   }
 
+  /** Deletes every event of one channel (the app-owned demo channel). */
+  clearChannel(channelId: string): void {
+    this.#db.prepare(`DELETE FROM events WHERE channel_id = ?`).run(channelId);
+  }
+
   /** Newest first, at most `limit`, for one channel and type. */
   lastByType(type: EventType, channelId: string, limit: number): StreamEvent[] {
     const rows = this.#db

@@ -25,6 +25,7 @@ import { builtInPackageFor, widgetIdForType, widgetTypeForId } from "../src/cata
 import { parseManifest } from "../src/compiler/manifest.js";
 import { sampleEventsForWidget } from "../src/app/simulate.js";
 import { PREVIEW_CHANNEL } from "../src/app/precompile.js";
+import { DEMO_CHANNEL } from "../src/domain/demo-channel.js";
 import type { StreamEvent } from "../src/domain/events.js";
 import type { DesignSourceStoreLike } from "../src/store/design-source-store.js";
 import { buildWidgetDetail } from "../src/ui/widget-model.js";
@@ -116,6 +117,8 @@ export interface ShellIpcDeps {
   runtime: ShellRuntime;
   /** Credential-load failure to surface on the account action, when any. */
   credentialsError?: string;
+  /** Called after a widget instance config is saved (demo data refresh). */
+  onWidgetConfigSaved?: () => void;
 }
 
 export interface PreventableEvent {
@@ -188,6 +191,16 @@ export function registerIpc(deps: ShellIpcDeps): void {
     },
     widgets: runtime.widgets.list(),
   }));
+
+  /** Opens a widget URL in the default browser (loopback URLs only). */
+  ipc.handle("swc:openUrl", (_event, rawUrl) => {
+    const url = String(rawUrl ?? "");
+    if (!/^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\//.test(url)) {
+      return { ok: false, message: "Solo se abren URLs locales del widget." };
+    }
+    void shell.openExternal(url);
+    return { ok: true };
+  });
 
   ipc.handle("swc:addChannel", async (_event, rawSlug) => {
     const check = normalizeChannelSlug(String(rawSlug ?? ""));
@@ -368,12 +381,13 @@ export function registerIpc(deps: ShellIpcDeps): void {
   });
 
   /** Publish sample events so the preview shows the widget ("Probar"). */
-  ipc.handle("swc:simulateWidget", (_event, rawId) => {
+  ipc.handle("swc:simulateWidget", (_event, rawId, rawOptions) => {
     const id = String(rawId ?? "");
     const type = widgetTypeForId(id);
     if (!type) return { ok: false, message: "Unknown widget." };
     const stored = runtime.widgets.get(id);
     const channelId = currentChannelId(stored);
+    const options = (rawOptions ?? {}) as { demoOnly?: unknown };
     const config = parseWidgetInstanceConfig(runtime.getSetting(widgetConfigSettingKey(id)));
     const events = sampleEventsForWidget(type, channelId, config?.goal?.target);
     if (events.length === 0) {
@@ -381,17 +395,32 @@ export function registerIpc(deps: ShellIpcDeps): void {
     }
     const bus = runtime.bus;
     if (!bus) return { ok: false, message: "Vista previa no disponible." };
+    // The Designer preview listens on the demo channel; the OBS URL listens on
+    // the widget's channel. "Probar" reaches both; the automatic preview seed
+    // stays demo-only so it never fires a phantom alert on a live overlay.
+    const channels =
+      options.demoOnly === true ? [DEMO_CHANNEL] : [...new Set([channelId, DEMO_CHANNEL])];
     const publishAll = () => {
-      for (const event of events) bus.publish(event);
+      for (const channel of channels) {
+        for (const event of events) bus.publish({ ...event, channelId: channel });
+      }
     };
-    // The preview's SSE client may not be connected yet; retry the same event
-    // objects (same id/at, so chat dedupes) until a client is listening.
-    if (!bus.clientCount || bus.clientCount(channelId) > 0) {
+    // A surface may still be connecting; retry the same event objects (same
+    // id/at, so chat dedupes) until at least one client is listening.
+    const listening = () =>
+      !bus.clientCount || channels.some((channel) => (bus.clientCount?.(channel) ?? 0) > 0);
+    if (listening()) {
       publishAll();
     } else {
-      setTimeout(publishAll, 600);
-      setTimeout(publishAll, 1600);
-      setTimeout(publishAll, 3200);
+      setTimeout(() => {
+        if (listening()) publishAll();
+      }, 600);
+      setTimeout(() => {
+        if (listening()) publishAll();
+      }, 1600);
+      setTimeout(() => {
+        if (listening()) publishAll();
+      }, 3200);
     }
     return { ok: true };
   });
@@ -631,6 +660,7 @@ export function registerIpc(deps: ShellIpcDeps): void {
     // stable and the served widget updates live.
     runtime.setSetting(widgetConfigSettingKey(widgetId), widgetConfigSettingsValue(form.config ?? {}));
     runtime.widgets.put(widgetId, { html: outcome.html, channelId: currentChannelId(stored) });
+    deps.onWidgetConfigSaved?.();
     return {
       ok: true,
       url: outcome.url,

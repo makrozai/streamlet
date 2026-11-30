@@ -40,6 +40,19 @@ describe("sampleEventsForWidget (Probar / auto-seed)", () => {
     expect(String(donors?.payload.value)).toContain("LunaNeko");
   });
 
+  it("seeds a live stream so uptime, title and category derive", () => {
+    const byName = new Map(
+      sampleEventsForWidget("viewers-uptime", "42").map((e) => [
+        String(e.payload.counter),
+        e.payload.value,
+      ]),
+    );
+    expect(byName.get("stream_is_live")).toBe(true);
+    expect(typeof byName.get("stream_started_at")).toBe("string");
+    expect(byName.get("stream_title")).toBeTruthy();
+    expect(byName.get("stream_category")).toBeTruthy();
+  });
+
   it("covers chat, poll and pin", () => {
     expect(sampleEventsForWidget("chat-overlay", "42")[0]?.type).toBe("chat");
     expect(sampleEventsForWidget("poll-overlay", "42")[0]?.type).toBe("poll");

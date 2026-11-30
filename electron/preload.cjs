@@ -18,11 +18,12 @@ contextBridge.exposeInMainWorld("shellApi", {
   listWidgets: () => ipcRenderer.invoke("swc:listWidgets"),
   widgetList: () => ipcRenderer.invoke("swc:widgetList"),
   widgetDetail: (id) => ipcRenderer.invoke("swc:widgetDetail", id),
-  simulateWidget: (id) => ipcRenderer.invoke("swc:simulateWidget", id),
+  simulateWidget: (id, options) => ipcRenderer.invoke("swc:simulateWidget", id, options),
   widgetSaveConfig: (payload) => ipcRenderer.invoke("swc:widgetSaveConfig", payload),
   replaceWidgetDesign: (payload) => ipcRenderer.invoke("swc:replaceWidgetDesign", payload),
   resetWidgetDesign: (id) => ipcRenderer.invoke("swc:resetWidgetDesign", id),
   widgetConfig: (widgetId, goalTarget) => ipcRenderer.invoke("swc:widgetConfig", widgetId, goalTarget),
   saveWidgetConfig: (payload) => ipcRenderer.invoke("swc:saveWidgetConfig", payload),
+  openUrl: (url) => ipcRenderer.invoke("swc:openUrl", url),
   saveSettings: (payload) => ipcRenderer.invoke("swc:saveSettings", payload),
 });
