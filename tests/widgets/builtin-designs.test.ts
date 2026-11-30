@@ -61,6 +61,17 @@ const PACKAGES: readonly PackageExpectation[] = [
     ],
     badge: "META DE SEGUIDORES",
   },
+  {
+    dir: "goal-subs",
+    type: "goal-subs",
+    size: { width: 208, height: 50 },
+    ids: [
+      "swc:goal.subs.current",
+      "swc:goal.subs.percent",
+      "swc:goal.subs.target",
+    ],
+    badge: "META DE SUBS",
+  },
 ];
 
 /** Demo values from the source designs that must be replaced by tokens. */

@@ -32,6 +32,7 @@ const PACKAGES = [
   "alert-box",
   "chat-overlay",
   "goal-followers",
+  "goal-subs",
   "goal-stream-kicks",
   "last-n-lists",
   "pin-banner",
@@ -45,7 +46,7 @@ const PACKAGES = [
   "viewers-uptime",
 ] as const;
 
-const GOAL_PACKAGES = new Set(["goal-followers", "goal-stream-kicks"]);
+const GOAL_PACKAGES = new Set(["goal-followers", "goal-subs", "goal-stream-kicks"]);
 
 /** Component custom properties widgets may set per instance (mk-primitives header). */
 const COMPONENT_PROPS = new Set(["--mk-progress-value", "--mk-avatar-size"]);

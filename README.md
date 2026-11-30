@@ -76,7 +76,7 @@ design, the `swc:` tokens, text slots and goal configuration.
 
 ## Built-in widget pack
 
-14 ready-to-use packages live in `widgets/`:
+15 ready-to-use packages live in `widgets/`:
 
 | Package | Type | Size |
 |---------|------|------|
@@ -84,6 +84,7 @@ design, the `swc:` tokens, text slots and goal configuration.
 | `stream-pill-subscriber` | Pill: last subscriber | 189×50 |
 | `stream-pill-donor` | Pill: last donor (Kicks) | 189×50 |
 | `goal-followers` | Goal bar: followers | 208×50 |
+| `goal-subs` | Goal bar: subscribers | 208×50 |
 | `goal-stream-kicks` | Goal bar: stream Kicks | 208×64 |
 | `alert-box` | Follow / sub / gift / donation / redeem / host alerts | 480×160 |
 | `last-n-lists` | Recent followers / subs / donors / redeems / bans | 1320×320 |

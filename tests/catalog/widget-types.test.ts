@@ -17,6 +17,7 @@ const PACK_KEY_VARIABLES: Record<string, string[]> = {
   "pill-last-subscriber": ["swc:last_sub.*"],
   "pill-last-donor": ["swc:last_donor.*"],
   "goal-followers": ["swc:goal.followers.*"],
+  "goal-subs": ["swc:goal.subs.*"],
   "goal-stream-kicks": ["swc:goal.kicks.*"],
   "alert-box": [
     "swc:on.follow",
@@ -48,6 +49,7 @@ const PACK_TYPE_IDS = [
   "pill-last-subscriber",
   "pill-last-donor",
   "goal-followers",
+  "goal-subs",
   "goal-stream-kicks",
   "alert-box",
   "last-n-lists",
@@ -71,7 +73,7 @@ function expand(pattern: string): string[] {
 }
 
 describe("widget type registry", () => {
-  it("contains the 14 pack types plus custom", () => {
+  it("contains the 15 pack types plus custom", () => {
     expect(WIDGET_TYPES.map((t) => t.id).sort()).toEqual([...PACK_TYPE_IDS].sort());
   });
 

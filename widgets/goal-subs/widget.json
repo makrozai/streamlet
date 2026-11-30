@@ -1,0 +1,16 @@
+{
+  "type": "goal-subs",
+  "designSystem": false,
+  "size": { "width": 208, "height": 50 },
+  "variables": [
+    "swc:goal.subs.current",
+    "swc:goal.subs.target",
+    "swc:goal.subs.percent"
+  ],
+  "config": {
+    "texts": {
+      "badgeText": { "label": "Badge text", "default": "META DE SUBS" }
+    },
+    "goal": { "target": 100, "mode": "total" }
+  }
+}

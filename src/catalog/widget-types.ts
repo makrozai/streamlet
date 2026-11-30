@@ -77,6 +77,18 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
     optionalVariables: ["swc:count.followers"],
   },
   {
+    id: "goal-subs",
+    label: "Goal bar: subscribers",
+    description: "Progress bar for the subscribers goal.",
+    requiredVariables: [
+      "swc:goal.subs.current",
+      "swc:goal.subs.target",
+      "swc:goal.subs.percent",
+      "swc:goal.subs.remaining",
+    ],
+    optionalVariables: ["swc:count.subs_active"],
+  },
+  {
     id: "goal-stream-kicks",
     label: "Goal bar: stream Kicks",
     description: "Progress bar for the stream Kicks goal.",
