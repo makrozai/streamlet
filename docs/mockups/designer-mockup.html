@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Stream Widgets Connector — Designer (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --abyss:#250d3a; --deep:#5e1d89; --purple:#b342e8; --orchid:#eb99ff; --cream:#fffaca;
+    --cream-92:rgba(255,250,202,.92); --cream-72:rgba(255,250,202,.72); --cream-52:rgba(255,250,202,.52);
+    --cream-14:rgba(255,250,202,.14); --cream-08:rgba(255,250,202,.08);
+    --line:rgba(255,250,202,.14);
+    --glass-1:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,250,202,.03));
+    --glass-2:linear-gradient(160deg,rgba(255,255,255,.14),rgba(179,66,232,.06) 55%,rgba(37,13,58,.10));
+    --radius:18px; --radius-sm:12px;
+    --font:'Poppins',system-ui,-apple-system,'Segoe UI',sans-serif;
+    --mono:'Cascadia Mono','JetBrains Mono',Consolas,ui-monospace,monospace;
+    --shadow:0 24px 60px -30px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.16);
+    --glow:0 0 0 1px rgba(235,153,255,.28), 0 18px 50px -18px rgba(179,66,232,.55);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;font-family:var(--font);color:var(--cream-92);
+    background:
+      radial-gradient(1200px 820px at 88% -12%, rgba(235,153,255,.20), transparent 60%),
+      radial-gradient(900px 640px at -8% 112%, rgba(179,66,232,.17), transparent 62%),
+      linear-gradient(158deg,#2b1143 0%,#1d0a30 55%,#150622 100%);
+    background-attachment:fixed; overflow:hidden;
+  }
+  .glass{background:var(--glass-2);border:1px solid var(--line);border-radius:var(--radius);
+    backdrop-filter:blur(18px) saturate(1.2);box-shadow:var(--shadow);}
+  .mono{font-family:var(--mono)}
+  .muted{color:var(--cream-52);font-size:12px}
+
+  /* ── app frame ─────────────────────────────────────────── */
+  .app{display:grid;grid-template-columns:74px 1fr;height:100vh}
+  .rail{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 0;
+    background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(37,13,58,.25));
+    border-right:1px solid var(--line);backdrop-filter:blur(14px)}
+  .rail .brand{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;margin-bottom:10px;
+    background:linear-gradient(145deg,var(--orchid),var(--purple));color:var(--abyss);font-weight:800;font-size:18px;
+    box-shadow:0 10px 26px -10px rgba(179,66,232,.8)}
+  .rail button{width:44px;height:44px;border-radius:13px;border:1px solid transparent;background:transparent;
+    color:var(--cream-52);display:grid;place-items:center;cursor:pointer;transition:.18s}
+  .rail button:hover{color:var(--cream-92);background:var(--cream-08)}
+  .rail button[aria-current]{color:var(--abyss);background:linear-gradient(150deg,var(--orchid),var(--purple));
+    box-shadow:0 10px 24px -10px rgba(179,66,232,.8)}
+  .rail .icon{width:20px;height:20px}
+
+  .main{display:flex;flex-direction:column;min-width:0}
+  .topbar{display:flex;align-items:center;gap:16px;padding:14px 26px;border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,.03);backdrop-filter:blur(12px)}
+  .topbar h1{font-size:16px;margin:0;font-weight:600;letter-spacing:.2px}
+  .topbar .sub{color:var(--cream-52);font-size:12px;margin-top:2px}
+  .topbar .spacer{flex:1}
+  .status{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);
+    background:var(--glass-1);font-size:12px;color:var(--cream-72)}
+  .lamp{width:9px;height:9px;border-radius:50%;background:#53fc18;box-shadow:0 0 0 3px rgba(83,252,24,.18),0 0 12px rgba(83,252,24,.7)}
+  .avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(145deg,var(--purple),var(--deep));
+    display:grid;place-items:center;font-size:13px;font-weight:600;color:var(--cream)}
+
+  /* ── designer layout ───────────────────────────────────── */
+  .designer{flex:1;display:grid;grid-template-columns:290px 1fr;min-height:0}
+  .list-col{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;
+    background:rgba(255,255,255,.02)}
+  .list-head{display:flex;align-items:center;gap:10px;padding:16px 18px 10px}
+  .list-head h2{font-size:13px;margin:0;font-weight:600;color:var(--cream-92)}
+  .count{margin-left:auto;font-size:11px;color:var(--cream-52);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+  .widgets{overflow:auto;padding:4px 10px 16px;display:flex;flex-direction:column;gap:6px}
+  .tile{display:flex;align-items:center;gap:11px;padding:10px 11px;border-radius:13px;border:1px solid transparent;
+    background:transparent;cursor:pointer;text-align:left;color:inherit;width:100%;transition:.16s}
+  .tile:hover{background:var(--cream-08);border-color:var(--cream-14);transform:translateX(2px)}
+  .tile[aria-selected]{background:linear-gradient(120deg,rgba(235,153,255,.16),rgba(179,66,232,.10));
+    border-color:rgba(235,153,255,.34);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+  .tile .tico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;
+    background:var(--glass-1);border:1px solid var(--line);color:var(--orchid)}
+  .tile .tico .icon{width:18px;height:18px}
+  .tile .tname{font-size:13px;font-weight:500;line-height:1.25;color:var(--cream-92)}
+  .tile .tmeta{font-size:11px;color:var(--cream-52);margin-top:1px}
+
+  .detail-col{overflow:auto;padding:22px 26px 40px;min-height:0}
+  .detail-head{display:flex;align-items:flex-start;gap:16px;margin-bottom:16px;animation:rise .5s .02s both}
+  .detail-head h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.2px}
+  .detail-head p{margin:4px 0 0;color:var(--cream-52);font-size:13px;max-width:52ch}
+  .chips{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+  .chip{font-size:11px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--glass-1);color:var(--cream-72)}
+  .chip.ready{display:inline-flex;align-items:center;gap:7px}
+  .chip .lamp{width:7px;height:7px}
+
+  /* hero URL — the one bold moment */
+  .hero{padding:18px 20px;margin-bottom:16px;position:relative;overflow:hidden;animation:rise .55s .08s both}
+  .hero:before{content:"";position:absolute;inset:0;background:
+    radial-gradient(520px 160px at 10% -40%, rgba(235,153,255,.22), transparent 70%);pointer-events:none}
+  .hero-label{font-size:11px;letter-spacing:.4px;color:var(--cream-52);text-transform:uppercase;margin-bottom:10px}
+  .url-row{display:flex;gap:10px;align-items:center;position:relative}
+  .url-row code{flex:1;min-width:0;font-family:var(--mono);font-size:14px;padding:13px 15px;border-radius:12px;
+    background:rgba(20,6,32,.55);border:1px solid rgba(235,153,255,.22);color:var(--cream);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hint{font-size:12px;color:var(--cream-52);margin-top:10px}
+
+  .btn{font-family:var(--font);font-size:13px;font-weight:600;padding:11px 16px;border-radius:12px;border:1px solid var(--line);
+    background:var(--glass-1);color:var(--cream-92);cursor:pointer;transition:.16s;white-space:nowrap}
+  .btn:hover{background:var(--cream-08);border-color:var(--cream-14)}
+  .btn.primary{background:linear-gradient(150deg,var(--orchid),var(--purple));color:var(--abyss);border-color:transparent;
+    box-shadow:0 14px 30px -12px rgba(179,66,232,.75)}
+  .btn.primary:hover{filter:brightness(1.06);transform:translateY(-1px)}
+  .btn.ghost{background:transparent}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+
+  .card{padding:18px 20px;margin-bottom:16px;animation:rise .55s both}
+  .card:nth-of-type(3){animation-delay:.14s}.card:nth-of-type(4){animation-delay:.20s}.card:nth-of-type(5){animation-delay:.26s}
+  .card-head{display:flex;align-items:baseline;gap:10px;margin-bottom:14px}
+  .card-head h2{font-size:14px;margin:0;font-weight:600}
+  .card-head .muted{margin-left:auto}
+
+  .obs-stage{border-radius:14px;padding:22px;display:grid;place-items:center;min-height:150px;
+    background:
+      repeating-conic-gradient(rgba(255,255,255,.04) 0% 25%, transparent 0% 50%) 50%/22px 22px,
+      rgba(15,4,24,.5);
+    border:1px solid var(--line);box-shadow:inset 0 0 60px rgba(0,0,0,.35)}
+  .obs-source{filter:drop-shadow(0 18px 26px rgba(0,0,0,.55))}
+
+  /* real widget look (subset of mk primitives) */
+  .mk-pill{position:relative;display:inline-flex;align-items:center;gap:10px;width:189px;height:50px;padding:0 14px;border-radius:25px;
+    background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(37,13,58,.28));border:1px solid rgba(255,250,202,.24);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 18px 30px -16px rgba(0,0,0,.7)}
+  .mk-pill .mk-badge{position:absolute;left:12px;top:-13px;font-size:8.5px;font-weight:700;letter-spacing:.6px;
+    padding:3px 9px;border-radius:999px;color:var(--abyss);background:var(--cream)}
+  .mk-pill .mk-pill-icon{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:var(--orchid);
+    background:var(--cream-08);border:1px solid var(--line)}
+  .mk-pill .mk-pill-icon .icon{width:16px;height:16px}
+  .mk-pill .mk-pill-text{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mk-pill .mk-spark{width:14px;height:14px;color:var(--orchid);opacity:.9;margin-left:auto;animation:twinkle 2.8s ease-in-out infinite}
+  .goal{display:flex;align-items:center;gap:12px}
+  .mk-progress{width:26px;height:92px;border-radius:14px;background:rgba(20,6,32,.55);border:1px solid var(--line);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08);overflow:hidden;display:flex;align-items:flex-end}
+  .mk-progress .fill{width:100%;height:64%;background:linear-gradient(0deg,var(--purple),var(--orchid));
+    box-shadow:0 0 18px rgba(235,153,255,.6)}
+
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  label.field{display:flex;flex-direction:column;gap:7px;font-size:12px;color:var(--cream-72)}
+  label.field input,label.field select{font-family:var(--font);font-size:13px;color:var(--cream);padding:11px 12px;border-radius:11px;
+    background:rgba(20,6,32,.45);border:1px solid var(--line);outline:none;transition:.16s}
+  label.field input:focus,label.field select:focus{border-color:rgba(235,153,255,.5);box-shadow:0 0 0 3px rgba(235,153,255,.14)}
+  .src{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--cream-72);margin-bottom:4px;flex-wrap:wrap}
+  .src code{font-family:var(--mono);font-size:12px;color:var(--cream);background:rgba(20,6,32,.5);padding:4px 9px;border-radius:8px;border:1px solid var(--line)}
+  .callout{border-radius:12px;padding:12px 14px;font-size:12.5px;line-height:1.5;margin-top:14px;border:1px solid}
+  .callout.error{background:rgba(229,72,77,.12);border-color:rgba(229,72,77,.4);color:#ffd9da}
+  .callout.error b{color:#fff}
+
+  /* modal */
+  .modal[hidden]{display:none}
+  .modal{position:fixed;inset:0;display:grid;place-items:center;padding:24px;z-index:50;background:rgba(10,3,18,.62);backdrop-filter:blur(6px)}
+  .modal .sheet{width:min(720px,94vw);max-height:86vh;overflow:auto;padding:24px;border-radius:20px;
+    background:var(--glass-2);border:1px solid var(--line);box-shadow:0 40px 90px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.16);
+    animation:pop .28s cubic-bezier(.2,.9,.3,1.2) both}
+  .sheet h3{margin:0 0 4px;font-size:18px}
+  .sheet p{color:var(--cream-72);font-size:13px;line-height:1.6}
+  .sheet h4{margin:18px 0 6px;font-size:12px;letter-spacing:.4px;text-transform:uppercase;color:var(--cream-52)}
+  .sheet .files{display:grid;gap:8px}
+  .sheet .files .row{display:flex;gap:10px;align-items:center;font-size:13px;padding:9px 11px;border-radius:10px;background:var(--glass-1);border:1px solid var(--line)}
+  .sheet .req{font-size:10px;padding:2px 7px;border-radius:999px;background:rgba(235,153,255,.18);color:var(--orchid);border:1px solid rgba(235,153,255,.3)}
+  .sheet .opt{font-size:10px;padding:2px 7px;border-radius:999px;background:var(--cream-08);color:var(--cream-52);border:1px solid var(--line)}
+  .sheet pre{font-family:var(--mono);font-size:12px;background:rgba(20,6,32,.6);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto}
+  .sheet .tokens{display:flex;flex-wrap:wrap;gap:7px}
+  .sheet .tokens code{font-family:var(--mono);font-size:11.5px;background:rgba(20,6,32,.6);border:1px solid rgba(235,153,255,.2);color:var(--cream);padding:4px 9px;border-radius:8px}
+  .sheet .close{float:right}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;
+    background:linear-gradient(150deg,var(--orchid),var(--purple));color:var(--abyss);font-weight:600;font-size:13px;
+    padding:12px 18px;border-radius:12px;box-shadow:0 20px 50px -18px rgba(179,66,232,.85);transition:.28s;z-index:80}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .mock{position:fixed;right:14px;bottom:12px;z-index:70;font-size:11px;color:var(--cream-52);border:1px dashed var(--line);
+    border-radius:999px;padding:6px 12px;background:rgba(20,6,32,.5)}
+
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  @keyframes pop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+  @keyframes twinkle{0%,100%{transform:scale(.86);opacity:.6}50%{transform:scale(1.12);opacity:1}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  @media (max-width:900px){.designer{grid-template-columns:1fr}.list-col{display:none}}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="mk-i-paw" viewBox="0 0 24 24" fill="currentColor"><ellipse cx="5.4" cy="10.6" rx="2.5" ry="3.2"/><ellipse cx="9.9" cy="6.9" rx="2.7" ry="3.5"/><ellipse cx="16.3" cy="6.9" rx="2.7" ry="3.5"/><ellipse cx="20.4" cy="11.2" rx="2.4" ry="3"/><path d="M13.2 11.4c3.6 0 6.4 2.6 6.4 5.6 0 2.5-2.2 4-4.5 3.6-.9-.2-1.5-.1-2.1.3-.8.6-1.8.9-2.9.6-2.5-.6-4.1-2.5-4.1-4.6 0-3 2.6-5.5 7.2-5.5z"/></symbol>
+  <symbol id="mk-i-star" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.4 14.9 9l6.6.9-4.8 4.6 1.2 6.6-5.9-3.2-5.9 3.2 1.2-6.6L2.5 9.9 9.1 9z"/></symbol>
+  <symbol id="mk-i-gift" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M4 10.6h16a1.6 1.6 0 0 1 1.6 1.6v7.8a2.6 2.6 0 0 1-2.6 2.6H5a2.6 2.6 0 0 1-2.6-2.6v-7.8A1.6 1.6 0 0 1 4 10.6zm7.1 0h1.8v12h-1.8zM2.6 5.4c0-.8.7-1.5 1.5-1.5h5.5c.7 0 1.3.3 1.7.8l.7.9.7-.9c.4-.5 1-.8 1.7-.8h5.5c.8 0 1.5.7 1.5 1.5v3.7H2.6z"/></symbol>
+  <symbol id="mk-i-bolt" viewBox="0 0 24 24" fill="currentColor"><path d="M13.6 2 5.4 13.4h4.3L8.9 22l8.7-11.6h-4.6z"/></symbol>
+  <symbol id="mk-i-ticket" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M4.6 5.6h14.8a2 2 0 0 1 2 2v1.3a2.6 2.6 0 0 0 0 5.2v1.3a2 2 0 0 1-2 2H4.6a2 2 0 0 1-2-2v-1.3a2.6 2.6 0 0 0 0-5.2V7.6a2 2 0 0 1 2-2zm7.4 3.2v6.4h1.6V8.8z"/></symbol>
+  <symbol id="mk-i-megaphone" viewBox="0 0 24 24" fill="currentColor"><path d="M20.6 3.6v16.8l-8.2-4.1H5.5A2.5 2.5 0 0 1 3 13.8v-3.6a2.5 2.5 0 0 1 2.5-2.5h6.9z"/><rect x="5.8" y="15.2" width="3.2" height="6.4" rx="1.4"/></symbol>
+  <symbol id="mk-i-shield" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 3.8 5.4v5.8c0 5.4 3.5 9.1 8.2 10.8 4.7-1.7 8.2-5.4 8.2-10.8V5.4z"/></symbol>
+  <symbol id="mk-i-user" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7.6" r="4.1"/><path d="M4.4 20.6c0-3.8 3.4-6.2 7.6-6.2s7.6 2.4 7.6 6.2v.6H4.4z"/></symbol>
+  <symbol id="mk-i-chat" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3h14a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5h-8.7l-5 3.9.9-3.9H5A2.5 2.5 0 0 1 2.5 14.5v-9A2.5 2.5 0 0 1 5 3z"/></symbol>
+  <symbol id="mk-i-poll" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="4.2" width="18" height="4.2" rx="2.1"/><rect x="3" y="10.6" width="12.6" height="4.2" rx="2.1"/><rect x="3" y="17" width="7.6" height="4.2" rx="2.1"/></symbol>
+  <symbol id="mk-i-pin" viewBox="0 0 24 24" fill="currentColor"><path d="M14.2 2.2 21.8 9.8l-1.4 1.4-1-.2-3.2 3.2.3 2.2-1.4 1.4-3.7-3.7-4.4 4.4-.9-.9 4.4-4.4-3.7-3.7 1.4-1.4 2.2.3 3.2-3.2-.2-1z"/></symbol>
+  <symbol id="mk-i-medal" viewBox="0 0 24 24" fill="currentColor"><path d="M8.6 2 5.7 8.6 9 10.4 10.6 6.9h2.8L15 10.4l3.3-1.8L15.4 2z"/><circle cx="12" cy="15.4" r="5.7"/></symbol>
+  <symbol id="mk-i-eye" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M12 4.4c4.9 0 8.9 4 10 7.6-1.1 3.6-5.1 7.6-10 7.6S3.1 15.6 2 12c1.1-3.6 5.1-7.6 10-7.6zm0 3.1a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/><circle cx="12" cy="12" r="2.4"/></symbol>
+  <symbol id="mk-i-clock" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M12 2.6a9.4 9.4 0 1 0 0 18.8 9.4 9.4 0 0 0 0-18.8zm0 2a7.4 7.4 0 1 1 0 14.8 7.4 7.4 0 0 1 0-14.8z"/><path d="M11 6.4h2v6.2h4.4v2H11z"/></symbol>
+  <symbol id="mk-i-moon" viewBox="0 0 24 24" fill="currentColor"><path d="M20.6 14.7A8.7 8.7 0 0 1 9.3 3.4 8.8 8.8 0 1 0 20.6 14.7z"/></symbol>
+  <symbol id="mk-i-sparkle" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4.6c.7 4.6 3.5 7.4 8.1 8.1-4.6.7-7.4 3.5-8.1 8.1-.7-4.6-3.5-7.4-8.1-8.1 4.6-.7 7.4-3.5 8.1-8.1z"/><path d="M19 2c.3 1.9 1.6 3.2 3.5 3.5-1.9.3-3.2 1.6-3.5 3.5-.3-1.9-1.6-3.2-3.5-3.5 1.9-.3 3.2-1.6 3.5-3.5z"/><path d="M20 16.8c.2 1.2 1 2 2.2 2.2-1.2.2-2 1-2.2 2.2-.2-1.2-1-2-2.2-2.2 1.2-.2 2-1 2.2-2.2z"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="rail">
+    <div class="brand">M</div>
+    <button title="Channels"><svg class="icon"><use href="#mk-i-user"/></svg></button>
+    <button aria-current="page" title="Designer"><svg class="icon"><use href="#mk-i-sparkle"/></svg></button>
+    <button title="Docs"><svg class="icon"><use href="#mk-i-medal"/></svg></button>
+    <button title="Settings"><svg class="icon"><use href="#mk-i-shield"/></svg></button>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <div><h1>Designer</h1><div class="sub">Pick a widget, copy its OBS URL, tweak it live.</div></div>
+      <div class="spacer"></div>
+      <div class="status"><span class="lamp"></span> makrozai · serving :8710</div>
+      <div class="avatar">MZ</div>
+    </header>
+
+    <div class="designer">
+      <section class="list-col">
+        <div class="list-head"><h2>Widgets</h2><span class="count">15</span></div>
+        <div class="widgets" id="widgets"></div>
+      </section>
+
+      <section class="detail-col">
+        <div class="detail-head">
+          <div><h1 id="w-title">Last follower</h1><p id="w-desc">Compact pill showing the most recent follower.</p></div>
+          <div class="chips">
+            <span class="chip mono" id="w-id">/w/last-follower</span>
+            <span class="chip ready"><span class="lamp"></span> ready</span>
+          </div>
+        </div>
+
+        <div class="hero glass">
+          <div class="hero-label">OBS Browser Source URL</div>
+          <div class="url-row">
+            <code id="w-url">http://localhost:8710/w/last-follower</code>
+            <button class="btn primary" id="copy">Copy</button>
+          </div>
+          <div class="hint">Paste into OBS → Sources → Browser. Set size <b id="w-size">189×50</b>. The URL never changes when you edit or swap the template.</div>
+        </div>
+
+        <div class="card glass">
+          <div class="card-head"><h2>Live preview</h2><span class="muted">updates without reloading</span></div>
+          <div class="obs-stage"><div class="obs-source" id="preview"></div></div>
+        </div>
+
+        <div class="card glass">
+          <div class="card-head"><h2>Widget settings</h2><span class="muted">saved per widget</span></div>
+          <div class="form-grid">
+            <label class="field">Badge label <input id="f-badge" value="ÚLTIMO SEGUIDOR" /></label>
+            <label class="field">Counting mode <select id="f-mode"><option>Total (absolute)</option><option>This stream</option></select></label>
+            <label class="field" id="goal-wrap" style="display:none">Goal target <input id="f-goal" type="number" value="100" /></label>
+            <label class="field" style="justify-content:flex-end"><span class="muted">Blank = design default</span></label>
+          </div>
+          <div class="actions"><button class="btn primary" id="save">Guardar y recompilar</button></div>
+        </div>
+
+        <div class="card glass">
+          <div class="card-head"><h2>Template</h2><span class="muted">replace the visual, keep the data</span></div>
+          <div class="src">Current source: <b id="src-label">Built-in package</b> <code id="src-code">stream-pill-follower</code></div>
+          <div class="actions">
+            <button class="btn" id="replace">Replace template (folder)…</button>
+            <button class="btn ghost" id="reset">Reset to built-in</button>
+            <button class="btn ghost" id="docs">Documentación</button>
+          </div>
+          <div class="callout error"><b>Upload rejected — “manifest is not valid JSON”.</b> The folder has no <code>widget.json</code>, so the app can't know the widget type or size. Add a <code>widget.json</code> with <code>type</code> and <code>size</code> (see Documentación), then upload again.</div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="docs-modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Widget documentation">
+    <button class="btn ghost close" data-close>Close</button>
+    <h3 id="d-title">Last follower — documentation</h3>
+    <p id="d-desc">What this widget shows and exactly what to upload to make your own design work.</p>
+
+    <h4>Files to upload (a folder)</h4>
+    <div class="files">
+      <div class="row"><code>index.html</code><span class="req">required</span><span class="muted">your markup</span></div>
+      <div class="row"><code>widget.json</code><span class="req">required</span><span class="muted">type + size + optional config</span></div>
+      <div class="row"><code>style.css</code><span class="opt">optional</span><span class="muted">your styles</span></div>
+      <div class="row"><code>widget.js</code><span class="opt">optional</span><span class="muted">hooks / logic</span></div>
+    </div>
+
+    <h4>Tokens to place</h4>
+    <div class="tokens" id="d-tokens"></div>
+
+    <h4>widget.json example</h4>
+    <pre id="d-json"></pre>
+
+    <h4>How it works</h4>
+    <p>Put any <code>{{swc:…}}</code> token where its value should appear; the runtime resolves it live. Text you want editable uses <code>data-mk-text="slotKey"</code> + a <code>config.texts</code> entry. Keep the same <code>type</code> as this widget; the app compiles it and serves it at the same URL. Broken uploads are rejected with the reason.</p>
+  </div>
+</div>
+
+<div class="modal" id="tpl-modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Replace template">
+    <button class="btn ghost close" data-close>Close</button>
+    <h3>Replace template</h3>
+    <p>Pick a folder with <code>index.html</code> + <code>widget.json</code> (and optional <code>style.css</code>/<code>widget.js</code>). The app validates it before saving — a broken design never replaces the working one.</p>
+    <div class="callout error"><b>Example rejection — “unknown_variable: swc:last_folow.name”.</b> You typed <code>last_folow</code> (one <b>l</b>). It isn't in the catalog, so the token would never update. Fix it to <code>{{swc:last_follow.name}}</code> and upload again.</div>
+    <h4>What a valid upload looks like</h4>
+    <pre>{ "type": "pill-last-follower",
+  "size": { "width": 189, "height": 50 },
+  "config": { "texts": { "badgeText": { "label": "Badge label", "default": "ÚLTIMO SEGUIDOR" } } } }</pre>
+    <div class="actions"><button class="btn primary" data-close>Got it</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<div class="mock">Mockup — no es la app real</div>
+
+<script>
+const WIDGETS = [
+  {id:"last-follower",   type:"pill-last-follower",   name:"Last follower",       desc:"Compact pill showing the most recent follower.", size:"189×50",   icon:"paw",       kind:"pill", tokens:["swc:last_follow.name","swc:last_follow.avatar","swc:last_follow.at","swc:count.followers"]},
+  {id:"last-subscriber", type:"pill-last-subscriber", name:"Last subscriber",     desc:"Compact pill showing the most recent subscriber.", size:"189×50", icon:"moon",      kind:"pill", tokens:["swc:last_sub.name","swc:last_sub.months","swc:last_sub.is_gift","swc:last_sub.gifter"]},
+  {id:"last-donor",      type:"pill-last-donor",      name:"Last donor (Kicks)",  desc:"Compact pill showing the most recent Kicks donor.", size:"189×50", icon:"star",      kind:"pill", tokens:["swc:last_donor.name","swc:last_donor.amount","swc:last_donor.tier","swc:last_donor.message"]},
+  {id:"goal-followers",  type:"goal-followers",       name:"Followers goal",      desc:"Progress bar for the followers goal.", size:"208×50", icon:"paw",       kind:"goal", tokens:["swc:goal.followers.current","swc:goal.followers.target","swc:goal.followers.percent"]},
+  {id:"goal-subs",       type:"goal-subs",            name:"Subscribers goal",    desc:"Progress bar for the subscribers goal.", size:"208×50", icon:"moon",      kind:"goal", tokens:["swc:goal.subs.current","swc:goal.subs.target","swc:goal.subs.percent"]},
+  {id:"goal-kicks",      type:"goal-stream-kicks",    name:"Stream Kicks goal",   desc:"Progress bar for the stream Kicks goal.", size:"208×64", icon:"bolt",      kind:"goal", tokens:["swc:goal.kicks.current","swc:goal.kicks.target","swc:goal.kicks.percent"]},
+  {id:"alert-box",       type:"alert-box",            name:"Alerts",              desc:"Follow / sub / gift / donation / redeem / host alerts.", size:"480×160", icon:"megaphone", kind:"other", tokens:["swc:on.follow","swc:on.sub","swc:on.donation","swc:last_sub.name"]},
+  {id:"last-lists",      type:"last-n-lists",         name:"Recent lists",        desc:"Recent followers / subs / donors / redeems / bans.", size:"1320×320", icon:"gift", kind:"other", tokens:["swc:list.followers","swc:list.subs","swc:list.donors"]},
+  {id:"top-donors",      type:"top-donors",           name:"Top donors & gifters",desc:"Top donors (stream/week/month) and top gifters.", size:"1080×560", icon:"medal", kind:"other", tokens:["swc:top.donors_stream","swc:top.donors_weekly","swc:top.gifters_weekly"]},
+  {id:"session-counters",type:"session-counters",     name:"Session counters",    desc:"Follows, subs, kicks, gifts, redeems, chat this stream.", size:"1280×210", icon:"bolt", kind:"other", tokens:["swc:count.follows_stream","swc:count.subs_stream","swc:count.kicks_stream"]},
+  {id:"viewers",         type:"viewers-uptime",       name:"Viewers & uptime",    desc:"Current viewers, session peak and uptime.", size:"230×150", icon:"eye", kind:"other", tokens:["swc:count.viewers","swc:count.viewers_peak","swc:stream.uptime"]},
+  {id:"chat",            type:"chat-overlay",         name:"Chat overlay",        desc:"Chat with badges, colors and keyword alerts.", size:"420×720", icon:"chat", kind:"other", tokens:["swc:last_chat.user","swc:last_chat.content","swc:on.keyword"]},
+  {id:"poll",            type:"poll-overlay",         name:"Live poll",           desc:"Active poll with results updating in real time.", size:"360×280", icon:"poll", kind:"other", tokens:["swc:poll.title","swc:poll.options","swc:poll.remaining"]},
+  {id:"pin-banner",      type:"pin-banner",           name:"Pinned message",      desc:"Banner showing the most recent pinned message.", size:"480×112", icon:"pin", kind:"other", tokens:["swc:last_pin.user","swc:last_pin.content"]},
+  {id:"redeem-moderation",type:"redeem-moderation",   name:"Redeem & moderation", desc:"Redemption alerts + a log of recent redemptions and moderation.", size:"420×376", icon:"ticket", kind:"other", tokens:["swc:last_redeem.user","swc:last_redeem.reward","swc:list.bans"]},
+];
+
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, html) => { const n=document.createElement(tag); if(cls)n.className=cls; if(html!==undefined)n.innerHTML=html; return n; };
+
+const widgets = $("#widgets");
+for (const w of WIDGETS) {
+  const b = el("button","tile");
+  b.dataset.id = w.id;
+  b.innerHTML = `<span class="tico"><svg class="icon"><use href="#mk-i-${w.icon}"/></svg></span>
+    <span><span class="tname">${w.name}</span><span class="tmeta mono">${w.id} · ${w.size}</span></span>`;
+  b.addEventListener("click", () => select(w));
+  widgets.append(b);
+}
+
+function previewHtml(w){
+  if (w.kind === "goal") {
+    return `<div class="goal">
+      <div class="mk-pill" style="width:189px">
+        <span class="mk-badge">${w.name.toUpperCase()}</span>
+        <span class="mk-pill-icon"><svg class="icon"><use href="#mk-i-${w.icon}"/></svg></span>
+        <span class="mk-pill-text">324 / 500</span>
+        <svg class="mk-spark"><use href="#mk-i-sparkle"/></svg>
+      </div>
+      <div class="mk-progress"><div class="fill"></div></div>
+    </div>`;
+  }
+  if (w.kind === "pill") {
+    return `<div class="mk-pill">
+      <span class="mk-badge">${w.id === "last-subscriber" ? "ÚLTIMO SUSCRIPTOR" : w.id === "last-donor" ? "ÚLTIMO DONADOR" : "ÚLTIMO SEGUIDOR"}</span>
+      <span class="mk-pill-icon"><svg class="icon"><use href="#mk-i-${w.icon}"/></svg></span>
+      <span class="mk-pill-text">${w.id === "last-donor" ? "250 Kicks" : "LunaNeko"}</span>
+      <svg class="mk-spark"><use href="#mk-i-sparkle"/></svg>
+    </div>`;
+  }
+  return `<div class="mk-pill" style="width:260px"><span class="mk-pill-icon"><svg class="icon"><use href="#mk-i-${w.icon}"/></svg></span>
+    <span class="mk-pill-text">${w.name} — live preview</span></div>`;
+}
+
+function select(w){
+  document.querySelectorAll(".tile").forEach(t => t.setAttribute("aria-selected", String(t.dataset.id === w.id)));
+  $("#w-title").textContent = w.name;
+  $("#w-desc").textContent = w.desc;
+  $("#w-id").textContent = "/w/" + w.id;
+  $("#w-url").textContent = "http://localhost:8710/w/" + w.id;
+  $("#w-size").textContent = w.size;
+  $("#preview").innerHTML = previewHtml(w);
+  $("#src-code").textContent = w.type.startsWith("pill") ? w.type.replace("pill-","stream-pill-") : (w.type === "viewers-uptime" ? "viewers-uptime" : w.type);
+  $("#goal-wrap").style.display = w.kind === "goal" ? "flex" : "none";
+  $("#f-badge").value = w.id === "last-follower" ? "ÚLTIMO SEGUIDOR" : w.id === "last-subscriber" ? "ÚLTIMO SUSCRIPTOR" : w.id === "last-donor" ? "ÚLTIMO DONADOR" : w.name.toUpperCase();
+  // docs
+  $("#d-title").textContent = w.name + " — documentation";
+  $("#d-desc").textContent = w.desc + " What to upload to make your own design work with this widget.";
+  $("#d-tokens").innerHTML = w.tokens.map(t => `<code>{{${t}}}</code>`).join("");
+  $("#d-json").textContent = JSON.stringify({ type:w.type, size:sizeObj(w.size),
+    config:{ texts:{ badgeText:{ label:"Badge label", default:"…" } } } }, null, 2);
+  toast("Selected " + w.name);
+}
+
+function sizeObj(s){ const [a,b]=s.split("×").map(Number); return { width:a, height:b }; }
+
+function toast(msg){
+  const t = $("#toast"); t.textContent = msg; t.hidden = false;
+  requestAnimationFrame(() => t.classList.add("show"));
+  clearTimeout(t._h); t._h = setTimeout(() => { t.classList.remove("show"); setTimeout(()=>t.hidden=true, 300); }, 1800);
+}
+
+async function copyText(text){
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch {}
+  const a = el("textarea"); a.value = text; a.style.position="fixed"; a.style.top="-999px"; document.body.append(a); a.select();
+  const ok = document.execCommand("copy"); a.remove(); return ok;
+}
+
+$("#copy").addEventListener("click", async () => {
+  const ok = await copyText($("#w-url").textContent);
+  toast(ok ? "URL copiada" : "No se pudo copiar");
+});
+$("#save").addEventListener("click", () => toast("Guardado — recompilado en vivo"));
+$("#reset").addEventListener("click", () => toast("Vuelto al built-in"));
+$("#docs").addEventListener("click", () => { $("#docs-modal").hidden = false; });
+$("#replace").addEventListener("click", () => { $("#tpl-modal").hidden = false; });
+document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => {
+  b.closest(".modal").hidden = true;
+}));
+document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", (e) => { if (e.target === m) m.hidden = true; }));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll(".modal").forEach(m => m.hidden = true); });
+
+select(WIDGETS[0]);
+</script>
+</body>
+</html>
