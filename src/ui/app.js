@@ -272,6 +272,20 @@ function iconOf(type) {
   return TYPE_ICON[type] ?? "sparkle";
 }
 
+/** Event-driven widgets where "Probar" makes sense (alerts/chat/poll/pin/redeem). */
+const TESTABLE = new Set([
+  "alert-follow",
+  "alert-sub",
+  "alert-gift",
+  "alert-donation",
+  "alert-redeem",
+  "alert-host",
+  "chat-overlay",
+  "poll-overlay",
+  "pin-banner",
+  "redeem-moderation",
+]);
+
 /** Spanish display names from the approved design (list + detail title). */
 const TYPE_NAME = {
   "pill-last-follower": "Último seguidor",
@@ -383,6 +397,7 @@ function renderDetail() {
   $("wd-url").textContent = d.url;
   $("wd-size").textContent = formatSize(d.size);
   $("wd-source").textContent = d.source === "override" ? "Template propio (override)" : "Paquete incluido";
+  $("wd-test").hidden = !TESTABLE.has(d.type);
   $("wd-issues").hidden = true;
   $("wd-issues").textContent = "";
   refreshPreview();
