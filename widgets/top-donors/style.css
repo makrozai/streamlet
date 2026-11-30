@@ -272,6 +272,20 @@ body {
   padding: var(--mk-space-4) var(--mk-space-5);
 }
 
+/* Large boards: neutral glass with a top sheen instead of the bubble gradient.
+   The purple stays in the accents (ranks, amounts, icons), not in the surface. */
+.featured,
+.board {
+  background:
+    linear-gradient(180deg, var(--mk-white-16) 0%, transparent 26%),
+    var(--mk-surface-1);
+  border: 1px solid var(--mk-glass-border-1);
+  border-radius: var(--mk-radius-md);
+  backdrop-filter: blur(var(--mk-glass-blur-1));
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur-1));
+  box-shadow: var(--mk-elev-1);
+}
+
 /* Per-board accents through the tint family (manual §3). */
 .featured,
 .board[data-tint="donors"] { --mk-tint: var(--mk-tint-donation); }

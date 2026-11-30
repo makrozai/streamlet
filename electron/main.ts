@@ -57,6 +57,9 @@ const APP_ROOT = findAppRoot(dirname(fileURLToPath(import.meta.url)));
 const dataRoot = migrateUserData({ appDataRoot: app.getPath("appData") });
 app.setPath("userData", dataRoot.targetDir);
 
+// Windows taskbar/notification identity (must be set before ready).
+app.setAppUserModelId("com.makrozai.streamlet");
+
 // Single writer: the app owns one database; a second instance focuses the
 // first instead of opening a concurrent writer. Smoke runs are exempt so the
 // packaged verification can boot while a dev instance is open.
@@ -149,7 +152,7 @@ function createWindow(): void {
     minWidth: 1040,
     minHeight: 680,
     title: "Streamlet",
-    icon: join(APP_ROOT, "dist", "src", "ui", "assets", "logo.png"),
+    icon: join(APP_ROOT, "dist", "src", "ui", "assets", "icon.ico"),
     backgroundColor: "#0c0416",
     show: false,
     // The renderer draws the window controls so the topbar gradient runs

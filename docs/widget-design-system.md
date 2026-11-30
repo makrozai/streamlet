@@ -1,0 +1,80 @@
+# Widget design system (v2) — based on lastcomponent
+
+The widget visual language is **independent from the app shell**. Widgets are
+served in their own iframe document; no app CSS crosses. Their tokens and
+primitives are embedded per package, so this is the only source of widget
+styling.
+
+Reference: **`stream-pill-follower`** (the lastcomponent design the owner
+approved). Its recipe:
+
+| Part | Value |
+| --- | --- |
+| Size | 189x50 (outer 213x74 with 12px body padding) |
+| Radius | **12px** (`--mk-radius-md`) |
+| Surface | `--mk-surface-2` (bubble glass) |
+| Border | 1.5px `--mk-glass-border-3` |
+| Text | 15px, cream (`--mk-text`), centered, ellipsis |
+| Icon | 24px, tinted |
+| Badge | cream pill overhanging the top edge |
+| Shadow | `--mk-elev-2` |
+| Motion | pop/glow/sweep via `mk-*` classes, transform/opacity only |
+
+## The clean panel rule (large widgets)
+
+The bubble surface (`--mk-surface-2`) works at 50-160px; on 320-720px panels
+the purple bottom glow becomes a wash. Large widgets use a **neutral glass
+panel**:
+
+```css
+background:
+  linear-gradient(180deg, var(--mk-white-16) 0%, transparent 26%),
+  var(--mk-surface-1);
+border: 1px solid var(--mk-glass-border-1);
+border-radius: var(--mk-radius-md); /* 12px, same as the pill */
+backdrop-filter: blur(var(--mk-glass-blur-1));
+box-shadow: var(--mk-elev-1);
+```
+
+Purple stays in the **accents**: ranks, amounts, icons, badges. The surface is
+dark neutral so the widget sits cleanly over OBS video.
+
+## Type and spacing
+
+- Title 15px/600; board hero title 18px/600.
+- Subtitle 13px/400 muted; metadata 11px uppercase.
+- Rows: 32px height, `gap: 8px`, 12px horizontal padding, `mk-row`.
+- Labels truncate (`min-width:0; overflow:hidden; text-overflow:ellipsis`).
+- Icons: 16px in rows, 24px only as a lead icon.
+- Avatars: 72px alerts, 40px rows, 24px chips.
+- Empty state: one row "Sin datos todavía" with the same row height.
+
+## Layout patterns
+
+- **Pill** (last follower/sub/donor): 189x50, badge overhang.
+- **Goal**: pill + vertical progress bar (208/232 wide).
+- **Alert**: 480x160, one card at a time, 84px avatar, 22px title.
+- **Board**: 1 featured card + a wall of compact boards; neutral panel surface.
+- **List/strip**: header + rows, separators, no giant empty band.
+- **Chat/poll/pin/redeem**: panel + rows, same tokens.
+
+## Rebuild plan
+
+1. **Golden sample:** `stream-pill-follower` is the reference; keep its recipe
+   and extract the token/primitive layer as `widgets/_design/` (widget-only).
+2. **Pills + goals** (6): apply the recipe; verify 213x74 / 232x74|88.
+3. **Alerts** (6): neutral card, 84px avatar, 12px radius, alerts keep their
+   tint accents.
+4. **Boards/stats** (session-counters, viewers, lists, tops): the clean panel
+   rule; grid and empty rows.
+5. **Interaction** (chat, poll, pin, redeem): same panel + rows.
+6. **Verification per widget:** native-size screenshot, overflow/empty probe,
+   OBS check.
+
+## Open decisions
+
+1. Large panels: neutral glass (prototype in `top-donors`) vs the bubble
+   surface everywhere.
+2. Whether to rename the widget tokens to `--w-*` (explicit separation) while
+   keeping the same values.
+3. Rebuild order: all 20 at once or group by group with a visual check.
