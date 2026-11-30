@@ -37,6 +37,20 @@ The pill (the reference the owner likes) is 189x50, radius **12**, 24px icon,
    rendered at ~2x in the Designer, so its 24px icon appeared ~47px and the text
    felt oversized. Fixed: the fit scale now caps at 1 (never magnifies); large
    widgets still scale down.
+3. **`top-donors` had lost its glass cards.** The `.featured`/`.board` sections
+   were missing `mk-glass` classes, so in Real mode (no rows) the headers
+   floated on the app's checkerboard. Added `mk-glass-3`/`mk-glass-2`; the cards
+   now show surfaces even with no data.
+4. **The preview canvas looked like app chrome.** The stage used a checkerboard
+   by default; the widget looked like it was rendered "inside the app". The
+   default is now a clean dark canvas, with a **Fondo: Oscuro / Damero / Claro**
+   toggle (persisted) so transparency can still be inspected.
+5. **The widget design system is not the app shell's CSS.** Widgets are served in
+   their own iframe document; no app CSS crosses. They currently embed the same
+   brand tokens (`mk-*`) as the templates were generated from, which is a shared
+   source, not runtime leakage. To make the boundary explicit we will move the
+   widget tokens/primitives to a widget-only design layer
+   (`widgets/_design/` or `--w-*`) before the template rebuild.
 3. **Pills/goals carry 12px transparent body padding** around a 189/208 inner
    box. That is correct for the badge overhang but makes the *frame* 213/232
    wide; in the preview it reads as extra empty space around a small widget.

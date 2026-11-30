@@ -16,6 +16,7 @@ const state = {
   dirty: false,
   previewMode: "demo",
   previewFit: true,
+  previewBg: "dark",
   onboarding: { dismissed: false, copied: false },
   capture: null,
 };
@@ -1112,17 +1113,40 @@ function previewFit() {
   }
 }
 
+const PREVIEW_BG_KEY = "swc.preview.bg";
+const PREVIEW_BG_LABEL = { dark: "Oscuro", checker: "Damero", light: "Claro" };
+
+function previewBg() {
+  try {
+    const value = localStorage.getItem(PREVIEW_BG_KEY);
+    return value === "checker" || value === "light" ? value : "dark";
+  } catch {
+    return "dark";
+  }
+}
+
+/** The preview surface is the app's canvas, not the widget's style. */
+function applyPreviewBackground() {
+  const stage = $("wd-preview")?.closest(".stage");
+  if (!stage) return;
+  stage.classList.remove("bg-checker", "bg-light");
+  if (state.previewBg !== "dark") stage.classList.add(`bg-${state.previewBg}`);
+}
+
 function syncPreviewTools() {
   const mode = state.previewMode;
   for (const button of document.querySelectorAll("#wd-preview-mode button")) {
     button.classList.toggle("is-active", button.dataset.mode === mode);
   }
+  const bg = $("wd-preview-bg");
+  if (bg) bg.textContent = `Fondo: ${PREVIEW_BG_LABEL[state.previewBg] ?? "Oscuro"}`;
   const fit = state.previewFit !== false;
   const button = $("wd-preview-fit");
   if (button) {
     button.textContent = fit ? "Ajustar" : "100%";
     button.setAttribute("aria-pressed", String(fit));
   }
+  applyPreviewBackground();
 }
 
 function renderSettings() {
@@ -1457,6 +1481,16 @@ function initWidgetDesigner() {
     syncPreviewTools();
     fitPreview();
   });
+  $("wd-preview-bg").addEventListener("click", () => {
+    state.previewBg =
+      state.previewBg === "dark" ? "checker" : state.previewBg === "checker" ? "light" : "dark";
+    try {
+      localStorage.setItem(PREVIEW_BG_KEY, state.previewBg);
+    } catch {
+      // Storage denied: the choice lives for this session only.
+    }
+    syncPreviewTools();
+  });
 
   // Keyboard: Ctrl+S saves the dirty widget, Ctrl+Shift+C copies its URL.
   document.addEventListener("keydown", (event) => {
@@ -1563,6 +1597,7 @@ function hideBoot() {
 async function boot() {
   state.previewMode = previewMode();
   state.previewFit = previewFit();
+  state.previewBg = previewBg();
   initChannels();
   initWidgetDesigner();
   initSettings();
