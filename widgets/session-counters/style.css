@@ -148,7 +148,7 @@
 .mk-glass-2 {
   background: var(--mk-surface-2);
   border: 1.5px solid var(--mk-glass-border-2);
-  border-radius: var(--mk-radius-lg);
+  border-radius: var(--mk-radius-md);
   backdrop-filter: blur(var(--mk-glass-blur-2));
   -webkit-backdrop-filter: blur(var(--mk-glass-blur-2));
   box-shadow: var(--mk-elev-2);
@@ -189,10 +189,13 @@
 
 .mk-icon svg,
 svg.mk-icon {
-  width: 100%;
-  height: 100%;
   display: block;
   fill: currentColor;
+}
+
+.mk-icon svg {
+  width: 100%;
+  height: 100%;
 }
 
 /* ===== 3. Motion (verbatim subset of design/mk-motion.css) ===== */

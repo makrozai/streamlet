@@ -164,6 +164,7 @@ Kick exists), Kick follower history backfill (no public endpoint).
   The scripts moved to the end of `<body>` (the boot ran before the gate/modal
   markup existed). Probes: connected/logged-out, modal, full-height list, demo
   label, pill placeholder, 0 errors. **851/851** + typecheck + build + check:entry.
+- **L12 (template root cause):** the "todos desalineados / íconos enormes" screenshot was a design-system bug: `.mk-icon svg, svg.mk-icon { width:100%; height:100% }` overrode the 16/24px token whenever the `<svg>` was the icon itself (top-donors headers, alerts), rendering 412x150 icons. Split the rule (inner SVG 100%, direct `svg.mk-icon` keeps its token size) in the canonical primitives and all 20 packages; cards switched to the pill radius (`--mk-radius-md` 12px). Regenerated the embedded design system. Verified top-donors icons at 16x16. **851/851** + typecheck + build + check:entry + packaged smoke (SWC_PORT, fresh APPDATA). Installer 18:22.
 
 
 

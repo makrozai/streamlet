@@ -24,9 +24,15 @@ The pill (the reference the owner likes) is 189x50, radius **12**, 24px icon,
 
 ## Findings
 
-1. **Cards are rounder than the reference.** `.mk-glass-2` uses 18px and
-   `.mk-glass-3` 22px; the pill uses 12px. This is the main "shape" mismatch in
-   alerts, lists, tops, chat, poll, pin, redeem and the counters.
+0. **Root cause of the "huge icons" (fixed).** The primitive rule
+   `.mk-icon svg, svg.mk-icon { width: 100%; height: 100% }` overrode the
+   `.mk-icon` / `.mk-icon-sm` size whenever the `<svg>` was the icon itself
+   (top-donors headers, alerts, etc.), so a 16px icon became 412x150. Split the
+   rule: the inner-`svg` case keeps 100%, `svg.mk-icon` keeps its token size.
+   Verified: the five `top-donors` icons now compute **16x16**.
+1. **Cards are rounder than the reference (fixed).** `.mk-glass-2` and
+   `.mk-glass-3` now use `--mk-radius-md` (12px), the pill radius, instead of
+   18/22.
 2. **The preview was magnifying small widgets up to 2x.** A 213x74 pill was
    rendered at ~2x in the Designer, so its 24px icon appeared ~47px and the text
    felt oversized. Fixed: the fit scale now caps at 1 (never magnifies); large

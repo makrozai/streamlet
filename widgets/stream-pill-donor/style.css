@@ -231,10 +231,13 @@
 
 .mk-icon svg,
 svg.mk-icon {
-  width: 100%;
-  height: 100%;
   display: block;
   fill: currentColor;
+}
+
+.mk-icon svg {
+  width: 100%;
+  height: 100%;
 }
 
 /* ===== 3. Motion (verbatim subset of design/mk-motion.css) ===== */
