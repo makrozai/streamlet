@@ -191,6 +191,22 @@ function platformName(platform) {
   return "Kick";
 }
 
+/** Platform glyphs drawn inside the small colored square (icon only). */
+const PLATFORM_ICONS = {
+  kick: '<path d="M8 6.5v11M8 12l6-5.5M8 12l6 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  twitch: '<path d="M4 3h16v11l-5 5h-4l-3 3v-3H4z" fill="currentColor"/>',
+  youtube: '<path d="M9.5 8.2 16 12l-6.5 3.8z" fill="currentColor"/>',
+};
+
+function renderPlatformBadge(element, platform) {
+  if (!element) return;
+  const id = platform === "twitch" || platform === "youtube" ? platform : "kick";
+  element.dataset.platform = id;
+  element.title = platformName(id);
+  element.setAttribute("aria-label", platformName(id));
+  element.innerHTML = `<svg class="platform-mark" viewBox="0 0 24 24" aria-hidden="true">${PLATFORM_ICONS[id]}</svg>`;
+}
+
 /** Topbar identity: avatar, name, platform and live state. */
 function renderIdentity(info) {
   const account = info.account ?? {};
@@ -204,20 +220,19 @@ function renderIdentity(info) {
   $("top-name").textContent = name;
   setAvatar("top", name, profile.avatarUrl || channel?.avatarUrl);
 
-  const badge = $("top-platform");
-  badge.dataset.platform = platform;
-  $("top-platform-name").textContent = platformName(platform);
+  renderPlatformBadge($("top-platform"), platform);
 
   const livePill = $("top-live");
+  const viewers = live && typeof channel?.viewers === "number" ? String(channel.viewers) : "";
   livePill.dataset.live = live ? "live" : "offline";
-  livePill.textContent = live ? "en vivo" : "offline";
+  livePill.textContent = live ? (viewers === "" ? "en vivo" : `en vivo · ${viewers}`) : "offline";
 
-  const viewers =
-    live && typeof channel?.viewers === "number" ? ` · ${channel.viewers} viewers` : "";
+  // The identity already carries the name and live state; this pill only
+  // reports the local server, so the same data is not repeated twice.
   $("topbar-status").textContent = channel
-    ? `${channel.slug} · ${live ? "EN VIVO" : "offline"}${viewers} · :${info.port}`
-    : `sin canales · sirviendo :${info.port}`;
-  $("lamp").dataset.state = live ? "live" : "idle";
+    ? `sirviendo :${info.port}`
+    : `sin canal · sirviendo :${info.port}`;
+  $("lamp").dataset.state = "live";
 
   renderAccount(account);
 }
@@ -272,31 +287,58 @@ function renderAccount(account) {
   const connected = account?.connected === true;
   const user = account?.user;
   const channel = account?.channel;
-  const name = user?.name || "Sin cuenta vinculada";
-
-  $("account-name").textContent = name;
-  setAvatar("account", name, user?.avatarUrl);
-
+  const loading = connected && user === undefined;
+  const card = $("account-card");
+  const nameEl = $("account-name");
+  const metaEl = $("account-meta");
+  const avatar = $("account-avatar");
   const platform = $("account-platform");
-  platform.hidden = !connected;
-  if (connected) {
-    const id = account?.platform || "kick";
-    platform.dataset.platform = id;
-    $("account-platform-name").textContent = platformName(id);
+  const live = $("account-live");
+  const btn = $("account-btn");
+  const initials = $("account-initials");
+  const image = $("account-avatar-img");
+
+  card.classList.toggle("is-loading", loading);
+
+  // The token exists but the profile has not landed yet: skeleton, never the
+  // misleading "Sin cuenta vinculada" flash.
+  if (loading) {
+    nameEl.classList.add("skeleton");
+    metaEl.classList.add("skeleton");
+    avatar.classList.add("skeleton");
+    nameEl.textContent = "Cargando cuenta";
+    metaEl.textContent = "Leyendo tu perfil de Kick";
+    initials.hidden = true;
+    image.hidden = true;
+    platform.hidden = true;
+    live.hidden = true;
+    btn.hidden = true;
+    $("account-hint").textContent = "Estamos leyendo la cuenta vinculada.";
+    $("add-channel-form").hidden = false;
+    return;
   }
 
-  const live = $("account-live");
+  nameEl.classList.remove("skeleton");
+  metaEl.classList.remove("skeleton");
+  avatar.classList.remove("skeleton");
+
+  const name = user?.name || "Sin cuenta vinculada";
+  nameEl.textContent = name;
+  setAvatar("account", name, user?.avatarUrl);
+
+  renderPlatformBadge(platform, account?.platform || "kick");
+  platform.hidden = !connected;
+
   live.hidden = !connected || channel === undefined;
   live.dataset.live = channel?.live === true ? "live" : "offline";
   live.textContent = channel?.live === true ? "en vivo" : "offline";
 
-  $("account-meta").textContent = connected
+  metaEl.textContent = connected
     ? channel !== undefined
       ? `Canal ${channel.slug} · ${channel.live === true ? "en vivo" : "offline"}`
       : "Cuenta vinculada; Kick no expone un canal para esta cuenta."
     : "Los datos públicos del canal ya funcionan sin login.";
 
-  const btn = $("account-btn");
   btn.hidden = connected;
   btn.disabled = account?.enabled === false;
   btn.textContent = account?.label || "Conectar cuenta";
@@ -562,11 +604,21 @@ function renderDetail() {
 function refreshPreview() {
   const d = state.detail;
   const frame = $("wd-preview");
+  const loader = $("wd-preview-loading");
   if (!d) return;
-  frame.onload = () => scheduleSeed();
-  // `?demo=1` binds the iframe to the app-owned demo channel, which the app
-  // seeds in the store: the preview renders from the SSE snapshot (no publish
-  // race) and matches the "Ver con datos de ejemplo" URL exactly.
+  if (loader) loader.hidden = false;
+  let settled = false;
+  const settle = () => {
+    if (settled) return;
+    settled = true;
+    if (loader) loader.hidden = true;
+  };
+  frame.onload = () => {
+    settle();
+    scheduleSeed();
+  };
+  // A broken/slow preview must not leave the spinner up forever.
+  setTimeout(settle, 3500);
   frame.src = `${d.url}?demo=1&t=${Date.now()}`;
   fitPreview();
 }
@@ -985,6 +1037,14 @@ function initSettings() {
 
 /* ── boot ─────────────────────────────────────────────────────── */
 
+/** Fades out the boot overlay once the first render is ready. */
+function hideBoot() {
+  const boot = $("boot");
+  if (!boot) return;
+  boot.classList.add("is-hidden");
+  setTimeout(() => boot.remove(), 320);
+}
+
 async function boot() {
   initChannels();
   initWidgetDesigner();
@@ -1008,6 +1068,8 @@ async function boot() {
   } catch (error) {
     $("topbar-status").textContent = `error al cargar: ${error.message}`;
     $("lamp").dataset.state = "error";
+  } finally {
+    hideBoot();
   }
 }
 

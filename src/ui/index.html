@@ -25,7 +25,7 @@
       <span class="identity-copy">
         <span class="identity-name" id="top-name">Sin canal</span>
         <span class="identity-meta">
-          <span class="platform-badge" id="top-platform"><svg class="platform-mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="currentColor"/><path d="M9 7.5v9M9 12l5-4.5M9 12l5 4.5" stroke="#0c0416" stroke-width="2" stroke-linecap="round" fill="none"/></svg><span id="top-platform-name">Kick</span></span>
+          <span class="platform-badge" id="top-platform" title="Kick" aria-label="Kick"></span>
           <span class="live-pill" id="top-live" data-live="offline">offline</span>
         </span>
       </span>
@@ -86,10 +86,7 @@
             </div>
           </div>
           <div class="account-actions">
-            <span class="platform-badge" id="account-platform" hidden>
-              <svg class="platform-mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="currentColor"/><path d="M9 7.5v9M9 12l5-4.5M9 12l5 4.5" stroke="#0c0416" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
-              <span id="account-platform-name">Kick</span>
-            </span>
+            <span class="platform-badge" id="account-platform" title="Kick" aria-label="Kick" hidden></span>
             <span class="live-pill" id="account-live" data-live="offline" hidden>offline</span>
             <button class="btn" id="account-btn" type="button" disabled>Conectar cuenta</button>
           </div>
@@ -135,7 +132,7 @@
               <div class="split">
                 <div class="preview-card">
                   <div class="block-head"><h2>Vista previa en vivo</h2><span class="hint">con datos de ejemplo</span></div>
-                  <div class="stage"><div class="frame-wrap" id="wd-frame"><iframe id="wd-preview" title="Vista previa del widget" scrolling="no"></iframe></div></div>
+                  <div class="stage"><div class="stage-loading" id="wd-preview-loading"><span class="spinner" aria-hidden="true"></span><span>Cargando vista previa…</span></div><div class="frame-wrap" id="wd-frame"><iframe id="wd-preview" title="Vista previa del widget" scrolling="no"></iframe></div></div>
                 </div>
 
                 <div class="settings">
@@ -216,5 +213,11 @@
 
   <script src="vendor/motion.js"></script>
   <script src="app.js"></script>
+  <div class="boot" id="boot" role="status" aria-live="polite">
+    <img class="boot-logo" src="assets/logo.png" alt="" />
+    <div class="boot-title">Stream Widgets Connector</div>
+    <div class="boot-text">Cargando tu canal y tus widgets…</div>
+    <div class="boot-bar"><span></span></div>
+  </div>
 </body>
 </html>

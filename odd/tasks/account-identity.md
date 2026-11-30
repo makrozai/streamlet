@@ -101,4 +101,15 @@ Kick exists), Kick follower history backfill (no public endpoint).
   `/api/v2/.../followers` 404; `/public/v1/channels/followers` 401), so
   pre-install history cannot be backfilled; the pills show "Sin datos" until
   the first captured event. README documents it.
+- **L6 (polish):** Platform badges are now **icon-only** (colored square + the
+  Kick K / Twitch glitch / YouTube play glyph), with `title`/`aria-label`
+  instead of a text label. The topbar no longer repeats identity: it shows
+  avatar + name + icon + live/viewers, and the server pill only says
+  `sirviendo :port` (lamp = server up). Loading: `show:false` +
+  `ready-to-show`, a boot overlay until the first state + widget list render,
+  skeleton cards for the account while the linked profile resolves (no
+  "Sin cuenta" flash; the main process pushes `swc:state-changed` when it
+  lands), and a spinner over the preview iframe with a 3.5s fallback. Probes:
+  connected + pending-account scenarios, 0 console errors. Audit and backlog in
+  `docs/ux-audit.md`.
 

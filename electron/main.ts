@@ -82,6 +82,7 @@ function createWindow(): void {
     title: "Stream Widgets Connector",
     icon: join(APP_ROOT, "dist", "src", "ui", "assets", "logo.png"),
     backgroundColor: "#0c0416",
+    show: false,
     // The renderer draws the window controls so the topbar gradient runs
     // edge to edge (S2). Frameless windows keep native resize/snap on Windows.
     frame: false,
@@ -101,6 +102,11 @@ function createWindow(): void {
   };
   window.on("maximize", sendState);
   window.on("unmaximize", sendState);
+  // Paint the boot overlay before the window appears (no white flash, no
+  // "account not linked" moment while the first state resolves).
+  window.once("ready-to-show", () => {
+    window.show();
+  });
   void window.loadFile(fileURLToPath(new URL("../src/ui/index.html", import.meta.url)));
 }
 
@@ -212,7 +218,11 @@ async function bootstrap(): Promise<void> {
       }
     }
   } else {
-    void runtimeApp.refreshAccountProfile();
+    void runtimeApp.refreshAccountProfile().then(() => {
+      // The renderer may already be up: replace the account skeleton as soon
+      // as the profile lands instead of waiting for the periodic refresh.
+      mainWindow?.webContents.send("swc:state-changed");
+    });
   }
 
   // Precompile AFTER start: the connectors have resolved each channel's numeric
