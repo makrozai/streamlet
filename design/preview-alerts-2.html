@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Streamlet - alert concepts v2</title>
+  <link rel="stylesheet" href="mk-design-system.css" />
+  <link rel="stylesheet" href="mk-primitives.css" />
+  <link rel="stylesheet" href="mk-motion.css" />
+  <style>
+    body {
+      margin: 0;
+      padding: 32px 36px 56px;
+      font-family: var(--mk-font);
+      color: var(--mk-text);
+      background: radial-gradient(70% 60% at 50% 0%, var(--mk-deep) 0%, var(--mk-abyss) 55%, var(--mk-abyss) 100%);
+    }
+    h1 { margin: 0 0 4px; font-size: var(--mk-font-size-xl); font-weight: var(--mk-weight-semibold); }
+    .sub { margin: 0 0 24px; font-size: var(--mk-font-size-sm); color: var(--mk-text-dim); }
+    .cols { display: flex; gap: 26px; align-items: flex-start; }
+    .col { flex: 1; min-width: 0; }
+    .col h2 { margin: 0 0 2px; font-size: var(--mk-font-size-sm); color: var(--mk-orchid); text-transform: uppercase; }
+    .note { margin: 0 0 12px; font-size: var(--mk-font-size-xs); color: var(--mk-text-dim); }
+    .stack { display: flex; flex-direction: column; gap: 14px; }
+
+    .card {
+      position: relative;
+      box-sizing: border-box;
+      width: 100%;
+      color: var(--mk-text);
+      text-shadow: var(--mk-text-shadow);
+      background:
+        radial-gradient(60% 24% at 24% 0%, var(--mk-white-16) 0%, transparent 74%),
+        var(--mk-abyss-34);
+      border: 1px solid var(--mk-purple);
+      border-radius: var(--mk-radius-md);
+      box-shadow: 0 3px 8px var(--mk-abyss-34);
+      backdrop-filter: blur(6px);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: var(--mk-font-size-xs);
+      font-weight: var(--mk-weight-semibold);
+      text-transform: uppercase;
+      line-height: 1.25;
+      color: var(--mk-on-accent);
+      background: var(--mk-cream);
+      border-radius: var(--mk-radius-sm);
+      padding: 2.5px 10px;
+      white-space: nowrap;
+    }
+    .badge.over {
+      position: absolute;
+      top: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 2;
+    }
+
+    .row { display: flex; align-items: center; gap: 10px; }
+    .row svg.mk-icon { width: 18px; height: 18px; }
+    .name { font-size: var(--mk-font-size-md); font-weight: var(--mk-weight-semibold); }
+    .val {
+      margin-left: auto;
+      font-size: var(--mk-font-size-md);
+      font-weight: var(--mk-weight-bold);
+      font-variant-numeric: tabular-nums;
+      color: var(--mk-tint);
+    }
+    .text { display: flex; flex-direction: column; min-width: 0; }
+    .detail { font-size: var(--mk-font-size-xs); color: var(--mk-text-dim); }
+    .time { font-size: var(--mk-font-size-xs); color: var(--mk-text-dim); margin-left: auto; }
+
+    .c1 { display: flex; align-items: center; padding: 14px 14px; margin-top: 10px; }
+    .c1 .row { width: 100%; }
+
+    .c2 { padding: 16px 14px 14px; margin-top: 10px; }
+    .c2 .row { margin-top: 2px; }
+
+    .c3 { padding: 10px 14px 12px; }
+    .c3 .top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+
+    /* Per-type tint on the value, using the pack accents. */
+    .card[data-kind="follow"] { --mk-tint: var(--mk-tint-follow); }
+    .card[data-kind="sub"] { --mk-tint: var(--mk-tint-sub); }
+    .card[data-kind="gift"] { --mk-tint: var(--mk-tint-gift); }
+    .card[data-kind="donation"] { --mk-tint: var(--mk-tint-donation); }
+    .card[data-kind="redeem"] { --mk-tint: var(--mk-tint-redeem); }
+    .card[data-kind="host"] { --mk-tint: var(--mk-tint-host); }
+  </style>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="mk-i-paw" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M240,108a28,28,0,1,1-28-28A28,28,0,0,1,240,108ZM72,108a28,28,0,1,0-28,28A28,28,0,0,0,72,108ZM92,88A28,28,0,1,0,64,60,28,28,0,0,0,92,88Zm72,0a28,28,0,1,0-28-28A28,28,0,0,0,164,88Zm23.12,60.86a35.3,35.3,0,0,1-16.87-21.14,44,44,0,0,0-84.5,0A35.25,35.25,0,0,1,69,148.82,40,40,0,0,0,88,224a39.48,39.48,0,0,0,15.52-3.13,64.09,64.09,0,0,1,48.87,0,40,40,0,0,0,34.73-72Z"/></g>
+  </symbol>
+  <symbol id="mk-i-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"/></g>
+  </symbol>
+  <symbol id="mk-i-gift" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M216,72H180.92c.39-.33.79-.65,1.17-1A29.53,29.53,0,0,0,192,49.57,32.62,32.62,0,0,0,158.44,16,29.53,29.53,0,0,0,137,25.91a54.94,54.94,0,0,0-9,14.48,54.94,54.94,0,0,0-9-14.48A29.53,29.53,0,0,0,97.56,16,32.62,32.62,0,0,0,64,49.57,29.53,29.53,0,0,0,73.91,71c.38.33.78.65,1.17,1H40A16,16,0,0,0,24,88v32a16,16,0,0,0,16,16v64a16,16,0,0,0,16,16h60a4,4,0,0,0,4-4V120H40V88h80v32h16V88h80v32H136v92a4,4,0,0,0,4,4h60a16,16,0,0,0,16-16V136a16,16,0,0,0,16-16V88A16,16,0,0,0,216,72ZM84.51,59a13.69,13.69,0,0,1-4.5-10A16.62,16.62,0,0,1,96.59,32h.49a13.69,13.69,0,0,1,10,4.5c8.39,9.48,11.35,25.2,12.39,34.92C109.71,70.39,94,67.43,84.51,59Zm87,0c-9.49,8.4-25.24,11.36-35,12.4C137.7,60.89,141,45.5,149,36.51a13.69,13.69,0,0,1,10-4.5h.49A16.62,16.62,0,0,1,176,49.08,13.69,13.69,0,0,1,171.49,59Z"/></g>
+  </symbol>
+  <symbol id="mk-i-bolt" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M213.85,125.46l-112,120a8,8,0,0,1-13.69-7l14.66-73.33L45.19,143.49a8,8,0,0,1-3-13l112-120a8,8,0,0,1,13.69,7L153.18,90.9l57.63,21.61a8,8,0,0,1,3,12.95Z"/></g>
+  </symbol>
+  <symbol id="mk-i-gem" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M240,128a15.85,15.85,0,0,1-4.67,11.28l-96.05,96.06a16,16,0,0,1-22.56,0h0l-96-96.06a16,16,0,0,1,0-22.56l96.05-96.06a16,16,0,0,1,22.56,0l96.05,96.06A15.85,15.85,0,0,1,240,128Z"/></g>
+  </symbol>
+  <symbol id="mk-i-heart" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M240,102c0,70-103.79,126.66-108.21,129a8,8,0,0,1-7.58,0C119.79,228.66,16,172,16,102A62.07,62.07,0,0,1,78,40c20.65,0,38.73,8.88,50,23.89C139.27,48.88,157.35,40,178,40A62.07,62.07,0,0,1,240,102Z"/></g>
+  </symbol>
+  <symbol id="mk-i-ticket" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M232,104a8,8,0,0,0,8-8V64a16,16,0,0,0-16-16H32A16,16,0,0,0,16,64V96a8,8,0,0,0,8,8,24,24,0,0,1,0,48,8,8,0,0,0-8,8v32a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V160a8,8,0,0,0-8-8,24,24,0,0,1,0-48ZM32,167.2a40,40,0,0,0,0-78.4V64H88V192H32Z"/></g>
+  </symbol>
+  <symbol id="mk-i-megaphone" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M200,72H160.2c-2.91-.17-53.62-3.74-101.91-44.24A16,16,0,0,0,32,40V200a16,16,0,0,0,26.29,12.25c37.77-31.68,77-40.76,93.71-43.3v31.72A16,16,0,0,0,159.12,214l11,7.33A16,16,0,0,0,194.5,212l11.77-44.36A48,48,0,0,0,200,72ZM179,207.89l0,.11-11-7.33V168h21.6ZM200,152H168V88h32a32,32,0,1,1,0,64Z"/></g>
+  </symbol>
+  <symbol id="mk-i-shield" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M224,56v56c0,52.72-25.52,84.67-46.93,102.19-23.06,18.86-46,25.27-47,25.53a8,8,0,0,1-4.2,0c-1-.26-23.91-6.67-47-25.53C57.52,196.67,32,164.72,32,112V56A16,16,0,0,1,48,40H208A16,16,0,0,1,224,56Z"/></g>
+  </symbol>
+  <symbol id="mk-i-user" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M230.93,220a8,8,0,0,1-6.93,4H32a8,8,0,0,1-6.92-12c15.23-26.33,38.7-45.21,66.09-54.16a72,72,0,1,1,73.66,0c27.39,8.95,50.86,27.83,66.09,54.16A8,8,0,0,1,230.93,220Z"/></g>
+  </symbol>
+  <symbol id="mk-i-user-slash" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M198.13,194.85A8,8,0,0,1,192,208H24a8,8,0,0,1-6.12-13.15c14.94-17.78,33.52-30.41,54.17-37.17a68,68,0,1,1,71.9,0C164.6,164.44,183.18,177.07,198.13,194.85ZM248,128H200a8,8,0,0,0,0,16h48a8,8,0,0,0,0-16Z"/></g>
+  </symbol>
+  <symbol id="mk-i-chat" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M232,128A104,104,0,0,1,79.12,219.82L45.07,231.17a16,16,0,0,1-20.24-20.24l11.35-34.05A104,104,0,1,1,232,128Z"/></g>
+  </symbol>
+  <symbol id="mk-i-poll" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M232,208a8,8,0,0,1-8,8H32a8,8,0,0,1,0-16h8V136a8,8,0,0,1,8-8H72a8,8,0,0,1,8,8v64H96V88a8,8,0,0,1,8-8h32a8,8,0,0,1,8,8V200h16V40a8,8,0,0,1,8-8h40a8,8,0,0,1,8,8V200h8A8,8,0,0,1,232,208Z"/></g>
+  </symbol>
+  <symbol id="mk-i-pin" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M235.33,104l-53.47,53.65c4.56,12.67,6.45,33.89-13.19,60A15.93,15.93,0,0,1,157,224c-.38,0-.75,0-1.13,0a16,16,0,0,1-11.32-4.69L96.29,171,53.66,213.66a8,8,0,0,1-11.32-11.32L85,159.71l-48.3-48.3A16,16,0,0,1,38,87.63c25.42-20.51,49.75-16.48,60.4-13.14L152,20.7a16,16,0,0,1,22.63,0l60.69,60.68A16,16,0,0,1,235.33,104Z"/></g>
+  </symbol>
+  <symbol id="mk-i-medal" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M216,96A88,88,0,1,0,72,163.83V240a8,8,0,0,0,11.58,7.16L128,225l44.43,22.21A8.07,8.07,0,0,0,176,248a8,8,0,0,0,8-8V163.83A87.85,87.85,0,0,0,216,96ZM56,96a72,72,0,1,1,72,72A72.08,72.08,0,0,1,56,96Zm16,0a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z"/></g>
+  </symbol>
+  <symbol id="mk-i-flame" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M143.38,17.85a8,8,0,0,0-12.63,3.41l-22,60.41L84.59,58.26a8,8,0,0,0-11.93.89C51,87.53,40,116.08,40,144a88,88,0,0,0,176,0C216,84.55,165.21,36,143.38,17.85Zm40.51,135.49a57.6,57.6,0,0,1-46.56,46.55A7.65,7.65,0,0,1,136,200a8,8,0,0,1-1.32-15.89c16.57-2.79,30.63-16.85,33.44-33.45a8,8,0,0,1,15.78,2.68Z"/></g>
+  </symbol>
+  <symbol id="mk-i-eye" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M247.31,124.76c-.35-.79-8.82-19.58-27.65-38.41C194.57,61.26,162.88,48,128,48S61.43,61.26,36.34,86.35C17.51,105.18,9,124,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208s66.57-13.26,91.66-38.34c18.83-18.83,27.3-37.61,27.65-38.4A8,8,0,0,0,247.31,124.76ZM128,168a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z"/></g>
+  </symbol>
+  <symbol id="mk-i-clock" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm56,112H128a8,8,0,0,1-8-8V72a8,8,0,0,1,16,0v48h48a8,8,0,0,1,0,16Z"/></g>
+  </symbol>
+  <symbol id="mk-i-moon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M235.54,150.21a104.84,104.84,0,0,1-37,52.91A104,104,0,0,1,32,120,103.09,103.09,0,0,1,52.88,57.48a104.84,104.84,0,0,1,52.91-37,8,8,0,0,1,10,10,88.08,88.08,0,0,0,109.8,109.8,8,8,0,0,1,10,10Z"/></g>
+  </symbol>
+  <symbol id="mk-i-sparkle" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <g transform="scale(0.09375)"><path d="M208,144a15.78,15.78,0,0,1-10.42,14.94L146,178l-19,51.62a15.92,15.92,0,0,1-29.88,0L78,178l-51.62-19a15.92,15.92,0,0,1,0-29.88L78,110l19-51.62a15.92,15.92,0,0,1,29.88,0L146,110l51.62,19A15.78,15.78,0,0,1,208,144ZM152,48h16V64a8,8,0,0,0,16,0V48h16a8,8,0,0,0,0-16H184V16a8,8,0,0,0-16,0V32H152a8,8,0,0,0,0,16Zm88,32h-8V72a8,8,0,0,0-16,0v8h-8a8,8,0,0,0,0,16h8v8a8,8,0,0,0,16,0V96h8a8,8,0,0,0,0-16Z"/></g>
+  </symbol>
+</svg>
+  <h1>Alert concepts v2</h1>
+  <p class="sub">Kicker on top, compact body, one format per alert type. Same glass and palette.</p>
+  <div class="cols">
+    
+    <section class="col">
+      <h2>1 - Overhang + row</h2>
+      <p class="note">Badge hangs over the top edge; one single row. The most compact.</p>
+      <div class="stack">
+    <article class="card c1" data-kind="follow">
+      <span class="badge over">New follower</span>
+      <div class="row">
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-paw"/></svg>
+        <span class="name">LunaNeko</span>
+        
+      </div>
+    </article>
+
+    <article class="card c1" data-kind="sub">
+      <span class="badge over">New subscriber</span>
+      <div class="row">
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-moon"/></svg>
+        <span class="name">AstralMochi</span>
+        
+      </div>
+    </article>
+
+    <article class="card c1" data-kind="gift">
+      <span class="badge over">Gifted subs</span>
+      <div class="row">
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-gift"/></svg>
+        <span class="name">Kai</span>
+        <span class="val">5x</span>
+      </div>
+    </article>
+
+    <article class="card c1" data-kind="donation">
+      <span class="badge over">New donation</span>
+      <div class="row">
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-gem"/></svg>
+        <span class="name">Nyx</span>
+        <span class="val">12,400</span>
+      </div>
+    </article>
+
+    <article class="card c1" data-kind="redeem">
+      <span class="badge over">Reward redeemed</span>
+      <div class="row">
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-ticket"/></svg>
+        <span class="name">Mira</span>
+        <span class="val">500</span>
+      </div>
+    </article>
+
+    <article class="card c1" data-kind="host">
+      <span class="badge over">Incoming host</span>
+      <div class="row">
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-megaphone"/></svg>
+        <span class="name">Pixel</span>
+        <span class="val">42</span>
+      </div>
+    </article></div>
+    </section>
+    
+    <section class="col">
+      <h2>2 - Overhang + stack</h2>
+      <p class="note">Badge on the edge; name and detail stacked, value on the right.</p>
+      <div class="stack">
+    <article class="card c2" data-kind="follow">
+      <span class="badge over">New follower</span>
+      <div class="row">
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-paw"/></svg>
+        <div class="text">
+          <span class="name">LunaNeko</span>
+          <span class="detail">just now</span>
+        </div>
+        
+      </div>
+    </article>
+
+    <article class="card c2" data-kind="sub">
+      <span class="badge over">New subscriber</span>
+      <div class="row">
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-moon"/></svg>
+        <div class="text">
+          <span class="name">AstralMochi</span>
+          <span class="detail">tier 2 · just now</span>
+        </div>
+        
+      </div>
+    </article>
+
+    <article class="card c2" data-kind="gift">
+      <span class="badge over">Gifted subs</span>
+      <div class="row">
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-gift"/></svg>
+        <div class="text">
+          <span class="name">Kai</span>
+          <span class="detail">1 min ago</span>
+        </div>
+        <span class="val">5x</span>
+      </div>
+    </article>
+
+    <article class="card c2" data-kind="donation">
+      <span class="badge over">New donation</span>
+      <div class="row">
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-gem"/></svg>
+        <div class="text">
+          <span class="name">Nyx</span>
+          <span class="detail">2 min ago</span>
+        </div>
+        <span class="val">12,400</span>
+      </div>
+    </article>
+
+    <article class="card c2" data-kind="redeem">
+      <span class="badge over">Reward redeemed</span>
+      <div class="row">
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-ticket"/></svg>
+        <div class="text">
+          <span class="name">Mira</span>
+          <span class="detail">Highlight · 3 min ago</span>
+        </div>
+        <span class="val">500</span>
+      </div>
+    </article>
+
+    <article class="card c2" data-kind="host">
+      <span class="badge over">Incoming host</span>
+      <div class="row">
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-megaphone"/></svg>
+        <div class="text">
+          <span class="name">Pixel</span>
+          <span class="detail">just now</span>
+        </div>
+        <span class="val">42</span>
+      </div>
+    </article></div>
+    </section>
+    
+    <section class="col">
+      <h2>3 - Chip + row</h2>
+      <p class="note">Badge inside at the top-left with the time; one line below.</p>
+      <div class="stack">
+    <article class="card c3" data-kind="follow">
+      <div class="top">
+        <span class="badge">New follower</span>
+        <span class="time">just now</span>
+      </div>
+      <div class="row">
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-paw"/></svg>
+        <span class="name">LunaNeko</span>
+        
+      </div>
+    </article>
+
+    <article class="card c3" data-kind="sub">
+      <div class="top">
+        <span class="badge">New subscriber</span>
+        <span class="time">tier 2 · just now</span>
+      </div>
+      <div class="row">
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-moon"/></svg>
+        <span class="name">AstralMochi</span>
+        
+      </div>
+    </article>
+
+    <article class="card c3" data-kind="gift">
+      <div class="top">
+        <span class="badge">Gifted subs</span>
+        <span class="time">1 min ago</span>
+      </div>
+      <div class="row">
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-gift"/></svg>
+        <span class="name">Kai</span>
+        <span class="val">5x</span>
+      </div>
+    </article>
+
+    <article class="card c3" data-kind="donation">
+      <div class="top">
+        <span class="badge">New donation</span>
+        <span class="time">2 min ago</span>
+      </div>
+      <div class="row">
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-gem"/></svg>
+        <span class="name">Nyx</span>
+        <span class="val">12,400</span>
+      </div>
+    </article>
+
+    <article class="card c3" data-kind="redeem">
+      <div class="top">
+        <span class="badge">Reward redeemed</span>
+        <span class="time">Highlight · 3 min ago</span>
+      </div>
+      <div class="row">
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-ticket"/></svg>
+        <span class="name">Mira</span>
+        <span class="val">500</span>
+      </div>
+    </article>
+
+    <article class="card c3" data-kind="host">
+      <div class="top">
+        <span class="badge">Incoming host</span>
+        <span class="time">just now</span>
+      </div>
+      <div class="row">
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-megaphone"/></svg>
+        <span class="name">Pixel</span>
+        <span class="val">42</span>
+      </div>
+    </article></div>
+    </section>
+  </div>
+</body>
+</html>
