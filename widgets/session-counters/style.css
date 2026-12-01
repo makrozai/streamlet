@@ -231,6 +231,7 @@ svg.mk-icon {
   background: radial-gradient(ellipse at center, var(--mk-glow) 0%, transparent 70%);
   opacity: 0;
   pointer-events: none;
+  clip-path: inset(0 round var(--mk-radius-md));
 }
 
 .swc-anim.mk-pop {
