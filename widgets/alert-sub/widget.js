@@ -86,6 +86,13 @@
     }
   }
 
+  function restartEntrance(panel) {
+    if (!panel) return;
+    panel.classList.remove("swc-anim");
+    void panel.offsetWidth;
+    panel.classList.add("swc-anim");
+  }
+
   function show(mode, payload) {
     var panel = null;
     for (var i = 0; i < panels.length; i += 1) {
@@ -102,6 +109,7 @@
     }
     panel.classList.remove("is-broken");
     panel.classList.remove("is-leaving");
+    restartEntrance(panel);
     playSound();
     window.clearTimeout(hideTimer);
     window.clearTimeout(leaveTimer);

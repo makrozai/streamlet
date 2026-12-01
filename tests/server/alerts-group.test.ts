@@ -27,6 +27,11 @@ describe("alerts group page", () => {
     expect(page).toContain("data.event.type");
   });
 
+  it("normalizes subscription and other aliases into the queue modes", () => {
+    expect(page).toContain("subscription:'sub'");
+    expect(page).toContain("hosting:'host'");
+  });
+
   it("queues events and advances on the child's done message with a backstop", () => {
     expect(page).toContain("queue.push(type)");
     expect(page).toContain("swc-done");
