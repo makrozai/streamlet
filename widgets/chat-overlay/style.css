@@ -296,10 +296,10 @@ body {
 }
 
 .wall {
-  /* kicker room */
-  margin-top: 12px;
+  position: relative;
+  top: 14px;
   width: 420px;
-  height: calc(720px - 12px);
+  height: calc(720px - 14px);
   padding: var(--mk-space-4) var(--mk-space-5);
   display: flex;
   font-size: var(--mk-font-size-lg);
@@ -402,8 +402,8 @@ body {
 
 /* Kicker: the same cream label as the pill, hanging on the top edge. */
 .card-badge {
-  position: fixed;
-  top: 3px;
+  position: absolute;
+  top: 2px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 4;
