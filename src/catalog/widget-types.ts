@@ -183,20 +183,6 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
     optionalVariables: [],
   },
   {
-    id: "alerts-combined",
-    label: "Alerts (all events, queued)",
-    description: "One source for every alert: follow, sub, gift, donation, redeem and host, shown one at a time in a queue.",
-    requiredVariables: [
-      "swc:on.follow",
-      "swc:on.sub",
-      "swc:on.gift",
-      "swc:on.donation",
-      "swc:on.redeem",
-      "swc:on.host",
-    ],
-    optionalVariables: [],
-  },
-  {
     id: "last-n-lists",
     label: "Last-N lists",
     description: "Lists of the most recent followers / subs / donors / redeems / bans.",

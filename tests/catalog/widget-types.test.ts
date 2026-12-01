@@ -27,7 +27,6 @@ const PACK_KEY_VARIABLES: Record<string, string[]> = {
   "alert-host": ["swc:on.host", "swc:last_host.*"],
   "last-n-lists": ["swc:list.*"],
   "top-donors": ["swc:top.donors_stream", "swc:top.gifters_weekly"],
-  "alerts-combined": ["swc:on.follow", "swc:on.sub", "swc:on.gift", "swc:on.donation", "swc:on.redeem", "swc:on.host"],
   "session-counters": ["swc:count.*_stream"],
   "viewers-uptime": ["swc:count.viewers", "swc:stream.uptime"],
   "chat-overlay": ["swc:last_chat.*", "swc:on.keyword", "swc:on.chat"],
@@ -50,7 +49,6 @@ const PACK_TYPE_IDS = [
   "alert-donation",
   "alert-redeem",
   "alert-host",
-  "alerts-combined",
   "last-n-lists",
   "top-donors",
   "session-counters",
@@ -72,7 +70,7 @@ function expand(pattern: string): string[] {
 }
 
 describe("widget type registry", () => {
-  it("contains the 21 pack types plus custom", () => {
+  it("contains the 20 pack types plus custom", () => {
     expect(WIDGET_TYPES.map((t) => t.id).sort()).toEqual([...PACK_TYPE_IDS].sort());
   });
 

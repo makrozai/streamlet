@@ -39,7 +39,6 @@ const CHAT_OPTIONS: readonly WidgetOptionDef[] = [
 
 const ALERT_OPTIONS: readonly WidgetOptionDef[] = [
   { key: "durationSeconds", label: "Duración en pantalla (s)", type: "number", default: 5, min: 1, max: 30 },
-  { key: "soundUrl", label: "Sonido del evento (URL o ruta, vacío = sin sonido)", type: "text", default: "" },
 ];
 
 /** Pills: what to show while there is no captured event yet. */
