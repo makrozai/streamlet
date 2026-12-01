@@ -247,7 +247,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px 0;
+  padding: 24px 0 12px;
   box-sizing: border-box;
 }
 
@@ -394,7 +394,7 @@ body {
 
 .card-badge {
   position: absolute;
-  top: -8px;
+  top: 4px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 4;

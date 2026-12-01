@@ -294,7 +294,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px 0;
+  padding: 24px 0 12px;
   box-sizing: border-box;
   height: 100%;
   background: transparent;
@@ -304,7 +304,7 @@ body {
 
 .wall {
   width: 420px;
-  height: calc(100vh - 24px);
+  height: calc(100vh - 36px);
   padding: var(--mk-space-4) var(--mk-space-5);
   display: flex;
   font-size: var(--mk-font-size-lg);
@@ -413,7 +413,7 @@ body {
 
 .card-badge {
   position: absolute;
-  top: -8px;
+  top: 4px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 4;
