@@ -42,7 +42,7 @@ lift. `top-donors` is the pilot:
 background:
   radial-gradient(60% 24% at 24% 0%, var(--mk-white-16) 0%, transparent 74%),
   var(--mk-abyss-34);
-border: 1.5px solid var(--mk-purple-75);
+border: 1.5px solid var(--mk-purple);
 border-radius: var(--mk-radius-md);
 box-shadow:
   inset 0 1px 0 var(--mk-white-16),
@@ -70,8 +70,15 @@ which draws visible arcs:
 - The sheen is small (60% x 24%); a full-card sheen reads as "washed" and kills
   contrast.
 - No outer glow: only a 3px dark lift. Color/light stays inside the border.
+- **Border uses the palette purple at full opacity** (`--mk-purple`, `#b342e8`).
+  The pill's `--mk-glass-border-3` is the same hue at 75%, which composites
+  duller over a dark fill; on the large cards it must read as the exact palette
+  purple.
 - Text must never rely on inheritance for color. `.mk-row-label` sets no color,
   so the card declares `color: var(--mk-text)`; otherwise it renders black.
+
+Palette (identical tokens in every widget): `#fffaca` cream, `#eb99ff` orchid,
+`#b342e8` purple, `#5e1d89` deep, `#250d3a` abyss.
 
 OBS note: `backdrop-filter` blurs only what belongs to the page. In a transparent
 Browser Source the video is composited by OBS, so the glass must read as glass
