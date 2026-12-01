@@ -1006,7 +1006,6 @@ function renderDetail() {
   $("wd-id").textContent = `/w/${d.id}`;
   $("wd-url").textContent = d.url;
   $("wd-size").textContent = formatSize(d.size);
-  renderAlertsGroup(d);
   $("wd-source").textContent = d.source === "override" ? "Template propio (override)" : "Paquete incluido";
   $("wd-test").hidden = !TESTABLE.has(d.type);
   $("wd-preview-size").textContent = formatSize(d.size);
