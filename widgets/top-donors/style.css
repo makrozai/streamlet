@@ -302,23 +302,11 @@ body {
   background:
     radial-gradient(60% 24% at 24% 0%, var(--mk-white-16) 0%, transparent 74%),
     var(--mk-abyss-34);
-  border: 1.5px solid var(--mk-purple);
-  box-shadow:
-    inset 0 1px 0 var(--mk-white-16),
-    0 3px 8px var(--mk-abyss-34);
+  border: 1px solid var(--mk-purple);
+  box-shadow: 0 3px 8px var(--mk-abyss-34);
   backdrop-filter: blur(var(--mk-glass-blur-1));
   -webkit-backdrop-filter: blur(var(--mk-glass-blur-1));
   overflow: visible;
-}
-
-/* Inner rim light, one pixel inside the border. */
-.card::after {
-  content: "";
-  position: absolute;
-  inset: 1px;
-  border-radius: inherit;
-  box-shadow: inset 0 1px 1px var(--mk-white-16);
-  pointer-events: none;
 }
 
 .rows {
