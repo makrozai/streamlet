@@ -1524,55 +1524,6 @@ function initWidgetDesigner() {
       toast("No se pudo copiar");
     }
   });
-  const ALERT_LINKS = [
-    ["follow", "alert-follow"],
-    ["sub", "alert-sub"],
-    ["gift", "alert-gift"],
-    ["donation", "alert-donation"],
-    ["redeem", "alert-redeem"],
-    ["host", "alert-host"],
-  ];
-
-  function renderAlertsGroup(d) {
-    const box = $("wd-alerts-group");
-    if (!box) return;
-    const isAlert = typeof d.id === "string" && d.id.startsWith("alert-");
-    box.hidden = !isAlert;
-    if (!isAlert) return;
-    let origin = "";
-    try {
-      origin = new URL(d.url).origin;
-    } catch {
-      origin = "";
-    }
-    $("wd-alerts-url").textContent = origin ? origin + "/alerts" : "";
-    const row = $("wd-alerts-buttons");
-    if (row.childElementCount === 0) {
-      for (const [label, id] of ALERT_LINKS) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "btn";
-        button.textContent = "Probar " + label;
-        button.addEventListener("click", async () => {
-          const result = await api.simulateWidget(id);
-          toast(result.ok ? "Prueba de " + label + " lanzada" : result.message || "No se pudo probar");
-        });
-        row.appendChild(button);
-      }
-    }
-  }
-
-  $("wd-alerts-copy").addEventListener("click", async () => {
-    const url = $("wd-alerts-url").textContent.trim();
-    if (!url) return;
-    try {
-      await copyText(url);
-      toast("URL grupal copiada");
-    } catch {
-      toast("No se pudo copiar");
-    }
-  });
-
   $("wd-test").addEventListener("click", async () => {
     const d = state.detail;
     if (!d) return;
