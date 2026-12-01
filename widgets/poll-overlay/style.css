@@ -275,6 +275,24 @@ body {
   padding: var(--mk-space-3);
 }
 
+/* Ballot rows without bars: the share is the number, the divider is a hairline. */
+.opt {
+  padding: 4px 8px;
+}
+
+.opt + .opt {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--mk-white-16) 10%,
+    var(--mk-white-16) 90%,
+    transparent 100%
+  );
+  background-size: 100% 1px;
+  background-position: top;
+  background-repeat: no-repeat;
+}
+
 /* No poll active: the card steps aside entirely. */
 .poll-card[data-title=""] {
   display: none;
@@ -333,7 +351,8 @@ body {
 }
 
 /* An option with no label is not part of the active poll. */
-.opt[data-label=""] {
+.opt[data-label=""],
+.opt:not([data-label]) {
   display: none;
 }
 
@@ -368,8 +387,9 @@ body {
 /* Share of the vote: rendered by widget.js from the votes values. */
 .opt-pct {
   font-family: var(--mk-font);
-  font-size: var(--mk-font-size-sm);
-  font-weight: var(--mk-weight-semibold);
+  font-size: var(--mk-font-size-lg);
+  font-weight: var(--mk-weight-bold);
+  font-variant-numeric: tabular-nums;
   text-shadow: var(--mk-text-shadow);
 }
 
@@ -390,8 +410,37 @@ body {
   display: none;
 }
 
-.opt-track {
-  position: relative;
-  z-index: 2;
-  margin-top: var(--mk-space-1);
+/* Motion subset: canonical twinkle. */
+.mk-twinkle {
+  animation-name: mk-twinkle;
+  animation-duration: var(--mk-dur-loop);
+  animation-timing-function: var(--mk-ease-in-out);
+  animation-iteration-count: infinite;
+}
+
+@keyframes mk-twinkle {
+  0% { opacity: 0.72; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 0.72; transform: scale(0.92); }
+}
+
+/* Sparkle detail: one corner, tiny, brand orchid. */
+.poll-card[data-title=""] ~ .card-sparkle {
+  display: none;
+}
+
+.card-sparkle {
+  position: fixed;
+  right: 12px;
+  bottom: 9px;
+  display: inline-flex;
+  --mk-tint: var(--mk-orchid);
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.card-sparkle svg {
+  width: 10px;
+  height: 10px;
 }

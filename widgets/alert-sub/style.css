@@ -200,16 +200,6 @@
   overflow: hidden;
 }
 
-.mk-alert-spine {
-  position: absolute;
-  left: 0;
-  top: var(--mk-space-5);
-  bottom: var(--mk-space-5);
-  width: 4px;
-  border-radius: var(--mk-radius-full);
-  background: linear-gradient(180deg, transparent, var(--mk-tint), transparent);
-}
-
 .mk-alert-body {
   flex: 1;
   min-width: 0;
@@ -406,34 +396,7 @@ body {
 }
 
 /* Identity block: avatar (follow) or initials monogram. */
-.ident {
-  position: relative;
-  flex: none;
-  width: var(--mk-avatar-size, 84px);
-  height: var(--mk-avatar-size, 84px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.photo {
-  display: none;
-  object-fit: cover;
-}
-
-.alert[data-avatar]:not([data-avatar=""]) .photo {
-  display: block;
-}
-
-.alert[data-avatar]:not([data-avatar=""]) .monogram {
-  display: none;
-}
-
-.alert.is-broken .photo {
-  display: none;
-}
-
-.alert.is-broken .monogram {
+.alert.is-broken .alert.is-broken .monogram {
   display: inline-flex;
 }
 
@@ -508,4 +471,18 @@ body {
 
 .alert[data-status]:not([data-status=""]) .chip-status {
   display: inline-flex;
+}
+
+/* Motion subset: canonical twinkle. */
+.mk-twinkle {
+  animation-name: mk-twinkle;
+  animation-duration: var(--mk-dur-loop);
+  animation-timing-function: var(--mk-ease-in-out);
+  animation-iteration-count: infinite;
+}
+
+@keyframes mk-twinkle {
+  0% { opacity: 0.72; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 0.72; transform: scale(0.92); }
 }

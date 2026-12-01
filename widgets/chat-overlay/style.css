@@ -383,3 +383,17 @@ body {
   font-family: var(--mk-font);
   font-size: var(--mk-font-size-sm);
 }
+
+/* Motion subset: canonical twinkle. */
+.mk-twinkle {
+  animation-name: mk-twinkle;
+  animation-duration: var(--mk-dur-loop);
+  animation-timing-function: var(--mk-ease-in-out);
+  animation-iteration-count: infinite;
+}
+
+@keyframes mk-twinkle {
+  0% { opacity: 0.72; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 0.72; transform: scale(0.92); }
+}

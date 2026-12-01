@@ -181,7 +181,9 @@
   height: var(--mk-size-pill-h);
   min-height: var(--mk-size-pill-h);
   padding: 5px var(--mk-space-6) 0 var(--mk-space-3);
-  background: var(--mk-surface-2);
+  background:
+    radial-gradient(60% 24% at 24% 0%, var(--mk-white-16) 0%, transparent 74%),
+    var(--mk-abyss-34);
   border: 1px solid var(--mk-purple);
   border-radius: var(--mk-radius-md);
   backdrop-filter: blur(var(--mk-glass-blur-2));
@@ -368,4 +370,34 @@ body {
   display: inline-flex;
   pointer-events: none;
   z-index: 2;
+}
+
+/* Sparkle detail: one corner, tiny, brand orchid. */
+.card-sparkle {
+  position: fixed;
+  right: 12px;
+  bottom: 9px;
+  display: inline-flex;
+  --mk-tint: var(--mk-orchid);
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.card-sparkle svg {
+  width: 10px;
+  height: 10px;
+}
+
+/* Goal row: readable ink and a full-height progress capsule beside the pill. */
+.goal {
+  color: var(--mk-text);
+  align-items: stretch;
+}
+
+.goal > div + div {
+  width: 8px;
+  height: auto;
+  align-self: stretch;
+  border-radius: var(--mk-radius-full);
 }

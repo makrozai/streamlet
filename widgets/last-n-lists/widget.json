@@ -1,7 +1,7 @@
 {
   "type": "last-n-lists",
   "designSystem": false,
-  "size": { "width": 1320, "height": 320 },
+  "size": { "width": 1040, "height": 250 },
   "variables": [
     "swc:list.followers",
     "swc:list.subs",

@@ -331,3 +331,34 @@ time[data-swc-at=""] {
 .pin-dur-num {
   font-weight: var(--mk-weight-semibold);
 }
+
+/* Motion subset: canonical twinkle. */
+.mk-twinkle {
+  animation-name: mk-twinkle;
+  animation-duration: var(--mk-dur-loop);
+  animation-timing-function: var(--mk-ease-in-out);
+  animation-iteration-count: infinite;
+}
+
+@keyframes mk-twinkle {
+  0% { opacity: 0.72; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 0.72; transform: scale(0.92); }
+}
+
+/* Sparkle detail: one corner, tiny, brand orchid. */
+.card-sparkle {
+  position: fixed;
+  right: 12px;
+  bottom: 9px;
+  display: inline-flex;
+  --mk-tint: var(--mk-orchid);
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.card-sparkle svg {
+  width: 10px;
+  height: 10px;
+}

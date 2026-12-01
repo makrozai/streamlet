@@ -265,22 +265,66 @@ body {
 }
 
 .strip {
-  width: 1280px;
-  height: 210px;
+  width: 1040px;
+  height: 132px;
   display: flex;
   align-items: center;
-  padding: var(--mk-space-5) var(--mk-space-2);
-  gap: var(--mk-space-2);
+  padding: var(--mk-space-3) var(--mk-space-2);
+  gap: 2px;
 }
 
 /* Stat slot; positioned so the mk-glow layer anchors to it. */
 .stat {
   position: relative;
   flex: 1;
-  padding: 0 var(--mk-space-4);
+  padding: 0 var(--mk-space-3);
 }
 
 .stat-hero {
-  flex: 1.25;
-  --mk-font-size-2xl: var(--mk-font-size-3xl);
+  flex: 1;
+}
+.num {
+  margin: 0;
+  font-size: var(--mk-font-size-xl);
+  font-weight: var(--mk-weight-bold);
+  line-height: var(--mk-leading-tight);
+  font-variant-numeric: tabular-nums;
+}
+.label {
+  margin: 0;
+  font-size: var(--mk-font-size-xs);
+  font-weight: var(--mk-weight-semibold);
+  text-transform: uppercase;
+  color: var(--mk-text-dim);
+}
+
+/* Motion subset: canonical twinkle. */
+.mk-twinkle {
+  animation-name: mk-twinkle;
+  animation-duration: var(--mk-dur-loop);
+  animation-timing-function: var(--mk-ease-in-out);
+  animation-iteration-count: infinite;
+}
+
+@keyframes mk-twinkle {
+  0% { opacity: 0.72; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 0.72; transform: scale(0.92); }
+}
+
+/* Sparkle detail: one corner, tiny, brand orchid. */
+.card-sparkle {
+  position: fixed;
+  right: 12px;
+  bottom: 9px;
+  display: inline-flex;
+  --mk-tint: var(--mk-orchid);
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.card-sparkle svg {
+  width: 10px;
+  height: 10px;
 }
