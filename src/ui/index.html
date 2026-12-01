@@ -129,6 +129,18 @@
           <section class="widget-detail">
             <div class="wd-empty" id="wd-empty">Elegí un widget de la izquierda para ver su URL, preview y ajustes.</div>
 
+
+            <section class="hero" id="alerts-group-section">
+              <h2>Alertas</h2>
+              <p class="hero-label">Un solo enlace para las seis alertas, en cola</p>
+              <div class="url-row">
+                <code id="alerts-group-url"></code>
+                <button class="btn-primary" id="alerts-group-copy" type="button">Copiar</button>
+              </div>
+              <p class="hint">Poné esta URL en OBS. Las alertas se muestran de a una, en orden, sin cruzarse. Para probarlas en el navegador agregá <code>?demo=1</code> al enlace.</p>
+              <div class="actions" id="alerts-group-buttons"></div>
+            </section>
+
             <div id="wd-body" hidden>
               <div class="wd-head">
                 <div><h1 id="wd-title"></h1><p id="wd-desc"></p></div>
@@ -139,8 +151,6 @@
               </div>
 
               <div class="hero">
-<div id="wd-alerts-group" hidden>
-                <div class="hero-label">Alertas en un solo enlace (se muestran en cola)</div>
                 <div class="url-row">
                   <code id="wd-alerts-url"></code>
                   <button class="btn-primary" id="wd-alerts-copy" type="button">Copiar</button>
