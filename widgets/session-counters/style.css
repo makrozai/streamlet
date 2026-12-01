@@ -294,6 +294,8 @@ body {
 }
 
 .strip {
+  padding-top: 22px;
+  overflow: visible;
   width: 640px;
   height: auto;
   display: grid;
@@ -368,7 +370,7 @@ body {
 
 .card-badge {
   position: absolute;
-  top: 4px;
+  top: -10px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 4;

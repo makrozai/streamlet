@@ -73,9 +73,8 @@
   <!-- Live-stats mini-panel: mk-stat hero (viewers) over a two-column rail
        (peak / uptime) and the stream identity block. The hero pops through
        the .swc-anim restart when the stream goes live. -->
-<div class="card-shell">
-  <span class="card-badge mk-badge mk-badge-cream">LIVE</span>
 <section class="live-panel mk-glass mk-glass-2">
+      <span class="card-badge mk-badge mk-badge-cream">LIVE</span>
     <div class="panel-hero mk-stat">
       <div class="hero-value mk-stat-value mk-pop" data-swc-anim="stream_live">{{swc:count.viewers}}</div>
       <div class="hero-label mk-stat-label" data-mk-text="heroLabel">watching now</div>
@@ -103,7 +102,6 @@
     <div class="panel-stream">
       <div class="stream-title">{{swc:stream.title}}</div>
       <div class="stream-category">{{swc:stream.category}}</div>
-    </div>
   <span class="card-sparkle mk-twinkle" aria-hidden="true"><svg class="mk-icon"><use href="#mk-i-sparkle"/></svg></span>
 </section>
   </div>

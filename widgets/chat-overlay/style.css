@@ -303,6 +303,8 @@ body {
 }
 
 .wall {
+  padding-top: 22px;
+  overflow: visible;
   width: 420px;
   height: calc(100vh - 36px);
   padding: var(--mk-space-4) var(--mk-space-5);
@@ -413,7 +415,7 @@ body {
 
 .card-badge {
   position: absolute;
-  top: 4px;
+  top: -10px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 4;

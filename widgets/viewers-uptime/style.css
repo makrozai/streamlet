@@ -264,6 +264,8 @@ body {
 }
 
 .live-panel {
+  padding-top: 22px;
+  overflow: visible;
   width: 230px;
   display: flex;
   flex-direction: column;
@@ -366,7 +368,7 @@ body {
 
 .card-badge {
   position: absolute;
-  top: 4px;
+  top: -10px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 4;
