@@ -34,29 +34,33 @@ replacing the five files and the `--mk-font` token.
 Small widgets (pills, goals) keep the **pill glass** (`mk-glass-2`): 12px radius,
 bubble surface, purple-45 border.
 
-Large widgets use **liquid glass** (EinUI recipe) tinted with the brand, and
-**no outer halo**. `top-donors` is the pilot:
+Large widgets use a **light liquid glass**: mostly transparent, one small top
+sheen for depth, the reference pill's purple border, and a barely perceptible
+lift. `top-donors` is the pilot:
 
 ```css
 background:
-  radial-gradient(120% 95% at 14% -18%, var(--mk-white-32) 0%, transparent 58%),
-  linear-gradient(180deg, var(--mk-white-16) 0%, transparent 44%),
-  linear-gradient(140deg, var(--mk-purple-22) 0%, transparent 48%),
-  linear-gradient(180deg, var(--mk-abyss-55) 0%, var(--mk-abyss-72) 100%);
-border: 1px solid var(--mk-white-32);
+  radial-gradient(60% 24% at 24% 0%, var(--mk-white-16) 0%, transparent 74%),
+  var(--mk-abyss-34);
+border: 1.5px solid var(--mk-purple-75);
 border-radius: var(--mk-radius-md);
 box-shadow:
-  inset 0 1px 0 var(--mk-white-32),
-  inset 0 -1px 0 var(--mk-abyss-55),
-  0 14px 34px var(--mk-abyss-72);
-backdrop-filter: blur(var(--mk-glass-blur-3)) saturate(1.25);
+  inset 0 1px 0 var(--mk-white-16),
+  0 3px 8px var(--mk-abyss-34);
+backdrop-filter: blur(var(--mk-glass-blur-1));
 ```
 
-Plus `::before` (top-left specular sweep) and `::after` (1px inner rim light).
-Lists use hairline `inset 0 1px 0 var(--mk-white-16)` separators.
+Plus `::after` (1px inner rim light). Lists use hairline
+`inset 0 1px 0 var(--mk-white-16)` separators.
 
-**No outer glow/halo.** Depth comes from the inner layers, the rim and the dark
-lift shadow, never from a colored bloom behind the card.
+**Rules learned from this pass:**
+- The fill is translucent (abyss-34), never a full-card gradient: the scene must
+  show through and the card must merge with the dark background.
+- The sheen is small (60% x 24%); a full-card sheen reads as "washed" and kills
+  contrast.
+- No outer glow: only a 3px dark lift. Color/light stays inside the border.
+- Text must never rely on inheritance for color. `.mk-row-label` sets no color,
+  so the card declares `color: var(--mk-text)`; otherwise it renders black.
 
 OBS note: `backdrop-filter` blurs only what belongs to the page. In a transparent
 Browser Source the video is composited by OBS, so the glass must read as glass
