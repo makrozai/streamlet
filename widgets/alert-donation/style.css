@@ -486,3 +486,94 @@ body {
   50% { opacity: 1; transform: scale(1.08); }
   100% { opacity: 0.72; transform: scale(0.92); }
 }
+
+/* Concept 2: cream kicker on the top edge, stacked body, value on the right. */
+.alert {
+  position: relative;
+  width: var(--mk-size-alert-w, 460px);
+  min-height: 86px;
+  height: auto;
+  overflow: visible;
+  padding: 16px 14px 14px;
+  gap: 0;
+}
+
+.alert-badge {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+}
+
+.alert-row {
+  display: flex;
+  align-items: center;
+  gap: var(--mk-space-3);
+  width: 100%;
+  min-width: 0;
+}
+
+.alert-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.alert-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.alert-value {
+  margin-left: auto;
+  text-align: right;
+  font-size: var(--mk-font-size-lg);
+  font-weight: var(--mk-weight-bold);
+  font-variant-numeric: tabular-nums;
+  color: var(--mk-tint);
+  line-height: var(--mk-leading-tight);
+}
+
+.alert-value small {
+  display: block;
+  font-size: var(--mk-font-size-xs);
+  font-weight: var(--mk-weight-medium);
+  color: var(--mk-text-dim);
+}
+
+/* Sparkle detail: one corner, tiny, brand orchid. */
+.card-sparkle {
+  position: absolute;
+  right: var(--mk-space-3);
+  bottom: var(--mk-space-2);
+  display: inline-flex;
+  --mk-tint: var(--mk-orchid);
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.card-sparkle svg {
+  width: 10px;
+  height: 10px;
+}
+
+/* Concept 2 fit: the kicker needs air above, and the body stays to two lines. */
+.stage {
+  padding-top: 12px;
+  box-sizing: border-box;
+}
+
+.alert-text .detail:has(.chip-tier) {
+  display: none;
+}
+
+.alert-text .detail ~ .detail ~ .detail {
+  display: none;
+}
+
+.alert-row {
+  align-items: center;
+}

@@ -77,18 +77,17 @@
        line, so the design needs no per-field scripting. -->
   <main class="stage" id="swc-alert">
 
-    <article class="alert mk-glass mk-glass-2 mk-alert mk-pop mk-glow mk-sweep" data-mode="sub" data-swc-anim="sub"
-             data-at="{{swc:last_sub.at}}" data-is-gift="{{swc:last_sub.is_gift}}"
-             data-gifter="{{swc:last_sub.gifter}}">
-      <div class="copy mk-alert-body">
-        <p class="headline">
-          <svg class="mk-icon mk-icon-sm" aria-hidden="true"><use href="#mk-i-moon"/></svg>
-          <span class="mk-badge mk-badge-cream" data-mk-text="subHeadline">New subscriber</span>
-        </p>
-        <p class="mk-alert-title">{{swc:last_sub.name}}</p>
-        <p class="mk-alert-sub detail line-months"><span class="num">{{swc:last_sub.months}}</span><span data-mk-text="subMonthsSuffix">-month subscriber</span></p>
-        <p class="mk-alert-sub detail line-gift"><span data-mk-text="subGiftedPrefix">gifted by</span> <span class="num">{{swc:last_sub.gifter}}</span></p>
+    <article class="alert mk-glass mk-glass-2 mk-alert mk-pop mk-glow mk-sweep" data-mode="sub" data-swc-anim="sub" data-at="{{swc:last_sub.at}}">
+      <span class="alert-badge mk-badge mk-badge-cream" data-mk-text="subHeadline">New subscriber</span>
+      <div class="alert-row">
+        <svg class="mk-icon alert-icon" aria-hidden="true"><use href="#mk-i-moon"/></svg>
+        <div class="alert-text">
+          <p class="mk-alert-title">{{swc:last_sub.name}}</p>
+          <p class="mk-alert-sub detail"><span class="num">{{swc:last_sub.months}}</span><span data-mk-text="subMonthsSuffix">-month subscriber</span></p>
+          <p class="mk-alert-sub detail"><span data-mk-text="subGiftedPrefix">gifted by</span> <span class="num">{{swc:last_sub.gifter}}</span></p>
+        </div>
       </div>
+      <span class="card-sparkle mk-twinkle" aria-hidden="true"><svg class="mk-icon"><use href="#mk-i-sparkle"/></svg></span>
     </article>
 
   </main>

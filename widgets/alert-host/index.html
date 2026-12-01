@@ -77,17 +77,18 @@
        line, so the design needs no per-field scripting. -->
   <main class="stage" id="swc-alert">
 
-    <article class="alert mk-glass mk-glass-2 mk-alert mk-pop mk-glow mk-sweep" data-mode="host" data-swc-anim="host"
-             data-at="{{swc:last_host.at}}" data-msg="{{swc:last_host.message}}">
-      <div class="copy mk-alert-body">
-        <p class="headline">
-          <svg class="mk-icon mk-icon-sm" aria-hidden="true"><use href="#mk-i-megaphone"/></svg>
-          <span class="mk-badge mk-badge-cream" data-mk-text="hostHeadline">Incoming host</span>
-        </p>
-        <p class="mk-alert-title">{{swc:last_host.host}}</p>
-        <p class="mk-alert-sub detail"><span data-mk-text="hostViewersPrefix">brought</span> <span class="num">{{swc:last_host.viewers}}</span> <span data-mk-text="hostViewersSuffix">viewers</span></p>
-        <p class="mk-alert-sub detail line-msg">{{swc:last_host.message}}</p>
+    <article class="alert mk-glass mk-glass-2 mk-alert mk-pop mk-glow mk-sweep" data-mode="host" data-swc-anim="host" data-at="{{swc:last_host.at}}">
+      <span class="alert-badge mk-badge mk-badge-cream" data-mk-text="hostHeadline">Incoming host</span>
+      <div class="alert-row">
+        <svg class="mk-icon alert-icon" aria-hidden="true"><use href="#mk-i-megaphone"/></svg>
+        <div class="alert-text">
+          <p class="mk-alert-title">{{swc:last_host.host}}</p>
+          <p class="mk-alert-sub detail"><span data-mk-text="hostViewersPrefix">brought</span></p>
+          <p class="mk-alert-sub detail">{{swc:last_host.message}}</p>
+        </div>
+        <span class="alert-value">{{swc:last_host.viewers}}<small data-mk-text="hostViewersSuffix">viewers</small></span>
       </div>
+      <span class="card-sparkle mk-twinkle" aria-hidden="true"><svg class="mk-icon"><use href="#mk-i-sparkle"/></svg></span>
     </article>
 
   </main>
