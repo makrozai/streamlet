@@ -219,6 +219,35 @@ svg.mk-icon {
   height: 100%;
 }
 
+.mk-badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-xs);
+  font-weight: var(--mk-weight-semibold);
+  letter-spacing: normal;
+  text-transform: uppercase;
+  line-height: 1.25;
+  padding: 2.5px var(--mk-space-3);
+  border-radius: var(--mk-radius-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.mk-badge-cream {
+  background: var(--mk-cream);
+  color: var(--mk-on-accent);
+}
+
+/* Overhang placement: floats over the host card's top edge (host = position: relative). */
+.mk-badge-overhang {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+}
+
 /* ===== 3. Motion (verbatim subset of design/mk-motion.css) ===== */
 .mk-twinkle {
   animation-name: mk-twinkle;
@@ -266,7 +295,7 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  padding: var(--mk-space-3);
+  padding: 22px var(--mk-space-3) var(--mk-space-3);
   box-sizing: border-box;
   border-radius: var(--mk-radius-md);
   color: var(--mk-text);
@@ -279,7 +308,7 @@ body {
     0 3px 8px var(--mk-abyss-34);
   backdrop-filter: blur(var(--mk-glass-blur-1));
   -webkit-backdrop-filter: blur(var(--mk-glass-blur-1));
-  overflow: hidden;
+  overflow: visible;
 }
 
 /* Inner rim light, one pixel inside the border. */
@@ -292,42 +321,43 @@ body {
   pointer-events: none;
 }
 
-.head,
 .rows {
   position: relative;
   z-index: 1;
 }
 
-.head {
-  display: flex;
-  align-items: center;
-  gap: var(--mk-space-2);
-  padding-bottom: var(--mk-space-2);
-  min-width: 0;
-}
-
-.head svg {
-  filter: drop-shadow(0 1px 2px var(--mk-abyss-55));
-}
-
-.head h2 {
-  margin: 0;
-  font-size: var(--mk-font-size-md);
-  font-weight: var(--mk-weight-semibold);
-  color: var(--mk-text);
-  line-height: var(--mk-leading-tight);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-shadow: var(--mk-text-shadow);
+/* The pill's cream badge, with its icon held to the badge's ink color. */
+.badge-icon {
+  --mk-tint: var(--mk-on-accent);
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
 }
 
 .when {
-  margin-left: auto;
+  align-self: center;
+  margin-top: 2px;
   font-size: var(--mk-font-size-xs);
   color: var(--mk-text-dim);
   white-space: nowrap;
   text-shadow: var(--mk-text-shadow);
+}
+
+/* The pill's tiny sparkle, one corner only. */
+.card-sparkle {
+  position: absolute;
+  right: var(--mk-space-3);
+  bottom: var(--mk-space-2);
+  display: inline-flex;
+  --mk-tint: var(--mk-orchid);
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.card-sparkle svg {
+  width: 10px;
+  height: 10px;
 }
 
 .rows {

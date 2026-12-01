@@ -64,6 +64,14 @@ which draws visible arcs:
 }
 ```
 
+**Title pattern (pill family).** Large cards reuse the pill's title language
+instead of an inline `h2`: a cream overhang badge centered on the top edge
+(`mk-badge mk-badge-cream mk-badge-overhang`) with a 12px icon in
+`--mk-on-accent`, the period text centered right below it in `--mk-text-dim`,
+and one 10px sparkle (`--mk-tint: var(--mk-orchid)`) at the bottom-right with
+`mk-twinkle`. The card needs `overflow: visible` and a 22px top padding so the
+badge can overhang.
+
 **Rules learned from this pass:**
 - The fill is translucent (abyss-34), never a full-card gradient: the scene must
   show through and the card must merge with the dark background.
