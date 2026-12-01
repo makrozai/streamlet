@@ -11,6 +11,8 @@
   var panels = root.querySelectorAll("[data-mode]");
   var hideTimer = 0;
   var leaveTimer = 0;
+  var watchdog = 0;
+  var lastShownAt = 0;
 
   // `config.options.durationSeconds` (injected as the #swc-config JSON block)
   // controls how long the card stays visible after its entrance.
@@ -39,6 +41,26 @@
     } catch (error) {
       /* no parent */
     }
+  }
+
+  function currentMode() {
+    for (var i = 0; i < panels.length; i += 1) {
+      if (panels[i].classList.contains("is-active")) {
+        return panels[i].getAttribute("data-mode");
+      }
+    }
+    return null;
+  }
+
+  function hideNow(panel) {
+    window.clearTimeout(leaveTimer);
+    window.clearTimeout(watchdog);
+    panel.classList.add("is-leaving");
+    window.setTimeout(function () {
+      panel.classList.remove("is-active");
+      panel.classList.remove("is-leaving");
+      notifyDone();
+    }, 260);
   }
 
   var controlled = window.parent !== window;
