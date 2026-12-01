@@ -50,6 +50,7 @@
     window.setTimeout(function () {
       panel.classList.remove("is-active");
       panel.classList.remove("is-leaving");
+      tellParent({ "swc-done": panel.getAttribute("data-mode") });
     }, 260);
   }
 
@@ -71,6 +72,17 @@
       new Audio(url).play().catch(function () {});
     } catch (error) {
       /* audio unavailable */
+    }
+  }
+
+  var controlled = location.search.indexOf("controlled=1") !== -1;
+
+  function tellParent(message) {
+    if (!controlled) return;
+    try {
+      window.parent.postMessage(message, "*");
+    } catch (error) {
+      /* no parent */
     }
   }
 
@@ -100,6 +112,20 @@
         panel.classList.remove("is-leaving");
       }, 260);
     }, durationMs());
+  }
+
+  if (controlled) {
+    window.addEventListener("message", function (event) {
+      var wanted = event.data && event.data["swc-show"];
+      if (wanted) show(wanted, {});
+    });
+    swc.on("follow", function () { tellParent({ "swc-alert": "follow" }); });
+    swc.on("sub", function () { tellParent({ "swc-alert": "sub" }); });
+    swc.on("gift", function () { tellParent({ "swc-alert": "gift" }); });
+    swc.on("donation", function () { tellParent({ "swc-alert": "donation" }); });
+    swc.on("redeem", function () { tellParent({ "swc-alert": "redeem" }); });
+    swc.on("host", function () { tellParent({ "swc-alert": "host" }); });
+    return;
   }
 
   swc.on("follow", function (payload) { show("follow", payload || {}); });

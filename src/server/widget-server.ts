@@ -117,6 +117,8 @@ export function createWidgetServer(options: WidgetServerOptions): WidgetServer {
   };
 }
 
+const ALERTS_PAGE = "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"UTF-8\" /><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n<title>Alerts</title>\n<style>\nhtml,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:system-ui,sans-serif}\n.stage{position:relative;width:480px;height:160px}\niframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;display:none}\niframe.on{display:block}\n.bar{position:fixed;left:0;bottom:0;display:flex;gap:6px;padding:8px;flex-wrap:wrap}\n.bar button{font:12px system-ui;padding:4px 8px;border-radius:6px;border:1px solid #b342e8;background:rgba(37,13,58,.8);color:#fffaca;cursor:pointer}\n</style></head><body>\n<div class=\"stage\" id=\"stage\">\n<iframe data-mode=\"follow\" src=\"/w/alert-follow?controlled=1\"></iframe>\n<iframe data-mode=\"sub\" src=\"/w/alert-sub?controlled=1\"></iframe>\n<iframe data-mode=\"gift\" src=\"/w/alert-gift?controlled=1\"></iframe>\n<iframe data-mode=\"donation\" src=\"/w/alert-donation?controlled=1\"></iframe>\n<iframe data-mode=\"redeem\" src=\"/w/alert-redeem?controlled=1\"></iframe>\n<iframe data-mode=\"host\" src=\"/w/alert-host?controlled=1\"></iframe>\n</div>\n<div class=\"bar\" id=\"bar\"></div>\n<script>\n(function(){\nvar MODES=[\"follow\",\"sub\",\"gift\",\"donation\",\"redeem\",\"host\"];\nvar frames={};var queue=[];var busy=false;var safety=0;\nMODES.forEach(function(m){frames[m]=document.querySelector('iframe[data-mode=\"'+m+'\"]');});\nfunction finish(){clearTimeout(safety);busy=false;pump();}\nfunction pump(){if(busy||!queue.length)return;var m=queue.shift();var f=frames[m];if(!f){pump();return;}busy=true;MODES.forEach(function(k){frames[k].classList.remove('on');});f.classList.add('on');try{f.contentWindow.postMessage({'swc-show':m},'*');}catch(e){}safety=setTimeout(finish,8000);}\nwindow.addEventListener('message',function(e){var d=e.data&&e.data['swc-done'];if(!d)return;MODES.forEach(function(k){frames[k].classList.remove('on');});finish();});\nMODES.forEach(function(m){var b=document.createElement('button');b.textContent='Probar '+m;b.onclick=function(){queue.push(m);pump();};document.getElementById('bar').appendChild(b);});\n})();\n</script></body></html>";
+
 function route(
   options: WidgetServerOptions,
   method: string,
@@ -137,6 +139,15 @@ function route(
       return;
     }
     options.bus.addClient(res, channelId);
+    return;
+  }
+
+  if (url.pathname === "/alerts") {
+    res.writeHead(200, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+    });
+    res.end(ALERTS_PAGE);
     return;
   }
 
