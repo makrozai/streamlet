@@ -1,203 +1,132 @@
 # Streamlet
 
-A local-first desktop app that connects a streaming channel, captures every
-event and counter in real time, and turns HTML/CSS/JS designs into live
-[OBS](https://obsproject.com/) Browser Sources through an app-owned variable
-system.
+A local-first desktop app for stream overlays. It connects a streaming channel,
+captures events and counters in real time, and turns plain HTML/CSS/JS designs
+into live [OBS](https://obsproject.com/) Browser Sources.
 
-Kick is the first platform; Twitch, YouTube and TikTok follow later behind
+Kick is the first platform. Twitch, YouTube and TikTok are planned behind
 pluggable transports.
 
-- **No tunnel, no public URL, no external service.** The app runs a tiny local
-  server and OBS loads `http://localhost:8710/w/<id>`.
-- **Zero-config for the viewer-facing side.** Any public Kick channel works
-  with no login; connecting your own account only unlocks account-only extras.
-- **Bring your own design.** Import a folder of plain HTML/CSS/JS, point the
-  app at the variables you want, compile, and paste one URL into OBS.
-- **Lightweight in OBS.** Vanilla JS widgets, transform/opacity animations,
-  and one Server-Sent-Events push connection per widget.
+- **No tunnel, no public URL, no external service.** The app runs a local server
+  and OBS loads `http://localhost:8710/w/<id>`.
+- **Zero-config on the viewer side.** Any public Kick channel works without a
+  login; connecting your own account only unlocks account-only extras.
+- **Bring your own design.** Import a folder of HTML/CSS/JS, bind the variables
+  you want, compile, and paste one URL into OBS.
+- **Lightweight in OBS.** Vanilla JS widgets, transform/opacity animations, one
+  Server-Sent-Events connection per widget.
 
 ## Requirements
 
-- **Node.js 24+** for development and tests (the app uses the built-in
-  `node:sqlite`, so there is no native build step).
-- **Windows 10/11** (the shell and packaging target Windows first).
+- **Node.js 24+** (the app uses the built-in `node:sqlite`, so there is no
+  native build step).
+- **Windows 10/11** for the shell and the installer.
 
 ## Quick start
 
 ```bash
 npm install
-npm start          # builds to dist/ (prestart) and launches the Electron app
+npm start        # builds to dist/ and launches the Electron app
 ```
 
-The app boots from the emitted graph in `dist/` and opens the desktop shell.
-It is **account-first**: the login gate asks you to link your Kick account and
-reads your channel from it (no manual slug, no duplicated channel entry). The
-shell stays behind the gate until the account is connected; disconnecting
-returns to it. A first-run checklist then walks through the channel, capture and
-OBS steps.
+The app is **account-first**: a login gate asks you to link your Kick account
+and reads the channel from it. The shell stays behind the gate until the account
+is connected; disconnecting returns to it. A first-run checklist then walks
+through channel, capture and OBS.
 
-Every launch mode (development and the packaged app) uses one data folder:
-`%APPDATA%\stream-widgets-connector`. A one-time migration moves an older
-development folder (`%APPDATA%\Electron`) into it, keeping a `.bak` copy of any
-database it replaces; a fresh install has nothing to migrate.
-
-## Connect your Kick account (required)
-
-Connecting the account is **required**: the app reads your Kick channel
-(`GET /public/v1/channels`) and captures live events. The login gate covers the
-shell until the account is linked; the channel, widgets and OBS URLs are then
-derived from it (there is no manual channel form). The account also enables the
-official Kicks leaderboard and the rewards catalog.
-
-1. Create a Kick developer app (owner/product registration) with:
-   - **Redirect URI:** `http://localhost:8710/oauth/callback` (exact match)
-   - **Scopes:** `user:read channel:read events:subscribe kicks:read channel:rewards:read`
-2. Put the credentials in `config/kick-app.local.json` (gitignored, never
-   commit it):
-
-   ```json
-   {
-     "clientId": "…",
-     "clientSecret": "…",
-     "redirectUri": "http://localhost:8710/oauth/callback"
-   }
-   ```
-
-   `redirectUri` is optional and defaults to the registered URI. You can
-   override any field with `KICK_CLIENT_ID`, `KICK_CLIENT_SECRET`,
-   `KICK_REDIRECT_URI`.
-3. In the app, click **Connect account** and finish the browser sign-in.
-
-Tokens are stored locally in the app's per-user data directory and never leave
-your machine. The local server binds to `127.0.0.1` only.
-
-## Use a widget in OBS
-
-1. In the app, import a design (or pick a built-in), choose its widget type,
-   compile, and copy the OBS URL.
-2. In OBS: **Sources → + → Browser**, paste the URL, set the width/height to
-   the design's size (shown in the app), and enable **Shutdown source when not
-   visible** / **Refresh browser when scene becomes active** as you prefer.
-3. The widget updates live - no page reloads - and renders the last-known
-   state instantly whenever OBS reloads the source.
-
-The "last follower / subscriber / donor" pills show the **newest captured
-event of that type across the whole local history** (not just the current
-session). Kick's public API does not expose a follower list, so events from
-before the app first ran cannot be backfilled; the pill says "Sin datos" until
-the first captured event. OBS sources never keep a stale document: widget
-responses are served with `Cache-Control: no-store`.
-
-See [`docs/import-guide.md`](docs/import-guide.md) for building your own
-design, the `swc:` tokens, text slots and goal configuration.
-
-## Built-in widget pack
-
-20 ready-to-use packages live in `widgets/`:
-
-| Package | Type | Size |
-|---------|------|------|
-| `stream-pill-follower` | Pill: last follower | 189×50 |
-| `stream-pill-subscriber` | Pill: last subscriber | 189×50 |
-| `stream-pill-donor` | Pill: last donor (Kicks) | 189×50 |
-| `goal-followers` | Goal bar: followers | 208×50 |
-| `goal-subs` | Goal bar: subscribers | 208×50 |
-| `goal-stream-kicks` | Goal bar: stream Kicks | 208×64 |
-| `alert-follow` | Alert: new follower | 480×160 |
-| `alert-sub` | Alert: new subscriber | 480×160 |
-| `alert-gift` | Alert: gifted subs | 480×160 |
-| `alert-donation` | Alert: donation (Kicks) | 480×160 |
-| `alert-redeem` | Alert: reward redeemed | 480×160 |
-| `alert-host` | Alert: host / raid | 480×160 |
-| `last-n-lists` | Recent followers / subs / donors / redeems / bans | 1320×320 |
-| `top-donors` | Top donors this stream + top gifters this week | 540×250 |
-| `session-counters` | Follows, subs, kicks, gifts, redeems, chat this stream | 1280×210 |
-| `viewers-uptime` | Viewers live + peak + uptime | 230×150 |
-| `chat-overlay` | Chat with badges, colors and keyword alerts | 420×720 |
-| `poll-overlay` | Live poll results | 360×280 |
-| `pin-banner` | Most recent pinned message | 480×112 |
-| `redeem-moderation` | Redemption alerts + moderation log | 420×376 |
-
-## The `swc:` variable system
-
-Widgets bind data through an app-owned catalog of `swc:` tokens (for example
-`{{swc:last_follow.name}}`). The catalog is a frozen contract defined in
-[`src/catalog/variables.ts`](src/catalog/variables.ts); the app lists the
-required tokens and insertion guidance for the chosen widget type. Raw tokens
-never render as visible text — the runtime bridge resolves them.
-
-## The MakroZai design system
-
-A professional, offline design system (tokens, glass primitives, motion, a
-vendored icon sprite) is applied by default to imported designs. The manual is
-[`docs/design-system.md`](docs/design-system.md); the sources live in
-`design/`.
-
-## Architecture map
+Every launch mode uses the same data folder, so your settings and designs
+survive reinstalls:
 
 ```
-electron/        Electron main, preload bridge, startup/smoke, IPC wiring
-src/app/         Composition root (createApp): store + connectors + server
-src/auth/        Kick OAuth (PKCE + loopback redirect) and token store
-src/catalog/     The frozen swc: variable catalog and widget-type registry
-src/compiler/    Import/compile pipeline: manifest, token binding, injection
-src/kick/        Kick Centrifugo transport, REST polling, sessions, ids
-src/projection/  Projectors: goals, lists/tops, keyword matcher
-src/bus/         SSE bus (one push connection per widget)
-src/server/      Widget server (`/w/<id>`, `/events`, `/oauth/callback`)
-src/store/       SQLite event/session/settings store (node:sqlite)
-src/runtime/     Widget runtime bridge (token bindings, hooks, animation)
-src/ui/          Desktop shell UI + pure designer/wizard/settings logic
-design/          Design-system sources: tokens, primitives, motion, icons
-widgets/         The 14 built-in widget packages
-docs/            Design system manual, import guide, specs
-tests/           Vitest suites (compiler, app, widgets, design, auth, …)
+%APPDATA%\stream-widgets-connector
 ```
 
-## Development
+The folder name is historical (the app used to be called *Stream Widgets
+Connector*) and is intentionally kept so existing data is not lost.
+
+## Widgets
+
+One widget instance per type, with an app-owned, stable id used in the OBS URL
+(`/w/<id>`). A template is a folder with:
+
+```
+index.html          required
+style.css           optional
+widget.js           optional
+widget.json         optional (size, variables, texts, options)
+```
+
+The size is measured at compile time; `--widget-width` / `--widget-height` can
+override it. Widgets must never render raw `{{swc:...}}` tokens.
+
+**Built-in pack (20):** last follower / subscriber / donor pills, three goals,
+six alerts, recent lists, top donors, session counters, viewers + uptime, chat,
+poll, pin and redeem moderation.
+
+### Alerts
+
+Alerts are event widgets with a duration (`durationSeconds`, default 5s). Each
+one plays a short ding (embedded, replaceable through `soundUrl`) and leaves
+with a fade.
+
+Every alert exposes two URLs:
+
+- **Individual:** `http://localhost:8710/w/alert-follow` (and the other five).
+- **Grouped:** `http://localhost:8710/alerts` — one OBS source that embeds the
+  six and plays them **one at a time in a queue**, so simultaneous events never
+  overlap. Add `?demo=1` to preview with sample data.
+
+## Design system
+
+`design/` holds the MakroZai widget system: tokens, glass primitives, motion and
+a vendored icon registry.
+
+- Palette: `#fffaca` cream, `#eb99ff` orchid, `#b342e8` purple, `#5e1d89` deep,
+  `#250d3a` abyss.
+- Surface: light glass — small top sheen over a translucent abyss fill, 1px
+  palette-purple border, no outer glow.
+- Icons: **Phosphor Fill**, vendored offline and normalized to the 24px grid.
+- Font: Poppins, served locally per widget as *Makro Widget* — widgets never use
+  the app shell font.
+- `design/preview.html` and `design/preview-alerts*.html` are visual references.
+
+## Tests and checks
 
 ```bash
-npm run build              # emit dist/ (tsc + copy shell assets)
-npm start                  # build + launch Electron
-npm test                   # vitest run (full suite)
-npm run typecheck          # tsc --noEmit
-npm run check:entry        # probe the emitted entry graph (Electron load path)
-npm run build:design-system  # regenerate the embedded design-system assets
-npm run pack               # package an unpacked Windows app (release/win-unpacked)
-npm run dist               # build the Windows NSIS installer (release/)
+npm test           # 853 tests (vitest)
+npm run typecheck
+npm run build
+npm run check:entry
 ```
 
-Packaging uses `electron-builder.yml` (Windows x64 NSIS). A packaged install
-reads `kick-app.local.json` from the per-user data directory; a local build
-never auto-updates (the `publish` provider is opt-in).
+`npm test` covers the compiler, runtime bridge, server routes, catalog, widget
+packages, design-system conformance (tokens only, canonical primitives) and the
+app shell logic.
 
-**Smoke test:** `npm start -- --smoke` (or `SWC_SMOKE=1 npm start`) boots the
-window, prints `SMOKE_OK`, and exits 0 after ~2 s — a fast "does it boot"
-check.
+## Packaging
 
-## Privacy and security
+```bash
+npm run dist       # NSIS installer -> release/Streamlet-<version>-setup.exe
+```
 
-- The widget/event server binds to `127.0.0.1` only; nothing is exposed to the
-  network.
-- OAuth tokens are stored per user locally and never logged or committed.
-  `config/kick-app.local.json` is gitignored.
-- Elevated actions (publishing, destructive changes) are your decision; the app
-  is local-first by design.
+The installer is unsigned. `build/icon.ico` (16–256 px) is used for the window,
+the taskbar, the shortcut and the installer.
 
-## Troubleshooting
+## Project layout
 
-- **"Failed to load credentials"** — `config/kick-app.local.json` is missing or
-  malformed. Public widgets still work; only account-only extras need it.
-- **OBS shows a blank source** — confirm the widget is compiled and its URL
-  ends in `/w/<id>`; check the app's **Compile** result for token errors.
-- **Port 8710 in use** — the widget server and the OAuth redirect share it;
-  stop the other process or change the port and the registered redirect URI
-  together.
+```
+electron/          main process, preload, IPC, packaging
+src/app/           application core (compose, precompile, simulate, options)
+src/catalog/       widget types, ids, variables
+src/compiler/      template compiler, manifest, embedded design system
+src/runtime/       SSE bridge and binding resolution
+src/server/        widget server (/w/<id>, /live, /alerts, /fonts)
+src/ui/            app shell (HTML/CSS/JS) and fonts
+widgets/           the 20 built-in packages
+design/            design system, icons and visual previews
+tests/             vitest suites
+```
 
-## Status
+## License
 
-MVP, Kick-first. See [`docs/superpowers/specs/`](docs/superpowers/specs/) for
-the design and the capture catalog, and
-[`odd/tasks/kick-widget-engine.md`](odd/tasks/kick-widget-engine.md) for the
-build log.
+Not set yet. Add one before publishing a public release.
