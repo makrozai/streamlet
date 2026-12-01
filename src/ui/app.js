@@ -1675,3 +1675,72 @@ async function boot() {
 }
 
 void boot();
+
+
+/* Alerts group: link for OBS plus one test button per alert.
+   Appended last and fully guarded so it can never break the shell boot. */
+function initAlertsGroup() {
+  try {
+    const box = document.getElementById("wd-alerts-group");
+    if (!box) return;
+    const code = document.getElementById("wd-alerts-url");
+    const row = document.getElementById("wd-alerts-buttons");
+    const copy = document.getElementById("wd-alerts-copy");
+    const links = [
+      ["follow", "alert-follow"],
+      ["sub", "alert-sub"],
+      ["gift", "alert-gift"],
+      ["donation", "alert-donation"],
+      ["redeem", "alert-redeem"],
+      ["host", "alert-host"],
+    ];
+
+    function url() {
+      return String(state.baseUrl || "").replace(/\/$/, "") + "/alerts";
+    }
+
+    function fill() {
+      if (code) code.textContent = url();
+      if (row && row.childElementCount === 0) {
+        for (const [label, id] of links) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "btn";
+          button.textContent = "Probar " + label;
+          button.addEventListener("click", async () => {
+            try {
+              const result = await api.simulateWidget(id);
+              toast(result.ok ? "Prueba de " + label + " lanzada" : result.message || "No se pudo probar");
+            } catch (error) {
+              toast("No se pudo probar");
+            }
+          });
+          row.appendChild(button);
+        }
+      }
+    }
+
+    if (copy) {
+      copy.addEventListener("click", async () => {
+        try {
+          await copyText(url());
+          toast("URL grupal copiada");
+        } catch (error) {
+          toast("No se pudo copiar");
+        }
+      });
+    }
+
+    fill();
+    window.setTimeout(fill, 1500);
+    window.setTimeout(fill, 4000);
+  } catch (error) {
+    /* never take the shell down */
+  }
+}
+
+try {
+  initAlertsGroup();
+} catch (error) {
+  /* ignore */
+}
