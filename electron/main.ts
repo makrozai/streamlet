@@ -30,16 +30,17 @@ import { parseManifest } from "../src/compiler/manifest.js";
 import { DesignSourceStore } from "../src/store/design-source-store.js";
 import { CHANNELS_SETTINGS_KEY, parseChannelsSettings } from "../src/ui/wizard.js";
 import {
-
-// Browser sources (OBS) play audio without a gesture; match that here so the
-// preview and the copied links behave the same.
-app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
   parseWidgetInstanceConfig,
   widgetConfigSettingKey,
 } from "../src/ui/widget-config.js";
 import { createBeforeQuitHandler, registerIpc } from "./shell-ipc.js";
 import { isSmokeMode, runSmokeExit, runStartup } from "./startup.js";
 import { migrateUserData } from "./user-data.js";
+
+// Browser sources (OBS) play audio without a gesture; match that here so the
+// preview and the copied links behave the same.
+app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
+
 
 /** The directory holding package.json / widgets / config (see the header). */
 function findAppRoot(startDir: string): string {
