@@ -123,23 +123,23 @@
               <input id="widget-search" type="search" placeholder="Buscar widget…" autocomplete="off" aria-label="Buscar widget" />
             </div>
             <div class="widget-groups" id="widget-groups"></div>
+
+            <section class="wl-alerts" id="alerts-group-section">
+              <h3>Alertas</h3>
+              <p class="hint">Un solo enlace para las seis alertas, en cola.</p>
+              <div class="url-row">
+                <code id="alerts-group-url"></code>
+                <button class="btn-primary" id="alerts-group-copy" type="button">Copiar</button>
+              </div>
+              <div class="actions" id="alerts-group-buttons"></div>
+              <p class="hint">En OBS usá este enlace. Para probarlo en el navegador agregá <code>?demo=1</code>.</p>
+            </section>
+
             <div class="empty" id="widget-no-results" hidden>No hay widgets que coincidan.</div>
           </aside>
 
           <section class="widget-detail">
             <div class="wd-empty" id="wd-empty">Elegí un widget de la izquierda para ver su URL, preview y ajustes.</div>
-
-
-            <section class="hero" id="alerts-group-section">
-              <h2>Alertas</h2>
-              <p class="hero-label">Un solo enlace para las seis alertas, en cola</p>
-              <div class="url-row">
-                <code id="alerts-group-url"></code>
-                <button class="btn-primary" id="alerts-group-copy" type="button">Copiar</button>
-              </div>
-              <p class="hint">Poné esta URL en OBS. Las alertas se muestran de a una, en orden, sin cruzarse. Para probarlas en el navegador agregá <code>?demo=1</code> al enlace.</p>
-              <div class="actions" id="alerts-group-buttons"></div>
-            </section>
 
             <div id="wd-body" hidden>
               <div class="wd-head">
@@ -151,13 +151,6 @@
               </div>
 
               <div class="hero">
-                <div class="url-row">
-                  <code id="wd-alerts-url"></code>
-                  <button class="btn-primary" id="wd-alerts-copy" type="button">Copiar</button>
-                </div>
-                <div class="hint">Poné esta URL en OBS. Las seis alertas se muestran de a una, en orden, sin cruzarse.</div>
-                <div class="actions" id="wd-alerts-buttons"></div>
-              </div>
                 <div class="hero-label">URL para OBS (Browser Source)</div>
                 <div class="url-row">
                   <code id="wd-url"></code>
@@ -172,8 +165,6 @@
                 </div>
               </div>
 
-
-              
               <div class="split">
                 <div class="preview-card">
                   <div class="block-head">

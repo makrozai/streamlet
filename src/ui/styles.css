@@ -538,3 +538,10 @@ code { font-family: var(--mono); font-size: 0.92em; }
   .designer { grid-template-columns: 260px 1fr; }
   .split { grid-template-columns: 1fr; }
 }
+
+.wl-alerts { padding: 16px 18px; border-top: 1px solid var(--line); flex: none; }
+.wl-alerts h3 { font-size: 13px; margin: 0 0 6px; font-weight: 600; }
+.wl-alerts .url-row { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.wl-alerts code { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl-alerts .actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.wl-alerts .actions .btn { font-size: 11px; padding: 4px 8px; }
