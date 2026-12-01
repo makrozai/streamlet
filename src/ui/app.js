@@ -1525,15 +1525,16 @@ function initWidgetDesigner() {
       toast("No se pudo copiar");
     }
   });
+  const ALERT_LINKS = [
+    ["follow", "alert-follow"],
+    ["sub", "alert-sub"],
+    ["gift", "alert-gift"],
+    ["donation", "alert-donation"],
+    ["redeem", "alert-redeem"],
+    ["host", "alert-host"],
+  ];
+
   function renderAlertsGroup(d) {
-    const ALERT_LINKS = [
-      ["follow", "alert-follow"],
-      ["sub", "alert-sub"],
-      ["gift", "alert-gift"],
-      ["donation", "alert-donation"],
-      ["redeem", "alert-redeem"],
-      ["host", "alert-host"],
-    ];
     const box = $("wd-alerts-group");
     if (!box) return;
     const isAlert = typeof d.id === "string" && d.id.startsWith("alert-");
