@@ -119,12 +119,6 @@
       var wanted = event.data && event.data["swc-show"];
       if (wanted) show(wanted, {});
     });
-    swc.on("follow", function () { tellParent({ "swc-alert": "follow" }); });
-    swc.on("sub", function () { tellParent({ "swc-alert": "sub" }); });
-    swc.on("gift", function () { tellParent({ "swc-alert": "gift" }); });
-    swc.on("donation", function () { tellParent({ "swc-alert": "donation" }); });
-    swc.on("redeem", function () { tellParent({ "swc-alert": "redeem" }); });
-    swc.on("host", function () { tellParent({ "swc-alert": "host" }); });
     return;
   }
 
