@@ -288,7 +288,7 @@ body {
   position: relative;
   top: 18px;
   width: 640px;
-  height: calc(200px - 18px);
+  height: calc(220px - 22px);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   justify-items: center;
@@ -354,6 +354,11 @@ body {
 }
 
 /* Kicker: the same cream label as the pill, hanging on the top edge. */
+.card-shell {
+  position: relative;
+  width: 640px;
+}
+
 .card-badge {
   position: absolute;
   top: 2px;
