@@ -1,0 +1,18 @@
+{
+  "type": "alerts-combined",
+  "designSystem": false,
+  "size": { "width": 480, "height": 160 },
+  "variables": [
+    "swc:on.follow",
+    "swc:on.sub",
+    "swc:on.gift",
+    "swc:on.donation",
+    "swc:on.redeem",
+    "swc:on.host"
+  ],
+  "config": {
+    "options": [
+      { "key": "durationSeconds", "label": "Duracion por alerta (s)", "type": "number", "default": 5, "min": 1, "max": 30 }
+    ]
+  }
+}

@@ -32,6 +32,17 @@
     return (first + last).toUpperCase();
   }
 
+  function notifyDone() {
+    if (window.parent === window) return;
+    try {
+      window.parent.postMessage({ "swc-alert-done": "sub" }, "*");
+    } catch (error) {
+      /* no parent */
+    }
+  }
+
+  var controlled = window.parent !== window;
+
   function show(mode, payload) {
     var panel = null;
     for (var i = 0; i < panels.length; i += 1) {
@@ -56,8 +67,17 @@
       window.setTimeout(function () {
         panel.classList.remove("is-active");
         panel.classList.remove("is-leaving");
+        notifyDone();
       }, 260);
     }, durationMs());
+  }
+
+  if (controlled) {
+    window.addEventListener("message", function (event) {
+      var mode = event.data && event.data["swc-alert"];
+      if (mode) show(mode, {});
+    });
+    return;
   }
 
   swc.on("follow", function (payload) { show("follow", payload || {}); });

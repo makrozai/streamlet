@@ -1,0 +1,33 @@
+/* Combined alert source: one stage, one iframe per alert type, one at a time. */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  background: transparent;
+  overflow: hidden;
+  font-family: sans-serif;
+}
+
+.combined {
+  position: relative;
+  width: 480px;
+  height: 160px;
+}
+
+.alert-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  display: none;
+}
+
+.alert-frame.is-active {
+  display: block;
+}
