@@ -34,12 +34,14 @@
 
 /* Level 2 — bubble glass: the default widget surface (pills, cards). */
 .mk-glass-2 {
-  background: var(--mk-surface-2);
-  border: 1.5px solid var(--mk-glass-border-2);
+  background:
+    radial-gradient(60% 24% at 24% 0%, var(--mk-white-16) 0%, transparent 74%),
+    var(--mk-abyss-34);
+  border: 1px solid var(--mk-purple);
   border-radius: var(--mk-radius-md);
-  backdrop-filter: blur(var(--mk-glass-blur-2));
-  -webkit-backdrop-filter: blur(var(--mk-glass-blur-2));
-  box-shadow: var(--mk-elev-2);
+  backdrop-filter: blur(var(--mk-glass-blur-1));
+  -webkit-backdrop-filter: blur(var(--mk-glass-blur-1));
+  box-shadow: 0 3px 8px var(--mk-abyss-34);
 }
 
 /* Level 3 — deep prism: hero panels and alert shells only. */
