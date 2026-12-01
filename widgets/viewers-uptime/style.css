@@ -257,6 +257,8 @@ body {
 }
 
 .live-panel {
+  /* kicker room */
+  margin-top: 12px;
   width: 230px;
   display: flex;
   flex-direction: column;
@@ -351,10 +353,10 @@ body {
   height: 10px;
 }
 
-/* Kicker: the same cream label as the pill, floating on the top edge. */
+/* Kicker: the same cream label as the pill, hanging on the top edge. */
 .card-badge {
   position: fixed;
-  top: 0;
+  top: 2px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 4;

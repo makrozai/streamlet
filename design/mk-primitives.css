@@ -203,13 +203,13 @@
   min-height: var(--mk-size-pill-h);
   padding: 5px var(--mk-space-6) 0 var(--mk-space-3);
   background:
-    radial-gradient(60% 24% at 24% 0%, var(--mk-white-16) 0%, transparent 74%),
-    var(--mk-abyss-34);
+    radial-gradient(60% 26% at 24% 0%, var(--mk-white-32) 0%, transparent 76%),
+    var(--mk-abyss-55);
   border: 1px solid var(--mk-purple);
   border-radius: var(--mk-radius-md);
   backdrop-filter: blur(var(--mk-glass-blur-2));
   -webkit-backdrop-filter: blur(var(--mk-glass-blur-2));
-  box-shadow: var(--mk-elev-2);
+  box-shadow: 0 3px 8px var(--mk-abyss-34);
   overflow: visible;
   user-select: none;
 }

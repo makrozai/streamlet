@@ -1,7 +1,7 @@
 {
   "type": "session-counters",
   "designSystem": false,
-  "size": { "width": 1040, "height": 132 },
+  "size": { "width": 640, "height": 212 },
   "variables": [
     "swc:count.follows_stream",
     "swc:count.subs_stream",

@@ -285,12 +285,16 @@ body {
 }
 
 .strip {
-  width: 1040px;
-  height: 132px;
-  display: flex;
-  align-items: center;
-  padding: var(--mk-space-3) var(--mk-space-2);
-  gap: 2px;
+  /* kicker room */
+  margin-top: 12px;
+  width: 640px;
+  height: calc(200px - 12px);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-content: center;
+  column-gap: 4px;
+  row-gap: 10px;
+  padding: var(--mk-space-6) var(--mk-space-3) var(--mk-space-3);
 }
 
 /* Stat slot; positioned so the mk-glow layer anchors to it. */
@@ -349,10 +353,10 @@ body {
   height: 10px;
 }
 
-/* Kicker: the same cream label as the pill, floating on the top edge. */
+/* Kicker: the same cream label as the pill, hanging on the top edge. */
 .card-badge {
   position: fixed;
-  top: 0;
+  top: 2px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 4;

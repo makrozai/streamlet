@@ -277,7 +277,15 @@ body {
 
 /* Ballot rows without bars: the share is the number, the divider is a hairline. */
 .opt {
-  padding: 4px 8px;
+  padding: 6px 8px;
+}
+
+.opt-track {
+  margin-top: 5px;
+}
+
+.opt:has(.opt-label:empty) {
+  display: none;
 }
 
 .opt + .opt {
@@ -344,6 +352,7 @@ body {
 
 .opts {
   list-style: none;
+  padding: 0 var(--mk-space-1);
   margin-top: var(--mk-space-3);
   display: flex;
   flex-direction: column;
