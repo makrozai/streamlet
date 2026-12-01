@@ -77,15 +77,14 @@
        line, so the design needs no per-field scripting. -->
   <main class="stage" id="swc-alert">
 
-    <article class="alert mk-glass mk-glass-2 mk-alert mk-pop mk-glow mk-sweep" data-mode="donation" data-swc-anim="donation" data-at="{{swc:last_donor.at}}">
+    <article class="alert mk-glass mk-glass-2 mk-alert mk-pop mk-glow mk-sweep" data-mode="donation" data-swc-anim="donation" data-at="{{swc:last_donor.at}}" data-gift-name="{{swc:last_donor.gift_name}}" data-tier="{{swc:last_donor.tier}}" data-msg="{{swc:last_donor.message}}">
       <span class="alert-badge mk-badge mk-badge-cream" data-mk-text="donationHeadline">New donation</span>
       <div class="alert-row">
         <svg class="mk-icon alert-icon" aria-hidden="true"><use href="#mk-i-star"/></svg>
         <div class="alert-text">
-          <p class="mk-alert-title">{{swc:last_donor.name}}</p>
-          <p class="mk-alert-sub detail"><span class="chip mk-badge mk-badge-purple chip-tier">{{swc:last_donor.tier}}</span></p>
-          <p class="mk-alert-sub detail">{{swc:last_donor.gift_name}}</p>
-          <p class="mk-alert-sub detail">{{swc:last_donor.message}}</p>
+          <p class="mk-alert-title">{{swc:last_donor.name}}<span class="chip mk-badge mk-badge-purple chip-tier">{{swc:last_donor.tier}}</span></p>
+          <p class="mk-alert-sub detail line-gift-name">{{swc:last_donor.gift_name}}</p>
+          <p class="mk-alert-sub detail line-msg">{{swc:last_donor.message}}</p>
         </div>
         <span class="alert-value">{{swc:last_donor.amount}}<small data-mk-text="unitKicks">Kicks</small></span>
       </div>

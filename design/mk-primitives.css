@@ -193,6 +193,7 @@
 /* ===== Pill — the classic 189x50 bubble-glass widget shell ===== */
 .mk-pill {
   position: relative;
+  color: var(--mk-text);
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
