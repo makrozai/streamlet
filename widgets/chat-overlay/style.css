@@ -290,16 +290,21 @@ svg.mk-icon {
 
 html,
 body {
+  /* stage: center the card */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 0;
+  box-sizing: border-box;
+  height: 100%;
   background: transparent;
   overflow: hidden;
   font-family: var(--mk-font);
 }
 
 .wall {
-  position: relative;
-  top: 14px;
   width: 420px;
-  height: calc(720px - 14px - 4px);
+  height: calc(100vh - 24px);
   padding: var(--mk-space-4) var(--mk-space-5);
   display: flex;
   font-size: var(--mk-font-size-lg);

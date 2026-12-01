@@ -279,16 +279,23 @@ svg.mk-icon {
 
 html,
 body {
+  height: 100%;
   background: transparent;
   overflow: hidden;
   font-family: var(--mk-font);
 }
 
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 0;
+  box-sizing: border-box;
+}
+
 .strip {
-  position: relative;
-  top: 18px;
   width: 640px;
-  height: calc(220px - 22px);
+  height: auto;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   justify-items: center;
