@@ -447,7 +447,14 @@ body {
 
 /* Sparkle detail: one corner, tiny, brand orchid. */
 .poll-card[data-title=""] ~ .card-sparkle {
-  display: none;
+  position: absolute;
+  right: var(--mk-space-3);
+  bottom: var(--mk-space-2);
+  display: inline-flex;
+  --mk-tint: var(--mk-orchid);
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: 3;
 }
 
 .card-sparkle {

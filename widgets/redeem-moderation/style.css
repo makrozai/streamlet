@@ -585,9 +585,9 @@ time[data-swc-at=""] {
 
 /* Sparkle detail: one corner, tiny, brand orchid. */
 .card-sparkle {
-  position: fixed;
-  right: 12px;
-  bottom: 9px;
+  position: absolute;
+  right: var(--mk-space-3);
+  bottom: var(--mk-space-2);
   display: inline-flex;
   --mk-tint: var(--mk-orchid);
   opacity: 0.9;
