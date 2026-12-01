@@ -397,3 +397,29 @@ body {
   50% { opacity: 1; transform: scale(1.08); }
   100% { opacity: 0.72; transform: scale(0.92); }
 }
+
+/* Kicker: the same cream label as the pill, floating on the top edge. */
+.card-badge {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+}
+
+/* Sparkle detail: one corner, tiny, brand orchid. */
+.card-sparkle {
+  position: fixed;
+  right: 12px;
+  bottom: 9px;
+  display: inline-flex;
+  --mk-tint: var(--mk-orchid);
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.card-sparkle svg {
+  width: 10px;
+  height: 10px;
+}

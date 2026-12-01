@@ -371,3 +371,12 @@ body {
   width: 10px;
   height: 10px;
 }
+
+/* Kicker: the same cream label as the pill, floating on the top edge. */
+.card-badge {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+}

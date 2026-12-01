@@ -177,6 +177,26 @@
   color: var(--mk-text-muted);
 }
 
+.mk-badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--mk-font);
+  font-size: var(--mk-font-size-xs);
+  font-weight: var(--mk-weight-semibold);
+  letter-spacing: normal;
+  text-transform: uppercase;
+  line-height: 1.25;
+  padding: 2.5px var(--mk-space-3);
+  border-radius: var(--mk-radius-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.mk-badge-cream {
+  background: var(--mk-cream);
+  color: var(--mk-on-accent);
+}
+
 .mk-icon {
   display: inline-flex;
   flex: none;
@@ -327,4 +347,13 @@ body {
 .card-sparkle svg {
   width: 10px;
   height: 10px;
+}
+
+/* Kicker: the same cream label as the pill, floating on the top edge. */
+.card-badge {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
 }
