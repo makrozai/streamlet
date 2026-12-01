@@ -37,10 +37,11 @@ The pill (the reference the owner likes) is 189x50, radius **12**, 24px icon,
    rendered at ~2x in the Designer, so its 24px icon appeared ~47px and the text
    felt oversized. Fixed: the fit scale now caps at 1 (never magnifies); large
    widgets still scale down.
-3. **`top-donors` had lost its glass cards.** The `.featured`/`.board` sections
-   were missing `mk-glass` classes, so in Real mode (no rows) the headers
-   floated on the app's checkerboard. Added `mk-glass-3`/`mk-glass-2`; the cards
-   now show surfaces even with no data.
+3. **`top-donors` was a 5-board wall and lost its glass cards.** Redesigned to
+   **two compact cards (540×250)**: donors this stream + gifters this week, with
+   the pill glass, 5 ranked rows each and the local font. The monthly/weekly
+   donor boards are gone; the type now requires only `top.donors_stream` and
+   `top.gifters_weekly`.
 4. **The preview canvas looked like app chrome.** The stage used a checkerboard
    by default; the widget looked like it was rendered "inside the app". The
    default is now a clean dark canvas, with a **Fondo: Oscuro / Damero / Claro**
@@ -57,9 +58,10 @@ The pill (the reference the owner likes) is 189x50, radius **12**, 24px icon,
 4. **Alerts** are 480x160 with an 84px avatar and 22px radius. The type scale is
    right, but the card shape should match the pills (12px) and the avatar can
    drop to 72px for a tighter composition.
-5. **Lists/tops/chat** are large panels (1320x320, 1080x560, 420x720) using
-   18px radii and 8-20px padding. They need a consistent inner grid: header row,
-   row height, separators, and no giant empty bands.
+5. **Lists/tops/chat** are large panels using 18px radii and 8-20px padding.
+   They need a consistent inner grid: header row, row height, separators, and no
+   giant empty bands. **top-donors is the first rebuilt one: two compact
+   540×250 cards**; lists/chat follow the same compact pattern.
 6. **Counters (session/viewers)** use 28-36px numbers. On a 210px-tall strip
    that is fine; on the 230px viewers panel the 36px hero can overpower the
    labels. Standardize: hero 28px, value 22px, label 11px.

@@ -89,167 +89,75 @@
        (glass 2). Rows are mk-row lists; rank numbers pair with the board
        tint so color is never the only signal (manual §8). -->
   <main class="stage" id="swc-top-donors">
-
-    <!-- Featured board: the live stream leaderboard -->
-    <section class="featured mk-glass mk-glass-2" aria-label="Top donors, this stream">
+    <section class="card donors mk-glass mk-glass-2" aria-label="Top donors, this stream">
       <header class="head">
-        <svg class="mk-icon mk-icon-sm" aria-hidden="true"><use href="#mk-i-medal"/></svg>
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-medal"/></svg>
         <h2 data-mk-text="donorsTitle">Top donors</h2>
         <p class="when" data-mk-text="whenStream">this stream</p>
       </header>
       <ol class="rows">
-        <li class="row mk-row" data-name="{{swc:top.donors_stream[0].name}}">
-          <span class="rank mk-row-lead">01</span>
-          <span class="mk-row-label">{{swc:top.donors_stream[0].name}}</span>
-          <span class="amt mk-row-value">{{swc:top.donors_stream[0].amount}}</span>
-        </li>
-        <li class="row mk-row" data-name="{{swc:top.donors_stream[1].name}}">
-          <span class="rank mk-row-lead">02</span>
-          <span class="mk-row-label">{{swc:top.donors_stream[1].name}}</span>
-          <span class="amt mk-row-value">{{swc:top.donors_stream[1].amount}}</span>
-        </li>
-        <li class="row mk-row" data-name="{{swc:top.donors_stream[2].name}}">
-          <span class="rank mk-row-lead">03</span>
-          <span class="mk-row-label">{{swc:top.donors_stream[2].name}}</span>
-          <span class="amt mk-row-value">{{swc:top.donors_stream[2].amount}}</span>
-        </li>
-        <li class="row mk-row" data-name="{{swc:top.donors_stream[3].name}}">
-          <span class="rank mk-row-lead">04</span>
-          <span class="mk-row-label">{{swc:top.donors_stream[3].name}}</span>
-          <span class="amt mk-row-value">{{swc:top.donors_stream[3].amount}}</span>
-        </li>
-        <li class="row mk-row" data-name="{{swc:top.donors_stream[4].name}}">
-          <span class="rank mk-row-lead">05</span>
-          <span class="mk-row-label">{{swc:top.donors_stream[4].name}}</span>
-          <span class="amt mk-row-value">{{swc:top.donors_stream[4].amount}}</span>
-        </li>
+      <li class="row mk-row" data-name="{{swc:top.donors_stream[0].name}}">
+        <span class="rank mk-row-lead">01</span>
+        <span class="mk-row-label">{{swc:top.donors_stream[0].name}}</span>
+        <span class="amt mk-row-value">{{swc:top.donors_stream[0].amount}}</span>
+      </li>
+      <li class="row mk-row" data-name="{{swc:top.donors_stream[1].name}}">
+        <span class="rank mk-row-lead">02</span>
+        <span class="mk-row-label">{{swc:top.donors_stream[1].name}}</span>
+        <span class="amt mk-row-value">{{swc:top.donors_stream[1].amount}}</span>
+      </li>
+      <li class="row mk-row" data-name="{{swc:top.donors_stream[2].name}}">
+        <span class="rank mk-row-lead">03</span>
+        <span class="mk-row-label">{{swc:top.donors_stream[2].name}}</span>
+        <span class="amt mk-row-value">{{swc:top.donors_stream[2].amount}}</span>
+      </li>
+      <li class="row mk-row" data-name="{{swc:top.donors_stream[3].name}}">
+        <span class="rank mk-row-lead">04</span>
+        <span class="mk-row-label">{{swc:top.donors_stream[3].name}}</span>
+        <span class="amt mk-row-value">{{swc:top.donors_stream[3].amount}}</span>
+      </li>
+      <li class="row mk-row" data-name="{{swc:top.donors_stream[4].name}}">
+        <span class="rank mk-row-lead">05</span>
+        <span class="mk-row-label">{{swc:top.donors_stream[4].name}}</span>
+        <span class="amt mk-row-value">{{swc:top.donors_stream[4].amount}}</span>
+      </li>
       </ol>
     </section>
 
-    <!-- Board wall: the server-side weekly/monthly leaderboards -->
-    <div class="wall">
-
-      <section class="board mk-glass mk-glass-2" data-tint="donors" aria-label="Top donors, this week">
-        <header class="head">
-          <svg class="mk-icon mk-icon-sm" aria-hidden="true"><use href="#mk-i-star"/></svg>
-          <h2 data-mk-text="donorsTitle">Top donors</h2>
-          <p class="when" data-mk-text="whenWeek">this week</p>
-        </header>
-        <ol class="rows">
-          <li class="row mk-row" data-name="{{swc:top.donors_weekly[0].name}}">
-            <span class="rank mk-row-lead">01</span>
-            <span class="mk-row-label">{{swc:top.donors_weekly[0].name}}</span>
-            <span class="amt mk-row-value">{{swc:top.donors_weekly[0].amount}}</span>
-          </li>
-          <li class="row mk-row" data-name="{{swc:top.donors_weekly[1].name}}">
-            <span class="rank mk-row-lead">02</span>
-            <span class="mk-row-label">{{swc:top.donors_weekly[1].name}}</span>
-            <span class="amt mk-row-value">{{swc:top.donors_weekly[1].amount}}</span>
-          </li>
-          <li class="row mk-row" data-name="{{swc:top.donors_weekly[2].name}}">
-            <span class="rank mk-row-lead">03</span>
-            <span class="mk-row-label">{{swc:top.donors_weekly[2].name}}</span>
-            <span class="amt mk-row-value">{{swc:top.donors_weekly[2].amount}}</span>
-          </li>
-          <li class="row mk-row" data-name="{{swc:top.donors_weekly[3].name}}">
-            <span class="rank mk-row-lead">04</span>
-            <span class="mk-row-label">{{swc:top.donors_weekly[3].name}}</span>
-            <span class="amt mk-row-value">{{swc:top.donors_weekly[3].amount}}</span>
-          </li>
-        </ol>
-      </section>
-
-      <section class="board mk-glass mk-glass-2" data-tint="donors" aria-label="Top donors, this month">
-        <header class="head">
-          <svg class="mk-icon mk-icon-sm" aria-hidden="true"><use href="#mk-i-star"/></svg>
-          <h2 data-mk-text="donorsTitle">Top donors</h2>
-          <p class="when" data-mk-text="whenMonth">this month</p>
-        </header>
-        <ol class="rows">
-          <li class="row mk-row" data-name="{{swc:top.donors_monthly[0].name}}">
-            <span class="rank mk-row-lead">01</span>
-            <span class="mk-row-label">{{swc:top.donors_monthly[0].name}}</span>
-            <span class="amt mk-row-value">{{swc:top.donors_monthly[0].amount}}</span>
-          </li>
-          <li class="row mk-row" data-name="{{swc:top.donors_monthly[1].name}}">
-            <span class="rank mk-row-lead">02</span>
-            <span class="mk-row-label">{{swc:top.donors_monthly[1].name}}</span>
-            <span class="amt mk-row-value">{{swc:top.donors_monthly[1].amount}}</span>
-          </li>
-          <li class="row mk-row" data-name="{{swc:top.donors_monthly[2].name}}">
-            <span class="rank mk-row-lead">03</span>
-            <span class="mk-row-label">{{swc:top.donors_monthly[2].name}}</span>
-            <span class="amt mk-row-value">{{swc:top.donors_monthly[2].amount}}</span>
-          </li>
-          <li class="row mk-row" data-name="{{swc:top.donors_monthly[3].name}}">
-            <span class="rank mk-row-lead">04</span>
-            <span class="mk-row-label">{{swc:top.donors_monthly[3].name}}</span>
-            <span class="amt mk-row-value">{{swc:top.donors_monthly[3].amount}}</span>
-          </li>
-        </ol>
-      </section>
-
-      <section class="board mk-glass mk-glass-2" data-tint="gifters" aria-label="Top gifters, this week">
-        <header class="head">
-          <svg class="mk-icon mk-icon-sm" aria-hidden="true"><use href="#mk-i-gift"/></svg>
-          <h2 data-mk-text="giftersTitle">Top gifters</h2>
-          <p class="when" data-mk-text="whenWeek">this week</p>
-        </header>
-        <ol class="rows">
-          <li class="row mk-row" data-name="{{swc:top.gifters_weekly[0].name}}">
-            <span class="rank mk-row-lead">01</span>
-            <span class="mk-row-label">{{swc:top.gifters_weekly[0].name}}</span>
-            <span class="amt mk-row-value">{{swc:top.gifters_weekly[0].amount}}</span>
-          </li>
-          <li class="row mk-row" data-name="{{swc:top.gifters_weekly[1].name}}">
-            <span class="rank mk-row-lead">02</span>
-            <span class="mk-row-label">{{swc:top.gifters_weekly[1].name}}</span>
-            <span class="amt mk-row-value">{{swc:top.gifters_weekly[1].amount}}</span>
-          </li>
-          <li class="row mk-row" data-name="{{swc:top.gifters_weekly[2].name}}">
-            <span class="rank mk-row-lead">03</span>
-            <span class="mk-row-label">{{swc:top.gifters_weekly[2].name}}</span>
-            <span class="amt mk-row-value">{{swc:top.gifters_weekly[2].amount}}</span>
-          </li>
-          <li class="row mk-row" data-name="{{swc:top.gifters_weekly[3].name}}">
-            <span class="rank mk-row-lead">04</span>
-            <span class="mk-row-label">{{swc:top.gifters_weekly[3].name}}</span>
-            <span class="amt mk-row-value">{{swc:top.gifters_weekly[3].amount}}</span>
-          </li>
-        </ol>
-      </section>
-
-      <section class="board mk-glass mk-glass-2" data-tint="gifters" aria-label="Top gifters, this month">
-        <header class="head">
-          <svg class="mk-icon mk-icon-sm" aria-hidden="true"><use href="#mk-i-gift"/></svg>
-          <h2 data-mk-text="giftersTitle">Top gifters</h2>
-          <p class="when" data-mk-text="whenMonth">this month</p>
-        </header>
-        <ol class="rows">
-          <li class="row mk-row" data-name="{{swc:top.gifters_monthly[0].name}}">
-            <span class="rank mk-row-lead">01</span>
-            <span class="mk-row-label">{{swc:top.gifters_monthly[0].name}}</span>
-            <span class="amt mk-row-value">{{swc:top.gifters_monthly[0].amount}}</span>
-          </li>
-          <li class="row mk-row" data-name="{{swc:top.gifters_monthly[1].name}}">
-            <span class="rank mk-row-lead">02</span>
-            <span class="mk-row-label">{{swc:top.gifters_monthly[1].name}}</span>
-            <span class="amt mk-row-value">{{swc:top.gifters_monthly[1].amount}}</span>
-          </li>
-          <li class="row mk-row" data-name="{{swc:top.gifters_monthly[2].name}}">
-            <span class="rank mk-row-lead">03</span>
-            <span class="mk-row-label">{{swc:top.gifters_monthly[2].name}}</span>
-            <span class="amt mk-row-value">{{swc:top.gifters_monthly[2].amount}}</span>
-          </li>
-          <li class="row mk-row" data-name="{{swc:top.gifters_monthly[3].name}}">
-            <span class="rank mk-row-lead">04</span>
-            <span class="mk-row-label">{{swc:top.gifters_monthly[3].name}}</span>
-            <span class="amt mk-row-value">{{swc:top.gifters_monthly[3].amount}}</span>
-          </li>
-        </ol>
-      </section>
-
-    </div>
+    <section class="card gifters mk-glass mk-glass-2" aria-label="Top gifters, this week">
+      <header class="head">
+        <svg class="mk-icon" aria-hidden="true"><use href="#mk-i-gift"/></svg>
+        <h2 data-mk-text="giftersTitle">Top gifters</h2>
+        <p class="when" data-mk-text="whenWeek">this week</p>
+      </header>
+      <ol class="rows">
+      <li class="row mk-row" data-name="{{swc:top.gifters_weekly[0].name}}">
+        <span class="rank mk-row-lead">01</span>
+        <span class="mk-row-label">{{swc:top.gifters_weekly[0].name}}</span>
+        <span class="amt mk-row-value">{{swc:top.gifters_weekly[0].amount}}</span>
+      </li>
+      <li class="row mk-row" data-name="{{swc:top.gifters_weekly[1].name}}">
+        <span class="rank mk-row-lead">02</span>
+        <span class="mk-row-label">{{swc:top.gifters_weekly[1].name}}</span>
+        <span class="amt mk-row-value">{{swc:top.gifters_weekly[1].amount}}</span>
+      </li>
+      <li class="row mk-row" data-name="{{swc:top.gifters_weekly[2].name}}">
+        <span class="rank mk-row-lead">03</span>
+        <span class="mk-row-label">{{swc:top.gifters_weekly[2].name}}</span>
+        <span class="amt mk-row-value">{{swc:top.gifters_weekly[2].amount}}</span>
+      </li>
+      <li class="row mk-row" data-name="{{swc:top.gifters_weekly[3].name}}">
+        <span class="rank mk-row-lead">04</span>
+        <span class="mk-row-label">{{swc:top.gifters_weekly[3].name}}</span>
+        <span class="amt mk-row-value">{{swc:top.gifters_weekly[3].amount}}</span>
+      </li>
+      <li class="row mk-row" data-name="{{swc:top.gifters_weekly[4].name}}">
+        <span class="rank mk-row-lead">05</span>
+        <span class="mk-row-label">{{swc:top.gifters_weekly[4].name}}</span>
+        <span class="amt mk-row-value">{{swc:top.gifters_weekly[4].amount}}</span>
+      </li>
+      </ol>
+    </section>
   </main>
 </body>
 </html>

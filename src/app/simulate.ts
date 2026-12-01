@@ -191,12 +191,12 @@ export function sampleEventsForWidget(
           { name: "LunaNeko", amount: 27400 },
         ]),
         listCounter(channelId, "top_gifters_weekly", [
-          { name: "Nyx", count: 12 },
-          { name: "Kai", count: 7 },
+          { name: "Nyx", amount: 12 },
+          { name: "Kai", amount: 7 },
         ]),
         listCounter(channelId, "top_gifters_monthly", [
-          { name: "AstralMochi", count: 40 },
-          { name: "Nyx", count: 22 },
+          { name: "AstralMochi", amount: 40 },
+          { name: "Nyx", amount: 22 },
         ]),
       ];
 

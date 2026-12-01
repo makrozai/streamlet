@@ -111,7 +111,7 @@ design, the `swc:` tokens, text slots and goal configuration.
 | `alert-redeem` | Alert: reward redeemed | 480×160 |
 | `alert-host` | Alert: host / raid | 480×160 |
 | `last-n-lists` | Recent followers / subs / donors / redeems / bans | 1320×320 |
-| `top-donors` | Top donors (stream / weekly / monthly) + top gifters | 1080×560 |
+| `top-donors` | Top donors this stream + top gifters this week | 540×250 |
 | `session-counters` | Follows, subs, kicks, gifts, redeems, chat this stream | 1280×210 |
 | `viewers-uptime` | Viewers live + peak + uptime | 230×150 |
 | `chat-overlay` | Chat with badges, colors and keyword alerts | 420×720 |

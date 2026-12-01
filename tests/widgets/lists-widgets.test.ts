@@ -183,31 +183,24 @@ describe("last-n-lists row bindings", () => {
 });
 
 describe("top-donors board bindings", () => {
-  it("binds ranked rows of all five boards with name and amount", () => {
+  it("binds five ranked rows of the two compact boards", () => {
     const out = compilePackage("top-donors");
     const boards = [
       "swc:top.donors_stream",
-      "swc:top.donors_weekly",
-      "swc:top.donors_monthly",
       "swc:top.gifters_weekly",
-      "swc:top.gifters_monthly",
     ];
     const bound = new Set(Object.keys(out.bindingTable.bindings));
     for (const base of boards) {
       const indexes = boundIndexes(out, base);
-      for (let i = 0; i < 4; i += 1) {
+      for (let i = 0; i < 5; i += 1) {
         expect(indexes.has(i), `${base}[${i}] row bound`).toBe(true);
       }
       for (const field of ["name", "amount"]) {
-        for (let i = 0; i < 4; i += 1) {
+        for (let i = 0; i < 5; i += 1) {
           expect(bound.has(`${base}[${i}].${field}`), `${base}[${i}].${field} bound`).toBe(true);
         }
       }
     }
-    // The featured live board carries a fifth row.
-    expect(boundIndexes(out, "swc:top.donors_stream").has(4)).toBe(true);
-    expect(bound.has("swc:top.donors_stream[4].name")).toBe(true);
-    expect(bound.has("swc:top.donors_stream[4].amount")).toBe(true);
   });
 });
 

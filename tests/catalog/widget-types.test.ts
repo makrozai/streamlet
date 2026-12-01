@@ -26,7 +26,7 @@ const PACK_KEY_VARIABLES: Record<string, string[]> = {
   "alert-redeem": ["swc:on.redeem", "swc:last_redeem.*"],
   "alert-host": ["swc:on.host", "swc:last_host.*"],
   "last-n-lists": ["swc:list.*"],
-  "top-donors": ["swc:top.*"],
+  "top-donors": ["swc:top.donors_stream", "swc:top.gifters_weekly"],
   "session-counters": ["swc:count.*_stream"],
   "viewers-uptime": ["swc:count.viewers", "swc:stream.uptime"],
   "chat-overlay": ["swc:last_chat.*", "swc:on.keyword", "swc:on.chat"],

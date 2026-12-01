@@ -198,14 +198,8 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   {
     id: "top-donors",
     label: "Top donors + top gifters",
-    description: "Top donors (stream / weekly / monthly) and top gifters.",
-    requiredVariables: [
-      "swc:top.donors_stream",
-      "swc:top.donors_weekly",
-      "swc:top.donors_monthly",
-      "swc:top.gifters_weekly",
-      "swc:top.gifters_monthly",
-    ],
+    description: "Top donors this stream and top gifters this week.",
+    requiredVariables: ["swc:top.donors_stream", "swc:top.gifters_weekly"],
     optionalVariables: ["swc:last_donor.name", "swc:last_donor.amount"],
   },
   {

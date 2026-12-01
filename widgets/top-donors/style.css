@@ -220,7 +220,7 @@ svg.mk-icon {
 /* ===== 3. Motion (verbatim subset of design/mk-motion.css) ===== */
 /* No motion classes in this widget (live boards, motion kept sparingly). */
 
-/* ===== 4. Widget layout (frozen geometry; values from the tokens) ===== */
+/* ===== 4. Widget layout (compact pill-family cards) ===== */
 * {
   box-sizing: border-box;
   margin: 0;
@@ -235,108 +235,106 @@ body {
 }
 
 .stage {
-  width: 1080px;
-  height: 560px;
+  box-sizing: border-box;
+  width: 540px;
+  height: 250px;
   display: flex;
-  gap: var(--mk-space-4);
-  padding: var(--mk-space-5);
+  gap: var(--mk-space-3);
+  padding: var(--mk-space-3);
+  font-family: var(--mk-font);
 }
 
-/* Featured live board: the one hero (glass 3), roomier rows. */
-.featured {
-  flex: none;
-  width: 420px;
+/* Two compact cards: the pill family, not a board wall. */
+.card {
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  --mk-font-size-sm: var(--mk-font-size-md);
+  padding: var(--mk-space-3);
+  box-sizing: border-box;
 }
-
-.featured .row {
-  gap: var(--mk-space-4);
-  padding: var(--mk-space-3) var(--mk-space-2);
-}
-
-.wall {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
-  gap: var(--mk-space-4);
-}
-
-.board {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: var(--mk-space-4) var(--mk-space-5);
-}
-
-/* Per-board accents through the tint family (manual §3). */
-.featured,
-.board[data-tint="donors"] { --mk-tint: var(--mk-tint-donation); }
-.board[data-tint="gifters"] { --mk-tint: var(--mk-tint-gift); }
 
 .head {
   display: flex;
   align-items: center;
   gap: var(--mk-space-2);
-  padding: var(--mk-space-1) var(--mk-space-1) var(--mk-space-3);
+  padding-bottom: var(--mk-space-2);
+  min-width: 0;
 }
 
 .head h2 {
-  font-family: var(--mk-font);
+  margin: 0;
   font-size: var(--mk-font-size-md);
   font-weight: var(--mk-weight-semibold);
   color: var(--mk-text);
   line-height: var(--mk-leading-tight);
-}
-
-.featured .head h2 {
-  font-size: var(--mk-font-size-lg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .when {
-  font-family: var(--mk-font);
+  margin-left: auto;
   font-size: var(--mk-font-size-xs);
   color: var(--mk-text-dim);
+  white-space: nowrap;
 }
 
 .rows {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: var(--mk-space-1);
+  gap: 2px;
+  min-height: 0;
+}
+
+.row {
+  padding: 4px 6px;
+}
+
+.row .rank {
+  width: 24px;
+  justify-content: center;
+  font-size: var(--mk-font-size-xs);
+  font-weight: var(--mk-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.row .amt {
+  font-size: var(--mk-font-size-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .row[data-name=""] {
   display: none;
 }
 
-.rank {
-  width: 30px;
-  justify-content: center;
-  font-family: var(--mk-font);
-  font-size: var(--mk-font-size-sm);
-  font-weight: var(--mk-weight-bold);
-  font-variant-numeric: tabular-nums;
+.donors {
+  --mk-tint: var(--mk-tint-donation);
 }
 
-/* Podium: the leader's amount already runs the gold gradient, so the rank
-   numbers themselves carry the medal colors. The number stays visible, so
-   color is never the only signal. */
-.rows .row:nth-child(1) .rank { color: var(--mk-tint-donation); }
-.rows .row:nth-child(2) .rank { color: var(--mk-tint-silver); }
-.rows .row:nth-child(3) .rank { color: var(--mk-tint-bronze); }
-
-.amt {
-  font-family: var(--mk-font);
-  font-size: var(--mk-font-size-sm);
-  font-variant-numeric: tabular-nums;
+.gifters {
+  --mk-tint: var(--mk-tint-gift);
 }
 
-/* One bold moment: the leader's amount in the brand accent gradient. */
-.featured .row:first-child .amt {
+.donors .rows .row:nth-child(1) .rank {
+  color: var(--mk-tint-donation);
+}
+
+.donors .rows .row:nth-child(2) .rank {
+  color: var(--mk-tint-silver);
+}
+
+.donors .rows .row:nth-child(3) .rank {
+  color: var(--mk-tint-bronze);
+}
+
+.gifters .row .rank {
+  color: var(--mk-tint);
+}
+
+/* One bold moment: the leader's amount in the brand gradient. */
+.donors .row:first-child .amt {
   background: linear-gradient(120deg, var(--mk-glow-strong) 0%, var(--mk-accent) 45%, var(--mk-accent-strong) 100%);
   -webkit-background-clip: text;
   background-clip: text;
