@@ -573,3 +573,21 @@ body {
 .alert-row {
   align-items: center;
 }
+
+/* Exit: the card fades and lifts before it is removed from the stage. */
+.alert {
+  transition: opacity var(--mk-dur-base) var(--mk-ease-out), transform var(--mk-dur-base) var(--mk-ease-out);
+}
+
+.alert.is-leaving {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alert,
+  .alert.is-leaving {
+    transition: none;
+    transform: none;
+  }
+}

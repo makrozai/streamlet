@@ -21,8 +21,8 @@ describe("widget options schema (config.options)", () => {
   });
 
   it("declares the alert duration", () => {
-    expect(defaultWidgetOptions("alert-follow")).toEqual({ durationSeconds: 5 });
-    expect(defaultWidgetOptions("alert-host")).toEqual({ durationSeconds: 5 });
+    expect(defaultWidgetOptions("alert-follow")).toEqual({ durationSeconds: 5, soundUrl: "" });
+    expect(defaultWidgetOptions("alert-host")).toEqual({ durationSeconds: 5, soundUrl: "" });
   });
 
   it("declares the pill empty-text option", () => {
