@@ -50,8 +50,19 @@ box-shadow:
 backdrop-filter: blur(var(--mk-glass-blur-1));
 ```
 
-Plus `::after` (1px inner rim light). Lists use hairline
-`inset 0 1px 0 var(--mk-white-16)` separators.
+Plus `::after` (1px inner rim light). Lists separate rows with a **straight
+hairline that fades at both ends**; never an inset shadow on a rounded row,
+which draws visible arcs:
+
+```css
+.row + .row {
+  background-image: linear-gradient(90deg, transparent 0%, var(--mk-white-16) 10%,
+    var(--mk-white-16) 90%, transparent 100%);
+  background-size: 100% 1px;
+  background-position: top;
+  background-repeat: no-repeat;
+}
+```
 
 **Rules learned from this pass:**
 - The fill is translucent (abyss-34), never a full-card gradient: the scene must
