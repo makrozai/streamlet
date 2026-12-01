@@ -284,6 +284,14 @@ body {
   margin-top: 5px;
 }
 
+/* Slim ballot bar: 6px, hairline rim, no inner shadow. */
+.opt-track > div {
+  height: 6px;
+  padding: 1px;
+  border-width: 1px;
+  box-shadow: none;
+}
+
 .opt:has(.opt-label:empty) {
   display: none;
 }
@@ -302,6 +310,10 @@ body {
 }
 
 /* No poll active: the card steps aside entirely. */
+.poll-card {
+  padding: var(--mk-space-4);
+}
+
 .poll-card[data-title=""] {
   display: none;
 }
