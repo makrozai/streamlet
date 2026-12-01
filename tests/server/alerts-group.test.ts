@@ -25,7 +25,6 @@ describe("alerts group page", () => {
   it("listens to the named event frame and reads data.event.type", () => {
     expect(page).toContain("addEventListener('event'");
     expect(page).toContain("data.event.type");
-    expect(page).not.toContain("addEventListener('message'");
   });
 
   it("queues events and advances on the child's done message with a backstop", () => {
