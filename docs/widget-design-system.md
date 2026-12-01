@@ -31,11 +31,29 @@ replacing the five files and the `--mk-font` token.
 
 ## Surface (owner decision)
 
-The **pill is the reference**: use `mk-glass-2` (`--mk-surface-2`, 12px radius,
-purple-45 border, elev-2) across widgets, including large boards. The neutral
-"panel" prototype on `top-donors` was rejected; the accent purple stays in the
-surface as the approved glass. Large widgets may still be simplified
-layout-wise (compact cards) without changing the surface recipe.
+Small widgets (pills, goals) keep the **pill glass** (`mk-glass-2`): 12px radius,
+bubble surface, purple-45 border.
+
+Large widgets use a **transparent bubble**: no solid fill, only a soft top sheen
+and a glow so the OBS video shows through. `top-donors` is the pilot:
+
+```css
+background:
+  radial-gradient(ellipse 80% 40% at 50% 0%, var(--mk-white-16) 0%, transparent 62%),
+  transparent;
+border: 1px solid var(--mk-purple-22);
+border-radius: var(--mk-radius-md);
+box-shadow: 0 0 26px var(--mk-purple-22), inset 0 1px 0 var(--mk-white-16);
+text-shadow: var(--mk-text-shadow);
+```
+
+## Icons
+
+**Lucide** (https://lucide.dev, ISC License), vendored offline in
+`design/icons/`: 24px grid, `fill: none`, `stroke: currentColor`, 2px round
+strokes. The sprite is inlined in every widget; the compiler embeds it for
+custom designs. Animate the lead icons with the canonical `mk-twinkle` (or
+`mk-pop`) for the brand accent; never add bespoke keyframes.
 
 ## Type and spacing
 

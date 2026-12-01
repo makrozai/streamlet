@@ -1,7 +1,7 @@
 {
   "grid": 24,
-  "style": "solid",
-  "attribution": "Hand-authored MakroZai icons in the Font Awesome Free visual style (fontawesome.com), not vendored Font Awesome artwork. If exact Font Awesome Free SVGs are ever swapped into this folder, display: 'Icons: Font Awesome Free (https://fontawesome.com), (c) Fonticons Inc., CC BY 4.0'.",
+  "style": "outline",
+  "attribution": "Icons: Lucide (https://lucide.dev), ISC License. Vendored SVGs, no runtime CDN.",
   "icons": {
     "paw": {
       "file": "paw.svg",
