@@ -1699,7 +1699,13 @@ function initAlertsGroup() {
       return String(state.baseUrl || "").replace(/\/$/, "") + "/alerts";
     }
 
+    function isAlert() {
+      const detail = state.detail;
+      return Boolean(detail && typeof detail.id === "string" && detail.id.startsWith("alert-"));
+    }
+
     function fill() {
+      box.hidden = !isAlert();
       if (code) code.textContent = url();
       if (row && row.childElementCount === 0) {
         for (const [label, id] of links) {
@@ -1708,6 +1714,11 @@ function initAlertsGroup() {
           button.className = "btn";
           button.textContent = "Probar " + label;
           button.addEventListener("click", async () => {
+            try {
+              await selectWidget(id);
+            } catch (error) {
+              /* keep testing anyway */
+            }
             try {
               const result = await api.simulateWidget(id);
               toast(result.ok ? "Prueba de " + label + " lanzada" : result.message || "No se pudo probar");
@@ -1731,6 +1742,10 @@ function initAlertsGroup() {
       });
     }
 
+    const title = document.getElementById("wd-title");
+    if (title && typeof MutationObserver === "function") {
+      new MutationObserver(fill).observe(title, { childList: true, characterData: true, subtree: true });
+    }
     fill();
     window.setTimeout(fill, 1500);
     window.setTimeout(fill, 4000);
