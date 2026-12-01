@@ -34,24 +34,23 @@ replacing the five files and the `--mk-font` token.
 Small widgets (pills, goals) keep the **pill glass** (`mk-glass-2`): 12px radius,
 bubble surface, purple-45 border.
 
-Large widgets use a **transparent bubble**: no solid fill, only a soft top sheen
-and a glow so the OBS video shows through. `top-donors` is the pilot:
+Large widgets use a **clear bubble**: no fill and no glow, only a hairline edge
+and the text shadow for legibility over video. `top-donors` is the pilot:
 
 ```css
-background:
-  radial-gradient(ellipse 80% 40% at 50% 0%, var(--mk-white-16) 0%, transparent 62%),
-  transparent;
-border: 1px solid var(--mk-purple-22);
+background: transparent;
+border: 1px solid var(--mk-white-16);
 border-radius: var(--mk-radius-md);
-box-shadow: 0 0 26px var(--mk-purple-22), inset 0 1px 0 var(--mk-white-16);
 text-shadow: var(--mk-text-shadow);
 ```
 
+**No outer glow.** The brand does not use aura/bloom effects behind cards.
+
 ## Icons
 
-**Lucide** (https://lucide.dev, ISC License), vendored offline in
-`design/icons/`: 24px grid, `fill: none`, `stroke: currentColor`, 2px round
-strokes. The sprite is inlined in every widget; the compiler embeds it for
+**Phosphor Fill** (https://phosphoricons.com, MIT License), vendored offline in
+`design/icons/`: 256px grid, solid shapes with `fill: currentColor` and
+`stroke: none`. The sprite is inlined in every widget; the compiler embeds it for
 custom designs. Animate the lead icons with the canonical `mk-twinkle` (or
 `mk-pop`) for the brand accent; never add bespoke keyframes.
 

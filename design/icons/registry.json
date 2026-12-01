@@ -1,7 +1,7 @@
 {
   "grid": 24,
-  "style": "outline",
-  "attribution": "Icons: Lucide (https://lucide.dev), ISC License. Vendored SVGs, no runtime CDN.",
+  "style": "fill",
+  "attribution": "Icons: Phosphor Icons (https://phosphoricons.com), MIT License. Vendored fill SVGs normalized to the 24px grid, no runtime CDN.",
   "icons": {
     "paw": {
       "file": "paw.svg",

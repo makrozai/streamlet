@@ -209,11 +209,8 @@
 .mk-icon svg,
 svg.mk-icon {
   display: block;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  fill: currentColor;
+  stroke: none;
 }
 
 .mk-icon svg {
@@ -259,8 +256,8 @@ body {
   font-family: var(--mk-font);
 }
 
-/* Two compact cards: the pill family, not a board wall. Mostly transparent
-   with a soft bubble sheen and glow; the video shows through. */
+/* Two compact cards: the pill family, not a board wall. Fully transparent,
+   only a hairline edge, so the OBS video shows through untouched. */
 .card {
   position: relative;
   flex: 1 1 0;
@@ -269,12 +266,9 @@ body {
   flex-direction: column;
   padding: var(--mk-space-3);
   box-sizing: border-box;
-  background:
-    radial-gradient(ellipse 80% 40% at 50% 0%, var(--mk-white-16) 0%, transparent 62%),
-    transparent;
-  border: 1px solid var(--mk-purple-22);
+  background: transparent;
+  border: 1px solid var(--mk-white-16);
   border-radius: var(--mk-radius-md);
-  box-shadow: 0 0 26px var(--mk-purple-22), inset 0 1px 0 var(--mk-white-16);
 }
 
 .head {

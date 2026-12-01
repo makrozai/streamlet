@@ -10,7 +10,7 @@ HTML/CSS/JS served into OBS Browser Sources (transparent backgrounds, low CPU).
 | `mk-design-system.css` | Token layer — the only place colors are defined. Theming = overriding variables. |
 | `mk-primitives.css` | Composable primitives (glass, badge, stat, row, progress, pill, alert, avatar, icon). |
 | `mk-motion.css` | Animation set (pop/sweep/glow/fade/rise/flash/twinkle) on transform/opacity, restartable via `.swc-anim`. |
-| `icons/` | Vendored offline **Lucide** icon registry (ISC): per-icon SVGs + `mk-icons.svg` sprite + `registry.json`, 24px grid, 2px stroke, `currentColor`; animated by `mk-motion` (twinkle/pop). |
+| `icons/` | Vendored offline **Phosphor Fill** icon registry (MIT): per-icon SVGs + `mk-icons.svg` sprite + `registry.json`, 256px grid, solid `currentColor` shapes; animated by `mk-motion` (twinkle/pop). |
 | `preview.html` | Visual reference: every primitive, depth level, icon and motion in one page. |
 
 ## Load order
