@@ -34,22 +34,38 @@ replacing the five files and the `--mk-font` token.
 Small widgets (pills, goals) keep the **pill glass** (`mk-glass-2`): 12px radius,
 bubble surface, purple-45 border.
 
-Large widgets use a **clear bubble**: no fill and no glow, only a hairline edge
-and the text shadow for legibility over video. `top-donors` is the pilot:
+Large widgets use **liquid glass** (EinUI recipe) tinted with the brand, and
+**no outer halo**. `top-donors` is the pilot:
 
 ```css
-background: transparent;
-border: 1px solid var(--mk-white-16);
+background:
+  radial-gradient(120% 95% at 14% -18%, var(--mk-white-32) 0%, transparent 58%),
+  linear-gradient(180deg, var(--mk-white-16) 0%, transparent 44%),
+  linear-gradient(140deg, var(--mk-purple-22) 0%, transparent 48%),
+  linear-gradient(180deg, var(--mk-abyss-55) 0%, var(--mk-abyss-72) 100%);
+border: 1px solid var(--mk-white-32);
 border-radius: var(--mk-radius-md);
-text-shadow: var(--mk-text-shadow);
+box-shadow:
+  inset 0 1px 0 var(--mk-white-32),
+  inset 0 -1px 0 var(--mk-abyss-55),
+  0 14px 34px var(--mk-abyss-72);
+backdrop-filter: blur(var(--mk-glass-blur-3)) saturate(1.25);
 ```
 
-**No outer glow.** The brand does not use aura/bloom effects behind cards.
+Plus `::before` (top-left specular sweep) and `::after` (1px inner rim light).
+Lists use hairline `inset 0 1px 0 var(--mk-white-16)` separators.
+
+**No outer glow/halo.** Depth comes from the inner layers, the rim and the dark
+lift shadow, never from a colored bloom behind the card.
+
+OBS note: `backdrop-filter` blurs only what belongs to the page. In a transparent
+Browser Source the video is composited by OBS, so the glass must read as glass
+from its own translucent layers, not from the blur.
 
 ## Icons
 
 **Phosphor Fill** (https://phosphoricons.com, MIT License), vendored offline in
-`design/icons/`: 256px grid, solid shapes with `fill: currentColor` and
+`design/icons/`: 24px grid, solid shapes with `fill: currentColor` and
 `stroke: none`. The sprite is inlined in every widget; the compiler embeds it for
 custom designs. Animate the lead icons with the canonical `mk-twinkle` (or
 `mk-pop`) for the brand accent; never add bespoke keyframes.
