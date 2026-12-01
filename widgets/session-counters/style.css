@@ -286,14 +286,14 @@ body {
 
 .strip {
   /* kicker room */
-  margin-top: 16px;
+  margin-top: 18px;
   width: 640px;
-  height: calc(200px - 16px);
+  height: calc(200px - 18px);
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  align-content: center;
-  column-gap: 4px;
-  row-gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-items: center;
+  align-content: start;
+  row-gap: var(--mk-space-4);
   padding: var(--mk-space-6) var(--mk-space-3) var(--mk-space-3);
 }
 

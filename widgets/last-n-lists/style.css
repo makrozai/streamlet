@@ -246,12 +246,13 @@ body {
   /* kicker room */
   margin-top: 16px;
   width: 760px;
-  height: calc(400px - 16px);
+  height: calc(340px - 16px);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  grid-auto-rows: minmax(0, 1fr);
+  grid-auto-rows: min-content;
+  align-content: start;
   column-gap: var(--mk-space-4);
-  row-gap: var(--mk-space-3);
+  row-gap: var(--mk-space-5);
   padding: var(--mk-space-6) var(--mk-space-3) var(--mk-space-3);
 }
 
