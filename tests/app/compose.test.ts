@@ -287,6 +287,35 @@ describe("app composition", () => {
     expect(follow).not.toHaveProperty("message");
   });
 
+  it("projects no message key when a pin's message is an object or chat content is blank (S25)", async () => {
+    const { app, transport } = harness();
+    await app.start();
+
+    // The wire pin payload carries `message` as an object, never a snippet string.
+    transport.emit("PinnedMessageCreatedEvent", {
+      message: { id: 7, content: "mirá esto", sender: { username: "LunaNeko" } },
+      duration: "1200",
+    });
+    // Chat `content` is kept verbatim by the normalizer; whitespace must not project.
+    transport.emit("ChatMessageEvent", { ...chatMessageEvent, id: "blank-chat", content: "   " });
+
+    const recent = app.captureState().recent;
+    const pin = recent.find((event) => event.type === "pin");
+    const chat = recent.find((event) => event.type === "chat");
+    expect(pin).toBeDefined();
+    expect(chat).toBeDefined();
+
+    for (const [label, event] of [
+      ["pin", pin],
+      ["chat", chat],
+    ] as const) {
+      expect(event, label).not.toHaveProperty("message");
+      for (const key of Object.keys(event ?? {})) {
+        expect(["type", "at", "actor", "message"], `${label}.${key}`).toContain(key);
+      }
+    }
+  });
+
   it("adds a channel by slug at runtime with no login (wizard action)", async () => {
     const dir = mkdtempSync(join(tmpdir(), "swc-compose-"));
     const transport = fakeTransport();

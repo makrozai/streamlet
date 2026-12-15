@@ -129,6 +129,31 @@ describe("widget server", () => {
     expect(alerts.headers["content-security-policy"]).toBe(policy);
   });
 
+  it("keeps the CSP header additive on 404s, /bridge.js and /alerts (S37)", async () => {
+    await startServer(stubBus());
+
+    const cases = [
+      { path: "/nope", status: 404, body: "Not Found" },
+      { path: "/w/nope", status: 404, body: "Not Found" },
+      { path: "/bridge.js", status: 200, body: BRIDGE_SOURCE },
+    ];
+    for (const { path, status, body } of cases) {
+      const label = `GET ${path}`;
+      const res = await request(port, path);
+      expect(res.status, label).toBe(status);
+      expect(res.body, label).toBe(body);
+      expect(res.headers["cache-control"], label).toBe("no-store, no-cache, must-revalidate");
+      expect(String(res.headers["content-security-policy"]), label).toContain(
+        "media-src 'self' data:",
+      );
+    }
+
+    const alerts = await request(port, "/alerts");
+    expect(alerts.status).toBe(200);
+    expect(alerts.headers["cache-control"]).toBe("no-store");
+    expect(String(alerts.headers["content-security-policy"])).toContain("media-src 'self' data:");
+  });
+
   it("binds ?demo=1 to the reserved demo channel", async () => {
     await startServer(stubBus());
 
