@@ -231,7 +231,7 @@ describe("wizard Connect-account wiring (compose)", () => {
     });
 
     expect(app.accountState().enabled).toBe(true);
-    expect(app.accountState().label).toBe("Connect account");
+    expect(app.accountState().label).toBe("Conectar cuenta");
 
     const port = await app.start();
     const flow = app.beginAccountFlow();
@@ -253,7 +253,7 @@ describe("wizard Connect-account wiring (compose)", () => {
       clientSecret: CREDENTIALS.clientSecret,
     }).load(KICK_ACCOUNT_KEY);
     expect(stored).toMatchObject({ accessToken: "access-1", refreshToken: "refresh-1" });
-    expect(app.accountState()).toMatchObject({ enabled: false, label: "Account connected" });
+    expect(app.accountState()).toMatchObject({ enabled: false, label: "Cuenta conectada" });
 
     // The shared port keeps serving widgets.
     const bridge = await request(port, "/bridge.js");
@@ -276,8 +276,10 @@ describe("wizard Connect-account wiring (compose)", () => {
 
     const state = app.accountState();
     expect(state.enabled).toBe(false);
-    expect(state.label).toBe("Connect account");
-    expect(state.hint).toContain("without logging in");
+    expect(state.label).toBe("Conectar cuenta");
+    expect(state.hint).toBe("Llega con las credenciales de tu app de Kick.");
+    // S14/L14: no "public data works without logging in" contradiction.
+    expect(state.hint).not.toMatch(/sin iniciar sesión|sin login/i);
     expect(() => app.beginAccountFlow()).toThrow(/credential/i);
   });
 });

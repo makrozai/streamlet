@@ -124,6 +124,31 @@ describe("S34 the alerts group is a list entry, not a pinned panel", () => {
   });
 });
 
+/* ── L14: the group detail previews the live queue page ──────── */
+
+describe("L14 the alerts group detail previews the /alerts queue page", () => {
+  it("reuses the shared preview iframe and hides only the widget settings pane", () => {
+    // One iframe for both detail kinds: the group reuses #wd-preview, never a
+    // second frame with its own src plumbing.
+    expect((HTML.match(/<iframe/g) ?? []).length).toBe(1);
+    expect(HTML).toContain('class="settings" id="wd-settings-pane"');
+    // With the settings pane gone the preview card takes the full row.
+    expect(decls(".split.is-group").get("grid-template-columns")).toBe("minmax(0, 1fr)");
+    // The detail always refreshes the preview now (the group skipped it before).
+    expect(APP).not.toContain("if (!group) refreshPreview();");
+    expect(APP).toContain('$("wd-split").classList.toggle("is-group", group)');
+    expect(APP).toContain('show($("wd-settings-pane"), !group)');
+  });
+
+  it("previews in the queue page's own stage box (480x160), so fit scaling applies as-is", () => {
+    const server = readFileSync(resolve(HERE, "../../src/server/widget-server.ts"), "utf8");
+    // The served /alerts document declares a 480x160 stage, the exact box the
+    // synthetic group detail carries; no taller preview size is needed.
+    expect(server).toContain(".stage{position:relative;width:480px;height:160px}");
+    expect(APP).toContain("const ALERTS_GROUP_SIZE = { width: 480, height: 160 };");
+  });
+});
+
 /* ── S35: streamer-first docs modal ──────────────────────────── */
 
 const PACKAGES = readdirSync(WIDGETS_ROOT, { withFileTypes: true })

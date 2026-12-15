@@ -152,6 +152,18 @@ describe("swc: variable catalog", () => {
     }
   });
 
+  it("writes every variable label in Spanish for the Designer guide list (audit L14)", () => {
+    for (const v of VARIABLE_CATALOG) {
+      expect(v.label, v.id).not.toMatch(
+        /\b(follower|followers|subscriber|subscribers|donor|donors|gifter|gifters|banned|gifted|weekly|monthly|current|target|percent|remaining|recent|goal|stream|title|category|language|started|uptime|options?|messages?|content|author|name|duration|reason|expiry|permanent|moderator|redeem|redeems|amount|count|recipients|tier|cost)\b/i,
+      );
+    }
+    // Spot pins: the exact Spanish labels the guide list shows.
+    expect(getVariable("swc:last_follow.name")?.label).toBe("Nombre del seguidor");
+    expect(getVariable("swc:goal.followers.current")?.label).toBe("Meta de seguidores: actual");
+    expect(getVariable("swc:on.follow")?.label).toBe("Al seguir");
+  });
+
   it("declares list entry fields per the design and the frozen payload shapes", () => {
     // Design: lists entries are "name, at, plus amount for donors".
     expect(getVariable("swc:list.followers")?.entryFields).toEqual(["name", "at"]);

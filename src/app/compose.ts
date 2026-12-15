@@ -124,20 +124,40 @@ export interface CaptureEvent {
   type: string;
   at: string;
   actor?: string;
-  /** Event text for the panel snippet (chat `content`, else the payload `message`). */
+  /** Event text for the panel snippet (chat `content`, else the payload `message`, incl. a pin's message object). */
   message?: string;
 }
 
 /**
  * The text a captured event shows in the panel snippet (S25). Chat events store
- * their text as `content` (src/kick/normalize.ts); donations, hosts and pins as
- * `message`. Anything else, or an empty string, projects nothing at all.
+ * their text as `content` (src/kick/normalize.ts); donations and hosts store a
+ * string `message`; pins keep the wire `message` OBJECT verbatim (normalizePin),
+ * so its own text field is read out (L14). Anything else, or an empty string,
+ * projects nothing at all.
  */
-function captureMessage(payload: Record<string, unknown>): string | undefined {
-  const raw = payload["message"] ?? payload["content"];
-  if (typeof raw !== "string") return undefined;
-  const text = raw.trim();
+function captureText(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const text = value.trim();
   return text === "" ? undefined : text;
+}
+
+/** Text fields a pin's verbatim `message` object may carry (in preference order). */
+const PIN_MESSAGE_TEXT_KEYS = ["content", "text", "user_message"] as const;
+
+function captureMessageText(value: unknown): string | undefined {
+  const direct = captureText(value);
+  if (direct !== undefined) return direct;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  for (const key of PIN_MESSAGE_TEXT_KEYS) {
+    const text = captureText(record[key]);
+    if (text !== undefined) return text;
+  }
+  return undefined;
+}
+
+function captureMessage(payload: Record<string, unknown>): string | undefined {
+  return captureMessageText(payload["message"]) ?? captureText(payload["content"]);
 }
 
 /** Per-channel capture health (socket + last event of each group). */

@@ -287,13 +287,55 @@ describe("app composition", () => {
     expect(follow).not.toHaveProperty("message");
   });
 
-  it("projects no message key when a pin's message is an object or chat content is blank (S25)", async () => {
+  it("projects the pinned text from a pin's message object into the capture snippet (L14)", async () => {
     const { app, transport } = harness();
     await app.start();
 
-    // The wire pin payload carries `message` as an object, never a snippet string.
+    // The wire pin payload carries `message` as a full chat-message object, so a
+    // naive `typeof payload.message === "string"` projection drops the snippet.
     transport.emit("PinnedMessageCreatedEvent", {
       message: { id: 7, content: "mirá esto", sender: { username: "LunaNeko" } },
+      duration: "1200",
+    });
+
+    const pin = app.captureState().recent.find((event) => event.type === "pin");
+    expect(pin).toBeDefined();
+    expect(pin).toMatchObject({ type: "pin", actor: "LunaNeko", message: "mirá esto" });
+    // CaptureEvent stays `message?: string` only, and bounded to its four keys.
+    expect(typeof pin?.message).toBe("string");
+    for (const key of Object.keys(pin ?? {})) {
+      expect(["type", "at", "actor", "message"], `pin.${key}`).toContain(key);
+    }
+  });
+
+  it("reads text and user_message inside a pin's message object (L14)", async () => {
+    const { app, transport } = harness();
+    await app.start();
+
+    // Only `content` is copied to the pin payload's own `content` field; `text`
+    // and `user_message` live inside the verbatim `message` object.
+    transport.emit("PinnedMessageCreatedEvent", {
+      message: { id: 8, text: "solo text", sender: { username: "UnoPin" } },
+      duration: "60",
+    });
+    transport.emit("PinnedMessageCreatedEvent", {
+      message: { id: 9, user_message: "solo user_message", sender: { username: "DosPin" } },
+      duration: "60",
+    });
+
+    const pins = app.captureState().recent.filter((event) => event.type === "pin");
+    const byActor = new Map(pins.map((event) => [event.actor, event.message]));
+    expect(byActor.get("UnoPin")).toBe("solo text");
+    expect(byActor.get("DosPin")).toBe("solo user_message");
+  });
+
+  it("projects no message key when no usable text exists and keeps the shape bounded (S25/L14)", async () => {
+    const { app, transport } = harness();
+    await app.start();
+
+    // A pin whose message object carries no usable string (whitespace only).
+    transport.emit("PinnedMessageCreatedEvent", {
+      message: { id: 10, content: "   ", sender: { username: "SinTexto" } },
       duration: "1200",
     });
     // Chat `content` is kept verbatim by the normalizer; whitespace must not project.

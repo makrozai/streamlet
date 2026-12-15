@@ -126,7 +126,30 @@ describe("widget type registry", () => {
     const guide = getWidgetGuide("pill-last-follower");
     const entry = guide.find((g) => g.variableId === "swc:last_follow.name");
     expect(entry?.guidance).toMatch(/\{\{swc:last_follow\.name\}\}/);
-    expect(entry?.guidance).toMatch(/where the .+name should appear/i);
+    expect(entry?.guidance).toBe(
+      'Colocá `{{swc:last_follow.name}}` donde va el valor de "Nombre del seguidor".',
+    );
+  });
+
+  it("writes the Designer insertion guidance in Spanish (audit L13)", () => {
+    const event = getWidgetGuide("alert-follow");
+    expect(event.find((g) => g.variableId === "swc:on.follow")?.guidance).toBe(
+      'Usá `swc:on.follow` marcando un elemento con `data-swc-anim="follow"` o en widget.js con `window.swc.on("follow", fn)`.',
+    );
+
+    const list = getWidgetGuide("last-n-lists");
+    const followers = list.find((g) => g.variableId === "swc:list.followers");
+    expect(followers?.guidance).toContain("Repetí `{{swc:list.followers[0]");
+    expect(followers?.guidance).toContain("por fila — [N] es el índice de la fila");
+    expect(followers?.guidance).toContain("campos de la entrada: ");
+
+    for (const type of WIDGET_TYPES) {
+      for (const entry of getWidgetGuide(type.id)) {
+        expect(entry.guidance, `${type.id} ${entry.variableId}`).not.toMatch(
+          /Place |Repeat |Handle |entry fields|should appear|per row|where the/i,
+        );
+      }
+    }
   });
 
   it("guides custom with the full catalog", () => {

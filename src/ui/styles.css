@@ -581,6 +581,9 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .hero .hint b { color: var(--text); }
 
 .split { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 24px; align-items: start; margin-bottom: 24px; }
+/* L14: the grouped alerts detail previews the /alerts queue page with no
+   widget settings pane beside it, so the preview card takes the full row. */
+.split.is-group { grid-template-columns: minmax(0, 1fr); }
 .preview-card { padding: 16px; border-radius: var(--radius); background: var(--glass); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .block-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
 .block-head h2 { font-size: 13.5px; margin: 0; font-weight: 600; }

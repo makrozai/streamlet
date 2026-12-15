@@ -311,21 +311,21 @@ export interface VariableGuideEntry {
 
 function guidanceFor(variableId: string): string {
   const variable = getVariable(variableId);
-  if (!variable) return `Place \`{{${variableId}}}\` where its value should appear.`;
+  if (!variable) return `Colocá \`{{${variableId}}}\` donde va su valor.`;
   if (variable.type === "event") {
     const event = variableId.slice("swc:on.".length);
     return (
-      `Handle \`${variable.id}\` by marking an element with ` +
-      `\`data-swc-anim="${event}"\` or in widget.js via \`window.swc.on("${event}", fn)\`.`
+      `Usá \`${variable.id}\` marcando un elemento con ` +
+      `\`data-swc-anim="${event}"\` o en widget.js con \`window.swc.on("${event}", fn)\`.`
     );
   }
   if (variable.type === "list") {
     const fields = variable.entryFields;
     const token = fields ? `{{${variable.id}[0].${fields[0]}}}` : `{{${variable.id}[0]}}`;
-    const fieldNote = fields && fields.length > 1 ? `; entry fields: ${fields.join(", ")}` : "";
-    return `Repeat \`${token}\` per row — [N] is the row index${fieldNote}.`;
+    const fieldNote = fields && fields.length > 1 ? `; campos de la entrada: ${fields.join(", ")}` : "";
+    return `Repetí \`${token}\` por fila — [N] es el índice de la fila${fieldNote}.`;
   }
-  return `Place \`{{${variable.id}}}\` where the ${variable.label.toLowerCase()} should appear.`;
+  return `Colocá \`{{${variable.id}}}\` donde va el valor de "${variable.label}".`;
 }
 
 /**

@@ -1459,11 +1459,14 @@ function renderDetail() {
   $("wd-test").hidden = group || !TESTABLE.has(d.type);
   $("wd-preview-size").textContent = formatSize(d.size);
   syncPreviewTools();
-  // S34: the grouped alerts page has one URL and six test buttons — there is no
-  // design of its own to preview, configure or replace.
-  show($("wd-split"), !group);
+  // L14: the grouped alerts page previews the live /alerts queue page in the
+  // same preview card (same base URL + `?demo=1` plumbing, same frame scaling);
+  // only the widget settings pane, template block and test button are
+  // widget-only. The note stays: the preview does use sample data for both.
+  $("wd-split").classList.toggle("is-group", group);
+  show($("wd-split"), true);
+  show($("wd-settings-pane"), !group);
   show($("wd-template"), !group);
-  show($("wd-preview-note"), !group);
   show($("wd-alert-tests"), group);
   if (group) renderAlertTests();
   const channel = state.channels[0];
@@ -1483,7 +1486,7 @@ function renderDetail() {
   }
   $("wd-issues").hidden = true;
   $("wd-issues").textContent = "";
-  if (!group) refreshPreview();
+  refreshPreview();
   renderSettings();
   syncReadyChip();
 }

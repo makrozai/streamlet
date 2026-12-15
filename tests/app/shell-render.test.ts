@@ -1892,14 +1892,51 @@ describe("shell renderer — alerts group detail page (S34)", () => {
     // Reuses the #wd-* detail structure: head visible, widget-only blocks hidden.
     expect((shell.doc.getElementById("wd-body") as FakeElement).hidden).toBe(false);
     expect((shell.doc.getElementById("wd-empty") as FakeElement).hidden).toBe(true);
-    expect((shell.doc.getElementById("wd-split") as FakeElement).hidden).toBe(true);
+    // L14: the preview card shows for the group too (only the settings pane is
+    // widget-only), and its iframe loads the live queue page.
+    expect((shell.doc.getElementById("wd-split") as FakeElement).hidden).toBe(false);
+    expect((shell.doc.getElementById("wd-settings-pane") as FakeElement).hidden).toBe(true);
+    expect((shell.doc.getElementById("wd-split") as FakeElement).classList.contains("is-group")).toBe(
+      true,
+    );
     expect((shell.doc.getElementById("wd-template") as FakeElement).hidden).toBe(true);
     expect((shell.doc.getElementById("wd-test") as FakeElement).hidden).toBe(true);
     expect((shell.doc.getElementById("wd-alert-tests") as FakeElement).hidden).toBe(false);
-    expect((shell.doc.getElementById("wd-preview") as FakeElement).src).toBe("");
+    expect((shell.doc.getElementById("wd-preview") as FakeElement).src).toBe(
+      "http://localhost:8710/alerts?demo=1&t=1700000000000",
+    );
     // Selecting the entry marks its tile like any other list entry.
     const tile = shell.doc.querySelectorAll(".tile").find((t) => t.dataset.id === "alerts-group");
     expect(tile?.getAttribute("aria-current")).toBe("true");
+  });
+
+  it("previews the live queue page in the detail iframe, following the demo/real switch (L14)", async () => {
+    const shell = await bootedShell({ widgets: A11Y_WIDGETS, widgetDetail: a11yDetail });
+    await shell.run<Promise<unknown>>('selectWidget("alerts-group")');
+    await shell.flush();
+
+    const frame = shell.doc.getElementById("wd-preview") as FakeElement;
+    // Demo plumbing reused: the same base URL as the OBS box plus `?demo=1`.
+    expect(frame.src).toBe("http://localhost:8710/alerts?demo=1&t=1700000000000");
+    // Sized from the synthetic detail (the /alerts 480x160 stage) and fit-scaled.
+    expect(frame.style.width).toBe("480px");
+    expect(frame.style.height).toBe("160px");
+    // The settings pane stays hidden: the group has no widget config.
+    expect((shell.doc.getElementById("wd-settings") as FakeElement).children).toHaveLength(0);
+
+    // The Real option reuses the same refresh path: same URL without `demo=1`.
+    const modeGroup = shell.doc.getElementById("wd-preview-mode") as FakeElement;
+    const real = shell.doc.createElement("button");
+    real.dataset.mode = "real";
+    modeGroup.append(real);
+    modeGroup.dispatch("click", { target: real });
+    await shell.flush();
+    expect(shell.run<string>("state.previewMode")).toBe("real");
+    expect(frame.src).toBe("http://localhost:8710/alerts?t=1700000000000");
+
+    // The group has no widget of its own: the preview never seeds a sample event.
+    await shell.tick(1000);
+    expect(shell.simulatedIds).toEqual([]);
   });
 
   it("copies and opens the grouped URL from the detail page", async () => {
