@@ -341,4 +341,4 @@ tests/             vitest suites
 
 ## License
 
-Not set yet. Add one before publishing a public release.
+GPL-3.0 — see [LICENSE](LICENSE).
