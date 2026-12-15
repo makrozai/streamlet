@@ -13,7 +13,7 @@
   ],
   "config": {
     "texts": {
-      "hint": { "label": "Empty-wall hint", "default": "Chat messages will appear here" }
+      "hint": { "label": "Texto cuando está vacío", "default": "Chat messages will appear here" }
     }
   }
 }

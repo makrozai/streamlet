@@ -11,8 +11,8 @@
   ],
   "config": {
     "texts": {
-      "pinBadge": { "label": "Pin badge", "default": "pinned" },
-      "durLabel": { "label": "Pin-duration prefix", "default": "pinned for" }
+      "pinBadge": { "label": "Etiqueta de fijado", "default": "pinned" },
+      "durLabel": { "label": "Prefijo de duración", "default": "pinned for" }
     }
   }
 }

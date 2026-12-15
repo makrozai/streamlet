@@ -5,7 +5,7 @@
   "variables": ["swc:last_follow.name"],
   "config": {
     "texts": {
-      "badgeText": { "label": "Badge text", "default": "ÚLTIMO SEGUIDOR" }
+      "badgeText": { "label": "Etiqueta del badge", "default": "ÚLTIMO SEGUIDOR" }
     }
   }
 }

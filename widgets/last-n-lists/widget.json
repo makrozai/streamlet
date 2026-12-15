@@ -11,11 +11,11 @@
   ],
   "config": {
     "texts": {
-      "followersTitle": { "label": "Followers ledger title", "default": "Followers" },
-      "subsTitle": { "label": "Subs ledger title", "default": "Subs" },
-      "donorsTitle": { "label": "Donors ledger title", "default": "Donors" },
-      "redeemsTitle": { "label": "Redeems ledger title", "default": "Redeems" },
-      "bansTitle": { "label": "Bans ledger title", "default": "Bans" }
+      "followersTitle": { "label": "Título: seguidores", "default": "Followers" },
+      "subsTitle": { "label": "Título: subs", "default": "Subs" },
+      "donorsTitle": { "label": "Título: donadores", "default": "Donors" },
+      "redeemsTitle": { "label": "Título: canjes", "default": "Redeems" },
+      "bansTitle": { "label": "Título: bans", "default": "Bans" }
     }
   }
 }

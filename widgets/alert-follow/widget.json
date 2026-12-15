@@ -14,12 +14,12 @@
   "config": {
     "texts": {
       "followHeadline": {
-        "label": "Follow headline",
-        "default": "New follower"
+        "label": "Título",
+        "default": "Nuevo seguidor"
       },
       "followDetail": {
-        "label": "Follow detail line",
-        "default": "joined the community"
+        "label": "Línea de detalle",
+        "default": "se unió a la comunidad"
       }
     }
   }

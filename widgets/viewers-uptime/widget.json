@@ -11,9 +11,9 @@
   ],
   "config": {
     "texts": {
-      "heroLabel": { "label": "Viewers hero label", "default": "watching now" },
-      "peakLabel": { "label": "Peak stat label", "default": "peak" },
-      "uptimeLabel": { "label": "Uptime stat label", "default": "uptime" }
+      "heroLabel": { "label": "Etiqueta principal", "default": "watching now" },
+      "peakLabel": { "label": "Etiqueta de pico", "default": "peak" },
+      "uptimeLabel": { "label": "Etiqueta de uptime", "default": "uptime" }
     }
   }
 }

@@ -21,13 +21,13 @@
   ],
   "config": {
     "texts": {
-      "redeemKicker": { "label": "Redeem card kicker", "default": "reward redeemed" },
-      "unitKicks": { "label": "Kicks unit label", "default": "Kicks" },
-      "verbPermanent": { "label": "Permanent-ban wording", "default": "permanently banned" },
-      "verbTimeout": { "label": "Timeout wording", "default": "timed out" },
-      "byLabel": { "label": "Moderator prefix", "default": "by" },
-      "untilLabel": { "label": "Expiry prefix", "default": "until" },
-      "modTitle": { "label": "Moderation log title", "default": "moderation log" }
+      "redeemKicker": { "label": "Kicker de canje", "default": "reward redeemed" },
+      "unitKicks": { "label": "Unidad de Kicks", "default": "Kicks" },
+      "verbPermanent": { "label": "Texto de ban permanente", "default": "permanently banned" },
+      "verbTimeout": { "label": "Texto de timeout", "default": "timed out" },
+      "byLabel": { "label": "Prefijo de moderador", "default": "by" },
+      "untilLabel": { "label": "Prefijo de expiración", "default": "until" },
+      "modTitle": { "label": "Título del log", "default": "moderation log" }
     }
   }
 }

@@ -17,11 +17,11 @@
   "config": {
     "texts": {
       "redeemHeadline": {
-        "label": "Redeem headline",
-        "default": "Reward redeemed"
+        "label": "Título",
+        "default": "Recompensa canjeada"
       },
       "unitKicks": {
-        "label": "Kicks unit label",
+        "label": "Unidad de Kicks",
         "default": "Kicks"
       }
     }

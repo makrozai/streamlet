@@ -16,16 +16,16 @@
   "config": {
     "texts": {
       "subHeadline": {
-        "label": "Subscriber headline",
-        "default": "New subscriber"
+        "label": "Título",
+        "default": "Nuevo suscriptor"
       },
       "subMonthsSuffix": {
-        "label": "Months line suffix",
-        "default": "-month subscriber"
+        "label": "Sufijo de meses",
+        "default": "meses"
       },
       "subGiftedPrefix": {
-        "label": "Gifted-by prefix",
-        "default": "gifted by"
+        "label": "Prefijo de regalo",
+        "default": "regalado por"
       }
     }
   }

@@ -15,15 +15,15 @@
   "config": {
     "texts": {
       "hostHeadline": {
-        "label": "Host headline",
-        "default": "Incoming host"
+        "label": "Título",
+        "default": "Host entrante"
       },
       "hostViewersPrefix": {
-        "label": "Host viewers prefix",
-        "default": "brought"
+        "label": "Prefijo de viewers",
+        "default": "trajo"
       },
       "hostViewersSuffix": {
-        "label": "Host viewers suffix",
+        "label": "Sufijo de viewers",
         "default": "viewers"
       }
     }

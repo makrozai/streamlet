@@ -9,7 +9,7 @@
   ],
   "config": {
     "texts": {
-      "badgeText": { "label": "Badge text", "default": "META DE SEGUIDORES" }
+      "badgeText": { "label": "Etiqueta del badge", "default": "META DE SEGUIDORES" }
     },
     "goal": { "target": 100, "mode": "total" }
   }

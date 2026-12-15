@@ -10,8 +10,8 @@
   ],
   "config": {
     "texts": {
-      "badgeText": { "label": "Badge text", "default": "STREAM KICKS GOAL" },
-      "remainingLabel": { "label": "Remaining-line label", "default": "to go" }
+      "badgeText": { "label": "Etiqueta del badge", "default": "STREAM KICKS GOAL" },
+      "remainingLabel": { "label": "Línea de restante", "default": "to go" }
     },
     "goal": { "target": 100, "mode": "total" }
   }

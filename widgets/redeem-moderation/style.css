@@ -599,3 +599,11 @@ time[data-swc-at=""] {
   width: 10px;
   height: 10px;
 }
+
+/* ===== Accessibility: reduced motion neutralizes the looping motion subset
+   (.mk-twinkle); kept last so it wins the cascade over the subset above. ===== */
+@media (prefers-reduced-motion: reduce) {
+  .mk-twinkle {
+    animation: none;
+  }
+}

@@ -17,11 +17,11 @@
   "config": {
     "texts": {
       "donationHeadline": {
-        "label": "Donation headline",
-        "default": "New donation"
+        "label": "Título",
+        "default": "Nueva donación"
       },
       "unitKicks": {
-        "label": "Kicks unit label",
+        "label": "Unidad de Kicks",
         "default": "Kicks"
       }
     }

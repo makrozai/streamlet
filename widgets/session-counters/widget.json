@@ -12,12 +12,12 @@
   ],
   "config": {
     "texts": {
-      "followsLabel": { "label": "Follows counter label", "default": "Follows" },
-      "subsLabel": { "label": "Subs counter label", "default": "Subs" },
-      "kicksLabel": { "label": "Kicks counter label", "default": "Kicks" },
-      "giftsLabel": { "label": "Gifts counter label", "default": "Gifts" },
-      "redeemsLabel": { "label": "Redeems counter label", "default": "Redeems" },
-      "messagesLabel": { "label": "Messages counter label", "default": "Messages" }
+      "followsLabel": { "label": "Etiqueta: follows", "default": "Follows" },
+      "subsLabel": { "label": "Etiqueta: subs", "default": "Subs" },
+      "kicksLabel": { "label": "Etiqueta: kicks", "default": "Kicks" },
+      "giftsLabel": { "label": "Etiqueta: gifts", "default": "Gifts" },
+      "redeemsLabel": { "label": "Etiqueta: canjes", "default": "Redeems" },
+      "messagesLabel": { "label": "Etiqueta: mensajes", "default": "Messages" }
     }
   }
 }

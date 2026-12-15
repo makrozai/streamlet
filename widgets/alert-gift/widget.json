@@ -15,20 +15,20 @@
   "config": {
     "texts": {
       "giftHeadline": {
-        "label": "Gift headline",
-        "default": "Gifted subs"
+        "label": "Título",
+        "default": "Subs regalados"
       },
       "giftCountPrefix": {
-        "label": "Gift count prefix",
-        "default": "gifted"
+        "label": "Prefijo de cantidad",
+        "default": "regaló"
       },
       "giftCountSuffix": {
-        "label": "Gift count suffix",
+        "label": "Sufijo de cantidad",
         "default": "subs"
       },
       "giftGifteesPrefix": {
-        "label": "Giftees prefix",
-        "default": "to"
+        "label": "Prefijo de destinatarios",
+        "default": "a"
       }
     }
   }

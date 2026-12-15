@@ -5,9 +5,9 @@
   "variables": ["swc:poll.title", "swc:poll.options", "swc:poll.remaining"],
   "config": {
     "texts": {
-      "pollBadge": { "label": "Poll badge", "default": "poll" },
-      "votesWord": { "label": "Votes word (plural)", "default": "votes" },
-      "votesWordOne": { "label": "Votes word (singular)", "default": "vote" }
+      "pollBadge": { "label": "Etiqueta de encuesta", "default": "poll" },
+      "votesWord": { "label": "Palabra de votos (plural)", "default": "votes" },
+      "votesWordOne": { "label": "Palabra de votos (singular)", "default": "vote" }
     }
   }
 }

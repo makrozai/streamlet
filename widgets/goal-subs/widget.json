@@ -9,7 +9,7 @@
   ],
   "config": {
     "texts": {
-      "badgeText": { "label": "Badge text", "default": "META DE SUBS" }
+      "badgeText": { "label": "Etiqueta del badge", "default": "META DE SUBS" }
     },
     "goal": { "target": 100, "mode": "total" }
   }

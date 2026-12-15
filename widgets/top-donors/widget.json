@@ -5,10 +5,10 @@
   "variables": ["swc:top.donors_stream", "swc:top.gifters_weekly"],
   "config": {
     "texts": {
-      "donorsTitle": { "label": "Donors board title", "default": "Top donors" },
-      "giftersTitle": { "label": "Gifters board title", "default": "Top gifters" },
-      "whenStream": { "label": "Stream board period", "default": "this stream" },
-      "whenWeek": { "label": "Weekly board period", "default": "this week" }
+      "donorsTitle": { "label": "Título: donadores", "default": "Top donors" },
+      "giftersTitle": { "label": "Título: gifters", "default": "Top gifters" },
+      "whenStream": { "label": "Período: stream", "default": "this stream" },
+      "whenWeek": { "label": "Período: semana", "default": "this week" }
     }
   }
 }
