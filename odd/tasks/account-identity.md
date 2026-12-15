@@ -166,6 +166,21 @@ Kick exists), Kick follower history backfill (no public endpoint).
   label, pill placeholder, 0 errors. **851/851** + typecheck + build + check:entry.
 - **L12 (template root cause):** the "todos desalineados / íconos enormes" screenshot was a design-system bug: `.mk-icon svg, svg.mk-icon { width:100%; height:100% }` overrode the 16/24px token whenever the `<svg>` was the icon itself (top-donors headers, alerts), rendering 412x150 icons. Split the rule (inner SVG 100%, direct `svg.mk-icon` keeps its token size) in the canonical primitives and all 20 packages; cards switched to the pill radius (`--mk-radius-md` 12px). Regenerated the embedded design system. Verified top-donors icons at 16x16. **851/851** + typecheck + build + check:entry + packaged smoke (SWC_PORT, fresh APPDATA). Installer 18:22.
 - **L13 (clean preview + missing glass):** `top-donors` regained its card surfaces (`featured mk-glass-3`, boards `mk-glass-2`); verified glass backgrounds, 12px radius and 16px icons with 11 demo rows. The preview stage now defaults to a **clean dark canvas** with a persisted **Fondo: Oscuro/Damero/Claro** toggle (the checkerboard was the app's canvas, not widget CSS). Documented that widgets run in an isolated iframe document; the shared `mk-*` tokens are a shared source, and the next step is a widget-only design layer. **851/851** + typecheck + build + check:entry + packaged smoke.
+- **L14 (T5 docs):** README now documents the account-identity feature against
+  the code: the shared data root (`<appData>/stream-widgets-connector`), the
+  one-time legacy migration (WAL sidecars, `tokens.json`, `designs/`, backup
+  `swc.db.bak-<timestamp>` when a DB is replaced, fresh installs untouched) and
+  the single-instance lock (`--smoke` exempt) from `electron/user-data.ts` +
+  `electron/main.ts`; a new **Account and identity** section covers the login
+  gate, channel derived from the linked account (manual form gone), disconnect
+  returning to the gate, the topbar identity/pill (`sirviendo :port`) and the
+  drawn window controls (`swc:window*`, maximize glyph swap); a **Canales**
+  subsection covers the first-run checklist, the account card and the capture
+  panel. Also corrected the top bullet that implied the shell worked without a
+  login. Installer rebuild is out of scope for this pass (no code changed since
+  the last build). Files touched: `README.md`,
+  `odd/tasks/account-identity.md` (this log). T5 is documentation only, so the
+  test-first policy does not apply; verification is `npm test` (866 tests).
 
 
 

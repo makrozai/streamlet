@@ -1,12 +1,13 @@
 # Import guide: build your own widget design
 
-This guide is the end-user path for S6: **import a design of your own, place
-the app's variables, compile, and paste one URL into OBS.** You do not need to
-know the app's internals — only the token syntax and the small manifest.
+This guide is the end-user path: **replace a widget's template with a design of
+your own, place the app's variables, save, and paste one URL into OBS.** You do
+not need to know the app's internals — only the token syntax and (optionally)
+the small manifest.
 
-If you just want a working widget, open the app, pick a built-in design and
-skip to [Compile and preview](#7-compile-and-preview). The built-in pack
-already follows everything below.
+If you just want a working widget, open the app, pick a built-in widget in
+**Diseñador** and skip to [Save, preview and OBS](#8-save-preview-and-obs). The
+built-in pack already follows everything below.
 
 ## 1. What a design is
 
@@ -14,43 +15,99 @@ A design is a **folder**:
 
 ```
 my-widget/
-├── widget.json     # required: type + size (our manifest)
 ├── index.html      # required: your markup
 ├── style.css       # optional
-└── widget.js       # optional
+├── widget.js       # optional
+└── widget.json     # optional: advanced overrides only
 ```
 
-Plain HTML/CSS/JS only — no framework required, no build step. The app
-compiles the folder into one self-contained document served to OBS.
+Plain HTML/CSS/JS only — no framework required, no build step. The app compiles
+the folder into one self-contained document served to OBS.
 
-## 2. The five-step import flow
+- **No `widget.json` is required.** The type comes from the widget you selected
+  in the Designer, the size is measured from your design, and the editable text
+  slots come from your `data-mk-text` marks.
+- Everything is compiled for a **fixed, app-owned widget id** (for example the
+  *Último seguidor* widget is always `/w/last-follower`). You cannot change the
+  id; see the fixed-id table in the [README](../README.md#widgets).
+- An uploaded design is persisted as an override under
+  `%APPDATA%\stream-widgets-connector\designs\<id>\` and survives config saves
+  and app restarts. **Volver al incluido** deletes it and recompiles the
+  built-in design.
 
-1. **Widget type** — choose the type (e.g. *Pill: last follower*). This is
-   what tells the app which variables it should suggest. Pick **Custom** for
-   free selection across the whole catalog.
-2. **Variables to insert** — the app lists the required `{{swc:…}}` tokens
-   with guidance on where each one goes.
-3. **Design** — drop your tokens into your HTML/CSS/JS, then **Import design
-   folder…** (or **Pick a built-in…** to start from an existing package). The
-   **Apply the MakroZai design system** switch defaults to on; leave it on
-   unless your design ships its own complete CSS.
-4. **Compile and preview** — give the widget an **id** (letters, digits and
-   dashes), pick the **channel**, and click **Compile and preview**. Errors
-   are shown inline; a green lamp means the preview is live.
-5. **Widget configuration** (optional) — set the goal target/counting mode and
-   edit each text slot for this instance. Saved in the app and recompiled
-   live at the same URL.
+## 2. The import flow (Diseñador)
 
-## 3. The manifest: `widget.json`
+The Designer is widget-first; there is no manual "Compile" step:
+
+1. **Pick the widget** whose data your design will show. Expand a group and
+   click a tile. Built-in widgets are already compiled under their fixed id, so
+   the OBS URL and the live preview exist as soon as you select one.
+2. **Replace the template** — in *Template*, click
+   **Reemplazar template (carpeta)…** and choose your folder. The app validates
+   the folder, measures the design and compiles it with the selected widget's
+   type and your saved config. Failures are listed inline in the callout and
+   **nothing is persisted** (see [validation errors](#3-validation-errors)).
+3. **Adjust it** — in *Ajustes del widget*, edit the text slots (`data-mk-text`),
+   the goal (`Objetivo` + `Modo de conteo`, for designs that bind
+   `swc:goal.*`) and the display options. **Guardar y recompilar** appears only
+   after you change something (Ctrl+S also saves); it writes
+   `widget.<id>.config` and recompiles live at the same URL.
+4. **Read the in-app docs** — the **Documentación** button opens the per-widget
+   docs for the selected widget: which files to upload, its required tokens, an
+   example `index.html` and how binding works.
+5. **Go back to the built-in** — **Volver al incluido** removes your override
+   and recompiles the package that shipped with the app.
+
+## 3. Validation errors
+
+Validation is done by the compiler manifest parser and the token compiler. The
+Designer shows the reported issues under the heading *No se pudo aplicar el
+cambio.* and does not save a rejected template.
+
+Folder issues (before parsing):
+
+| Reported message | Cause |
+|---|---|
+| `no index.html in the design folder` | The folder you picked has no `index.html`. |
+| `The folder has no index.html.` | The upload had no usable `index.html` content. |
+| `The design needs an index.html — the folder picker only counts with one.` | Compiling an empty design. |
+
+Manifest issues (only when your folder ships `widget.json`):
+
+| Code | Cause / reported message |
+|---|---|
+| `invalid_json` | `manifest is not valid JSON: <detail>` — the file does not parse. |
+| `invalid_shape` | Wrong field types: `manifest must be a JSON object`, `manifest "type" must be a non-empty string`, `manifest "variables" must be an array of catalog variable ids`, `manifest "variables" entries must be non-empty strings`, `manifest "designSystem" must be true or false`. |
+| `unknown_type` | `unknown widget type: "<type>"` — not one of the app's types. |
+| `invalid_size` | `manifest "size" must be { width, height } with positive integers`. |
+| `unknown_variable` | `manifest declares a variable outside the catalog: "<id>"`. |
+| `invalid_config` | Malformed `config.goal` or `config.texts`, e.g. `manifest "config.goal.target" must be a positive number`, `manifest "config.goal.mode" must be "total" or "session"`, `manifest "config.texts.<slot>.label" must be a non-empty string`. |
+
+Token/compile issues:
+
+| Code | Cause / reported message |
+|---|---|
+| `unknown_token` | `Unknown swc: token "<token>"` — a `{{swc:…}}` token is outside the catalog, the `[N]` index is malformed, or a `.field` accessor is not a valid entry field. |
+| `unknown_event` | `Unknown data-swc-anim event "<event>"` — the event is not an `swc:on.*` hook. |
+| `unknown_variable` | `Unknown swc: variable in resolution config: "<id>"` — an internal resolution id outside the catalog. |
+
+A rejected upload leaves the previous template and its compiled widget
+untouched; only a design that compiles cleanly is written to
+`designs/<id>/`.
+
+## 4. Optional `widget.json`
+
+Only ship a `widget.json` when you need to override defaults. It must parse on
+its own, so at least `type` and `size` are required **when the file exists**:
 
 ```json
 {
   "type": "pill-last-follower",
-  "size": { "width": 189, "height": 50 },
+  "size": { "width": 213, "height": 74 },
   "variables": ["swc:last_follow.name", "swc:last_follow.avatar"],
   "config": {
     "texts": {
-      "badgeText": { "label": "Badge label", "default": "LAST FOLLOWER" }
+      "badgeText": { "label": "Badge label", "default": "ÚLTIMO SEGUIDOR" }
     }
   }
 }
@@ -58,25 +115,32 @@ compiles the folder into one self-contained document served to OBS.
 
 | Field | Required | Meaning |
 |-------|----------|---------|
-| `type` | yes | One of the app's widget types: `pill-last-follower`, `pill-last-subscriber`, `pill-last-donor`, `goal-followers`, `goal-stream-kicks`, `alert-box`, `last-n-lists`, `top-donors`, `session-counters`, `viewers-uptime`, `chat-overlay`, `poll-overlay`, `pin-banner`, `redeem-moderation`, `custom`. |
-| `size` | yes | `{ width, height }` positive integers, in OBS pixels. Used for the preview and the OBS source size. |
-| `variables` | no | Catalog ids your design declares (validated against the catalog). Informational — a design may bind any catalog token, not only the declared ones. |
-| `config.goal` | no | Default goal config for a goal-carrying design: `{ "target": 100, "mode": "total" \| "session" }`. |
-| `config.texts` | no | Overridable text slots: `slotKey → { "label", "default" }`. See [text slots](#5-overridable-text-slots). |
-| `designSystem` | no | `true` (default) injects the MakroZai layer; `false` opts out. See [the design system](#6-the-makrozai-design-system). |
+| `type` | yes (in the file) | Validated as one of the app's types, then **forced to the selected widget's type** — the widget you selected owns the type. |
+| `size` | yes (in the file) | `{ width, height }` positive integers, in OBS pixels. When present it replaces the measured size. |
+| `variables` | no | Catalog ids your design declares (validated against the catalog). Informational — a design may bind any catalog token, and the compiler validates tokens against the catalog, never against the type. |
+| `config.goal` | no | `{ "target": 100, "mode": "total" \| "session" }` — validated. The goal the app actually uses comes from the Designer's per-widget settings (`widget.<id>.config.goal`). |
+| `config.texts` | no | Overridable text slots: `slotKey → { "label", "default" }`. See [text slots](#6-overridable-text-slots). |
+| `designSystem` | no | `true` (default) injects the MakroZai layer; `false` opts out. See [the design system](#7-the-makrozai-design-system). |
 
-Validation errors are typed and shown inline:
+Without `widget.json` the app synthesizes one from the selected widget's type,
+the measured size and (if measured) the built-in size as fallback.
 
-| Code | Cause |
-|------|-------|
-| `invalid_json` | The file is not valid JSON. |
-| `invalid_shape` | Wrong field types (including a non-boolean `designSystem`). |
-| `unknown_type` | `type` is not one of the types above. |
-| `invalid_size` | `width`/`height` missing or not positive integers. |
-| `unknown_variable` | A declared id is outside the `swc:` catalog. |
-| `invalid_config` | Malformed `config.goal` or `config.texts`. |
+### How the size is measured
 
-## 4. Binding tokens: `{{swc:…}}`
+The design is loaded into a sandboxed same-origin iframe (no scripts) and the
+union of the body's visible top-level boxes is measured; if they are empty the
+body's own box is used. Set the CSS custom properties `--widget-width` /
+`--widget-height` on `:root` to force a size for designs that rely on fixed
+positioning:
+
+```css
+:root { --widget-width: 260px; --widget-height: 56px; }
+```
+
+If measurement fails, the built-in widget's size is used. The size is shown
+read-only as *Tamaño detectado*; there is no editable size field.
+
+## 5. Binding tokens: `{{swc:…}}`
 
 Place a token wherever its value should appear. Tokens work in **HTML text and
 attributes**, in **CSS**, and in **`widget.js` strings**.
@@ -102,102 +166,153 @@ attributes**, in **CSS**, and in **`widget.js` strings**.
 ```
 
 ```js
-// window.swc is injected by the app; on() returns an unsubscribe function
+// window.swc is injected by the app: init(), on() and destroy().
+// on() returns an unsubscribe function.
 const off = window.swc.on("donation", (payload) => {
   console.log(payload["swc:last_donor.amount"]);
 });
 ```
 
-- Tokens are validated against the catalog at compile time; raw `{{swc:…}}`
-  text never renders visibly — the runtime bridge resolves it from live data
-  and the last-known state.
+- Tokens are validated against the catalog at compile time. An out-of-catalog
+  token fails the compile with `unknown_token`; raw `{{swc:…}}` text never
+  paints visibly — the runtime bridge renders a placeholder at load and resolves
+  live values from the SSE stream and its snapshot.
 
 The full catalog lives in [`src/catalog/variables.ts`](../src/catalog/variables.ts);
-the app also lists it per type in the **Variables to insert** step.
+the app also lists the widget's required tokens in its **Documentación** modal.
 
-## 5. Overridable text slots
+### Display options in `widget.js`
 
-Mark any text node with `data-mk-text="<slotKey>"` and declare a default in
-`config.texts`:
+Saved per-widget display options are injected into the compiled document as
+`<script type="application/json" id="swc-config">…</script>` when the widget
+has any options set (the built-in chat, alert and pill scripts read it). Your
+own `widget.js` can read the same block:
+
+```js
+const config = document.getElementById("swc-config");
+const options = config ? JSON.parse(config.textContent) : {};
+```
+
+## 6. Overridable text slots
+
+Mark any text node with `data-mk-text="<slotKey>"`:
 
 ```html
-<span class="mk-badge" data-mk-text="badgeText">LAST FOLLOWER</span>
+<span class="mk-badge" data-mk-text="badgeText">ÚLTIMO SEGUIDOR</span>
 ```
+
+The Designer lists every `data-mk-text` mark as an editable field. A manifest
+declaration is optional; when present it supplies a nicer label and a default:
 
 ```json
 "config": {
   "texts": {
-    "badgeText": { "label": "Badge label", "default": "LAST FOLLOWER" }
+    "badgeText": { "label": "Badge label", "default": "ÚLTIMO SEGUIDOR" }
   }
 }
 ```
 
-At compile/serve time each slot resolves to: the **instance value** (set in
-the widget configuration panel) → the **manifest default** → the element's
-current text. Slots are static text; JS should not write into them at runtime.
+At compile time each slot resolves to: the **instance value** (set in *Ajustes
+del widget*) → the **manifest default** → the element's current text. Slot
+values are inserted as inert text (markup is escaped and `{` is entity-encoded,
+so an override can never introduce a token). Slots are static text; JS should
+not write into them at runtime.
 
-## 6. The MakroZai design system
+## 7. The MakroZai design system
 
 Applied **by default**: the compiler injects the token layer (`--mk-*`),
 glass primitives (`mk-glass`, `mk-badge`, `mk-pill`, `mk-row`, …), motion
 classes and the icon sprite before your own `style.css`, so you can override
 any token. Both markup and CSS may use it immediately.
 
-- Opt out with `"designSystem": false` when your design already ships a
-  complete, self-contained stylesheet.
+- Opt out with `"designSystem": false` in `widget.json` when your design
+  already ships a complete, self-contained stylesheet. The built-in packages
+  declare that opt-out because they inline the system themselves.
 - The token/primitives/motion/icon reference is the manual:
   [`docs/design-system.md`](design-system.md).
 
-## 7. Compile and preview
+## 8. Save, preview and OBS
 
-- **Widget id** becomes the OBS URL path: `http://localhost:8710/w/<id>`. Keep
-  it the same when you swap a design and the OBS source keeps working.
-- **Channel** binds the widget to exactly one channel's data.
-- The **preview** updates live without reloading; the app copies the OBS URL
-  for you.
-- Re-importing a different folder with the same type and id swaps the visual
-  with no other app change.
+- **Widget id and URL** are fixed: `http://localhost:8710/w/<id>` (for example
+  `/w/last-follower`, `/w/goal-subs`, `/w/chat`). Replacing a template or
+  saving a config **keeps the same URL**, so the OBS source keeps working.
+- **Preview** — the detail view shows the compiled widget in an iframe at its
+  native size, scaled to fit (`Ajustar` / `100%`) with a `Fondo` toggle and an
+  `Ejemplo` / `Real` data switch. `Ejemplo` uses `?demo=1` (the reserved demo
+  channel with seeded sample data); `Real` uses the widget's channel.
+  Event widgets also have **Probar widget**, which publishes a sample event.
+- **Demo URL** — add `?demo=1` to any widget URL to preview it with sample data
+  in a browser tab. `/alerts?demo=1` does the same for the grouped alert page;
+  `/alerts?channel=<id>` binds the group to a specific channel id.
+- **Channel preview data** — the preview is auto-seeded with sample data so it
+  has content immediately, without firing a phantom event on a live overlay.
+- **Caching** — widget documents and `/bridge.js` are served with
+  `Cache-Control: no-store, no-cache, must-revalidate` + `Pragma: no-cache`, so
+  a saved/recompiled widget is picked up by a browser tab or OBS source on the
+  next load instead of a stale cached copy. The **Abrir** button also appends a
+  cache-buster query; the copied OBS URL stays clean.
 
-## 8. Add it to OBS
+### Add it to OBS
 
 1. Copy the widget URL (`http://localhost:8710/w/<id>`).
 2. In OBS: **Sources → + → Browser**.
-3. Paste the URL, set width/height to the design's `size`.
+3. Paste the URL and set width/height to the design's *Tamaño detectado*
+   (the widget's measured or declared size).
 4. Enable a transparent background (the widgets render on transparency), and
    optionally **Shutdown source when not visible**.
 
 Widgets keep working with the app running; totals resync when the app starts
 and the last-known state renders instantly on reload.
 
-## 9. Troubleshooting
+With **no channel connected**, a widget URL is bound to the demo channel and
+shows sample data (the Designer's hero hint says so). With a channel connected
+it shows the real channel's **last captured event of each type** (not
+session-scoped). Kick exposes no follower-history API, so a pill shows
+`Sin datos` (the `emptyText` option) until a matching event has been captured.
 
-- **`unknown_variable` on compile** — a declared `variables` entry is not in
-  the catalog. Check the exact `swc:` id in the app's variable list.
-- **A token shows as literal text** — it is outside the catalog (typo) or was
-  escaped; the compiler leaves unknown tokens untouched. Re-check the id.
-- **`unknown_type`** — the `type` string must match one of the ids in the
-  table above.
-- **Blank preview after import** — read the inline issues list; a design that
-  binds no tokens still compiles but has nothing dynamic to show.
-- **OBS shows the old design** — recompile in the app (the URL stays the
-  same); refresh the Browser Source in OBS if needed.
+## 9. Per-widget docs in the app
 
-## 10. Minimal complete example
+The **Documentación** button in the Designer opens a modal generated for the
+selected widget. It shows:
 
-`widget.json`
+- the widget's description and what to upload for it;
+- the uploadable files (`index.html` required; `style.css` and `widget.js`
+  optional) and a note that `widget.json` is unnecessary because the type comes
+  from the widget, the size is measured (or forced with `--widget-width` /
+  `--widget-height`) and texts are detected with `data-mk-text`;
+- the widget's required tokens to place in your markup;
+- an example `index.html` that binds the first token;
+- how binding works (tokens resolve live; `data-mk-text` for editable copy).
 
-```json
-{
-  "type": "pill-last-donor",
-  "size": { "width": 260, "height": 56 },
-  "variables": ["swc:last_donor.name", "swc:last_donor.amount"],
-  "config": {
-    "texts": {
-      "badgeText": { "label": "Badge label", "default": "LAST DONOR" }
-    }
-  }
-}
-```
+## 10. Troubleshooting
+
+- **`unknown_token` on upload** — a `{{swc:…}}` token is outside the catalog,
+  its `[N]` index is malformed, or a `.field` accessor is not a valid entry
+  field. Check the exact `swc:` id in the app's token list / variable catalog.
+- **`unknown_event` on upload** — a `data-swc-anim="…"` value is not one of the
+  `swc:on.*` hooks (follow, sub, gift, donation, redeem, host, pin, poll, chat,
+  stream_live, stream_offline, milestone, keyword).
+- **`no index.html in the design folder`** — pick the folder that directly
+  contains `index.html` (not its parent).
+- **`invalid_shape` / `invalid_json` / `invalid_size` / `unknown_type`** — the
+  `widget.json` you shipped is malformed; see [validation errors](#3-validation-errors).
+  Delete the file if you only want the defaults.
+- **Preview looks empty** — a widget with no bound tokens still compiles but
+  has nothing dynamic to show. Switch the preview to `Ejemplo` (or open
+  `?demo=1`) to confirm the design renders; pills/counters stay at `Sin datos`
+  on a channel that has not captured that event yet.
+- **Preview looks clipped** — set `--widget-width` / `--widget-height` on
+  `:root` in your `style.css` to the exact size your design needs.
+- **OBS shows the old design** — the upload recompiles live at the same URL and
+  widget documents are `no-store`, so a reload of the Browser Source picks it
+  up; use **Volver al incluido** to return to the built-in package.
+- **Nothing saved after an error** — a rejected upload is never persisted; fix
+  the reported issue and upload again.
+
+## 11. Minimal complete example
+
+No `widget.json` needed: upload this folder to the **Último donador (Kicks)**
+widget (fixed id `last-donor`).
 
 `index.html`
 
@@ -207,7 +322,7 @@ and the last-known state renders instantly on reload.
 <head><meta charset="utf-8" /><link rel="stylesheet" href="style.css" /></head>
 <body>
   <div class="mk-pill">
-    <span class="mk-badge mk-badge-cream mk-badge-overhang" data-mk-text="badgeText">LAST DONOR</span>
+    <span class="mk-badge mk-badge-cream mk-badge-overhang" data-mk-text="badgeText">ÚLTIMO DONADOR</span>
     <span class="mk-pill-icon"><svg class="mk-icon"><use href="#mk-i-star"/></svg></span>
     <span class="mk-pill-text">{{swc:last_donor.name}}</span>
   </div>
@@ -222,4 +337,6 @@ and the last-known state renders instantly on reload.
 .mk-pill-text { font-weight: var(--mk-weight-bold); }
 ```
 
-Compile it, paste `http://localhost:8710/w/my-donor-pill` into OBS, done.
+Upload it in the Designer, save if you changed the badge text, and paste
+`http://localhost:8710/w/last-donor` into OBS. Add `?demo=1` to preview it with
+sample data in a browser tab.
