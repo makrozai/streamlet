@@ -3,6 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- S37: file:// shell policy. 'self'/file: keep the local stylesheet, fonts,
+       logo and scripts loading; 'unsafe-inline' covers the static style
+       attributes; the preview iframes reach the loopback widget server on any
+       port (default 8710, SWC_PORT overrides); avatars come from Kick's CDN.
+       No 'unsafe-eval' and no remote script sources. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: https://files.kick.com; font-src 'self' file: data:; frame-src http://localhost:*; connect-src 'self' http://localhost:*; object-src 'none'; base-uri 'self'" />
   <title>Streamlet</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -70,52 +76,60 @@
         </section>
         <button class="btn btn-sm onboarding-show" id="onboarding-show" type="button" hidden>Mostrar guía de inicio</button>
 
-        <h2>Canales conectados</h2>
-        <ul class="list" id="channel-list"></ul>
-        <div class="empty" id="channel-empty">Sin canal conectado. <button class="btn btn-sm" id="empty-reconnect" type="button">Reconectar cuenta</button></div>
+        <div class="channels-grid">
+          <div class="channels-col">
+            <h2>Canales conectados</h2>
+            <ul class="list" id="channel-list"></ul>
+            <div class="empty" id="channel-empty">Sin canal conectado. <button class="btn btn-sm" id="empty-reconnect" type="button">Reconectar cuenta</button></div>
 
-        <h2>Captura en vivo</h2>
-        <div class="panel capture-card" id="capture-card">
-          <div class="capture-head">
-            <span class="lamp" id="capture-lamp" data-state="idle" aria-hidden="true"></span>
-            <span class="capture-socket" id="capture-socket">Sin canal</span>
-            <span class="hint" id="capture-updated"></span>
-          </div>
-          <div class="capture-groups" id="capture-groups"></div>
-          <div class="capture-section">
-            <div class="capture-sub">Últimos eventos</div>
-            <ul class="capture-events" id="capture-events"></ul>
-            <div class="empty" id="capture-empty">Todavía no se capturó ningún evento en este canal.</div>
-          </div>
-          <div class="capture-error" id="capture-error" hidden></div>
-        </div>
-
-        <h2>Cuenta</h2>
-        <div class="panel account-card" id="account-card">
-          <div class="account-main">
-            <span class="identity-avatar account-avatar" id="account-avatar">
-              <span id="account-initials">—</span>
-              <img id="account-avatar-img" alt="" hidden />
-            </span>
-            <div class="account-copy">
-              <div class="account-name" id="account-name">Sin cuenta vinculada</div>
-              <div class="account-meta" id="account-meta">Los datos públicos del canal ya funcionan sin login.</div>
+            <h2>Cuenta</h2>
+            <div class="panel account-card" id="account-card">
+              <div class="account-main">
+                <span class="identity-avatar account-avatar" id="account-avatar">
+                  <span id="account-initials">—</span>
+                  <img id="account-avatar-img" alt="" hidden />
+                </span>
+                <div class="account-copy">
+                  <div class="account-name" id="account-name">Sin cuenta vinculada</div>
+                  <div class="account-meta" id="account-meta">Conectá tu cuenta de Kick para leer tu canal.</div>
+                </div>
+              </div>
+              <div class="account-actions">
+                <span class="platform-badge" id="account-platform" title="Kick" aria-label="Kick" hidden></span>
+                <span class="live-pill" id="account-live" data-live="offline" hidden>offline</span>
+                <button class="btn" id="account-btn" type="button" disabled>Conectar cuenta</button>
+                <button class="btn" id="account-reconnect" type="button" hidden>Reconectar</button>
+                <button class="btn" id="account-disconnect" type="button" hidden>Desconectar</button>
+              </div>
+              <p class="hint" id="account-token" hidden></p>
+              <p class="hint" id="account-hint">Requiere las credenciales de la app de Kick.</p>
             </div>
           </div>
-          <div class="account-actions">
-            <span class="platform-badge" id="account-platform" title="Kick" aria-label="Kick" hidden></span>
-            <span class="live-pill" id="account-live" data-live="offline" hidden>offline</span>
-            <button class="btn" id="account-btn" type="button" disabled>Conectar cuenta</button>
-            <button class="btn" id="account-reconnect" type="button" hidden>Reconectar</button>
-            <button class="btn" id="account-disconnect" type="button" hidden>Desconectar</button>
+
+          <div class="channels-col">
+            <h2>Captura en vivo</h2>
+            <div class="panel capture-card" id="capture-card">
+              <div class="capture-head">
+                <span class="lamp" id="capture-lamp" data-state="idle" aria-hidden="true"></span>
+                <span class="capture-socket" id="capture-socket">Sin canal</span>
+                <span class="hint" id="capture-updated"></span>
+              </div>
+              <div class="capture-groups" id="capture-groups"></div>
+              <div class="empty" id="capture-groups-empty" hidden>Todavía no llegaron contadores en vivo.</div>
+              <div class="capture-section">
+                <div class="capture-sub">Últimos eventos</div>
+                <ul class="capture-events" id="capture-events"></ul>
+                <div class="empty" id="capture-empty">Todavía no se capturó ningún evento en este canal.</div>
+              </div>
+              <div class="capture-error" id="capture-error" hidden><span id="capture-error-text"></span> <button class="btn btn-sm" id="capture-retry" type="button">Reintentar</button></div>
+            </div>
           </div>
-          <p class="hint" id="account-token" hidden></p>
-          <p class="hint" id="account-hint">Requiere las credenciales de la app de Kick. Los datos públicos del canal ya funcionan sin login.</p>
         </div>
       </section>
 
       <!-- Diseñador -->
       <section class="screen" id="screen-designer" hidden>
+        <h1 class="sr-only">Diseñador</h1>
         <div class="designer">
           <aside class="widget-list">
             <div class="wl-head"><h2>Widgets</h2><span class="count" id="widget-count">0</span></div>
@@ -123,17 +137,6 @@
               <input id="widget-search" type="search" placeholder="Buscar widget…" autocomplete="off" aria-label="Buscar widget" />
             </div>
             <div class="widget-groups" id="widget-groups"></div>
-
-            <section class="wl-alerts" id="alerts-group-section">
-              <h3>Alertas</h3>
-              <p class="hint">Un solo enlace para las seis alertas, en cola.</p>
-              <div class="url-row">
-                <code id="alerts-group-url"></code>
-                <button class="btn-primary" id="alerts-group-copy" type="button">Copiar</button>
-              </div>
-              <div class="actions" id="alerts-group-buttons"></div>
-              <p class="hint">En OBS usá este enlace. Para probarlo en el navegador agregá <code>?demo=1</code>.</p>
-            </section>
 
             <div class="empty" id="widget-no-results" hidden>No hay widgets que coincidan.</div>
           </aside>
@@ -143,10 +146,10 @@
 
             <div id="wd-body" hidden>
               <div class="wd-head">
-                <div><h1 id="wd-title"></h1><p id="wd-desc"></p></div>
+                <div><h2 id="wd-title"></h2><p id="wd-desc"></p></div>
                 <div class="chips">
                   <span class="chip mono" id="wd-id"></span>
-                  <span class="chip ready"><span class="lamp" data-state="live"></span> listo</span>
+                  <span class="chip ready" id="wd-ready"><span class="lamp" id="wd-ready-lamp" data-state="idle" aria-hidden="true"></span> <span id="wd-ready-text">—</span></span>
                 </div>
               </div>
 
@@ -154,29 +157,37 @@
                 <div class="hero-label">URL para OBS (Browser Source)</div>
                 <div class="url-row">
                   <code id="wd-url"></code>
-                  <button class="btn-primary" id="wd-copy" type="button">Copiar</button>
+                  <button class="btn-primary" id="wd-copy" type="button" title="Copiar la URL (Ctrl+Shift+C)">Copiar</button>
                 </div>
-                <div class="hint">Pegá esto en OBS → Fuentes → Navegador. Tamaño detectado: <b id="wd-size"></b>. La URL muestra los datos reales del canal; la vista previa usa datos de ejemplo.</div>
+                <div class="hint">Pegá esto en OBS → Fuentes → Navegador. Tamaño detectado: <b id="wd-size"></b>. <span id="wd-preview-note">La URL muestra los datos reales del canal; la vista previa usa datos de ejemplo.</span></div>
                 <div class="hint" id="wd-channel-hint"></div>
                 <div class="actions">
                   <button class="btn" id="wd-open" type="button">Abrir</button>
-                  <button class="btn" id="wd-demo" type="button">Abrir en prueba</button>
-                  <button class="btn" id="wd-test" type="button">Probar widget</button>
+                  <button class="btn" id="wd-demo" type="button">Abrir con datos de ejemplo</button>
+                  <button class="btn" id="wd-test" type="button">Lanzar alerta de prueba</button>
                 </div>
+                <div class="wd-alert-tests" id="wd-alert-tests" hidden></div>
               </div>
 
-              <div class="split">
+              <div class="split" id="wd-split">
                 <div class="preview-card">
                   <div class="block-head">
                     <h2>Vista previa</h2>
                     <span class="chip mono" id="wd-preview-size"></span>
                     <div class="preview-tools">
                       <div class="seg" id="wd-preview-mode" role="group" aria-label="Datos de la vista previa">
-                        <button type="button" data-mode="demo" class="is-active">Ejemplo</button>
-                        <button type="button" data-mode="real">Real</button>
+                        <button type="button" data-mode="demo" class="is-active" aria-pressed="true">Datos de ejemplo</button>
+                        <button type="button" data-mode="real" aria-pressed="false">Real</button>
                       </div>
-                      <button class="btn btn-sm" id="wd-preview-bg" type="button">Fondo: Oscuro</button>
-                      <button class="btn btn-sm" id="wd-preview-fit" type="button" aria-pressed="true">Ajustar</button>
+                      <div class="seg seg-swatches" id="wd-preview-bg" role="group" aria-label="Fondo de la vista previa">
+                        <button type="button" data-bg="dark" class="is-active" aria-pressed="true" title="Fondo oscuro"><span class="swatch swatch-dark" aria-hidden="true"></span>Oscuro</button>
+                        <button type="button" data-bg="checker" aria-pressed="false" title="Fondo damero"><span class="swatch swatch-checker" aria-hidden="true"></span>Damero</button>
+                        <button type="button" data-bg="light" aria-pressed="false" title="Fondo claro"><span class="swatch swatch-light" aria-hidden="true"></span>Claro</button>
+                      </div>
+                      <div class="seg" id="wd-preview-fit" role="group" aria-label="Tamaño de la vista previa">
+                        <button type="button" data-fit="fit" class="is-active" aria-pressed="true">Ajustar</button>
+                        <button type="button" data-fit="native" aria-pressed="false">100%</button>
+                      </div>
                     </div>
                   </div>
                   <div class="stage"><div class="stage-loading" id="wd-preview-loading"><span class="spinner" aria-hidden="true"></span><span>Cargando vista previa…</span></div><div class="frame-wrap" id="wd-frame"><iframe id="wd-preview" title="Vista previa del widget" scrolling="no"></iframe></div></div>
@@ -185,11 +196,12 @@
                 <div class="settings">
                   <div class="block-head"><h2>Ajustes del widget</h2><span class="hint">del diseño</span></div>
                   <div class="form" id="wd-settings"></div>
-                  <div class="actions"><button class="btn-primary" id="wd-save" type="button" hidden>Guardar y recompilar</button></div>
+                  <div class="actions"><button class="btn-primary" id="wd-save" type="button" hidden title="Guardar los cambios (Ctrl+S)">Guardar · se actualiza en OBS</button></div>
+                  <p class="hint" id="wd-save-hint" hidden></p>
                 </div>
               </div>
 
-              <div class="section">
+              <div class="section" id="wd-template">
                 <div class="block-head"><h2>Template</h2><span class="hint">reemplazá el visual, conservá los datos</span></div>
                 <div class="src">Origen actual: <b id="wd-source"></b></div>
                 <div class="actions">
@@ -207,6 +219,7 @@
 
       <!-- Ajustes -->
       <section class="screen" id="screen-settings" hidden>
+        <div class="settings-page">
         <h1>Ajustes</h1>
         <p class="lead">Reglas del chat que valen para todos los widgets. Las metas son por widget: se ajustan dentro de cada widget de meta.</p>
 
@@ -232,7 +245,8 @@
         </details>
 
         <div class="actions"><button class="btn-primary" id="save-settings-btn" type="button">Guardar ajustes</button></div>
-        <div class="ok-line" id="settings-ok" hidden><span class="lamp" data-state="live" aria-hidden="true"></span><span>Guardado.</span></div>
+        <div class="ok-line" id="settings-ok" role="status" aria-live="polite" hidden><span class="lamp" data-state="live" aria-hidden="true"></span><span>Guardado.</span></div>
+        </div>
       </section>
     </main>
   </div>
@@ -241,14 +255,14 @@
   <div class="modal" id="docs-modal" hidden>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="docs-title">
       <div class="sheet-top">
-        <h3 id="docs-title">Documentación</h3>
+        <h2 id="docs-title">Documentación</h2>
         <button class="icon-btn" id="docs-close" type="button" aria-label="Cerrar">×</button>
       </div>
       <div id="docs-body"></div>
     </div>
   </div>
 
-  <div class="toast" id="toast" hidden><span id="toast-text"></span></div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toast-text"></span></div>
 
   <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
     <symbol id="ic-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/></symbol>
@@ -287,7 +301,7 @@
 
   <div class="modal-backdrop" id="confirm-modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
-      <h3 id="confirm-title"></h3>
+      <h2 id="confirm-title"></h2>
       <p id="confirm-message"></p>
       <div class="modal-actions">
         <button class="btn" id="confirm-cancel" type="button">Cancelar</button>

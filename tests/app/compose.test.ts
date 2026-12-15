@@ -267,6 +267,26 @@ describe("app composition", () => {
     probe.close();
   });
 
+  it("projects the chat text into the capture panel's recent events (S25)", async () => {
+    const { app, transport } = harness();
+    await app.start();
+    transport.emit("ChatMessageEvent", chatMessageEvent);
+    transport.emit("FollowEvent", followEvent);
+
+    const capture = app.captureState();
+    const chat = capture.recent.find((event) => event.type === "chat");
+    const follow = capture.recent.find((event) => event.type === "follow");
+    // The panel shows a snippet, so the chat text rides along as `message`.
+    expect(chat).toMatchObject({
+      type: "chat",
+      actor: "LunaNeko",
+      message: "hello [emote:123:wave]",
+    });
+    // Events without text keep the projected shape: no empty message field.
+    expect(follow).toMatchObject({ type: "follow", actor: "NewFollower" });
+    expect(follow).not.toHaveProperty("message");
+  });
+
   it("adds a channel by slug at runtime with no login (wizard action)", async () => {
     const dir = mkdtempSync(join(tmpdir(), "swc-compose-"));
     const transport = fakeTransport();

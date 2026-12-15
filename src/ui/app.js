@@ -19,8 +19,12 @@ const state = {
   previewBg: "dark",
   onboarding: { dismissed: false, copied: false },
   capture: null,
+  /** Last widget-list load failed: the list shows a plain error + Reintentar. */
+  widgetsError: false,
   /** Visible screen (channels | designer | settings); drives the poll pause. */
   screen: null,
+  /** Last widget opened this session: the Designer entry auto-selects it (S32). */
+  lastSelected: null,
 };
 
 /* ── tiny DOM helpers ─────────────────────────────────────────── */
@@ -104,6 +108,39 @@ function toast(message) {
   }, 1900);
 }
 
+/** Selects a node's text: the fallback when the clipboard is not available. */
+function selectNodeText(node) {
+  if (!node) return;
+  try {
+    if (typeof node.select === "function") {
+      node.select();
+      return;
+    }
+    const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
+    if (!selection || typeof document.createRange !== "function") return;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  } catch {
+    // Selection is a best-effort fallback; the toast already explained it.
+  }
+}
+
+/** Copy failed: select the URL so it can be copied by hand, and say so. */
+function failCopy(urlNode) {
+  selectNodeText(urlNode);
+  toast("No se pudo copiar — seleccioná la URL");
+}
+
+/** Topbar local-server status: plain wording, the port stays as a tooltip. */
+function setServerStatus(text, info) {
+  const node = $("topbar-status");
+  if (!node) return;
+  setText(node, text);
+  node.title = `Servidor local en http://localhost:${info.port}`;
+}
+
 function formatSize(size) {
   return size ? `${size.width}×${size.height}` : "—";
 }
@@ -147,7 +184,7 @@ function switchScreen(name) {
     screen.hidden = screen.id !== `screen-${name}`;
   }
   const titles = {
-    channels: ["Canales", "Conectá tu canal de Kick y, si querés, tu cuenta."],
+    channels: ["Canales", "Tu cuenta de Kick y la captura en vivo."],
     designer: ["Diseñador", "Elegí un widget, copiá su URL de OBS y ajustalo."],
     settings: ["Ajustes", "Reglas del chat que valen para todos los widgets."],
   };
@@ -156,7 +193,10 @@ function switchScreen(name) {
     $("top-title").textContent = title[0];
     $("top-sub").textContent = title[1];
   }
-  if (name === "designer" && state.widgets.length === 0) void loadWidgetList();
+  if (name === "designer") {
+    if (state.widgets.length === 0) void loadWidgetList();
+    else autoSelectWidget();
+  }
   // Canales owns the capture and channel polls: refresh right away on return
   // instead of waiting out an interval tick that was skipped while hidden.
   if (name === "channels" && previous !== null && previous !== "channels") {
@@ -186,10 +226,12 @@ async function refreshChannels() {
     const meta = document.createElement("span");
     meta.className = "meta";
     const bits = [];
-    if (channel.channelId) bits.push(`id ${channel.channelId}`);
-    else bits.push("resolviendo…");
-    if (channel.live === true) bits.push("en vivo");
+    // The raw channel id is technical detail: keep it in a tooltip, not the row.
+    if (!channel.channelId) bits.push("resolviendo…");
+    else if (channel.live === true) bits.push("en vivo");
+    else bits.push("sin transmisión");
     meta.textContent = bits.join(" · ");
+    if (channel.channelId) li.title = `id ${channel.channelId}`;
     li.append(slug, meta);
     list.append(li);
   }
@@ -257,7 +299,7 @@ function renderIdentity(info) {
   // the screen and the topbar must not look like the account is still linked).
   if (account.connected !== true) {
     $("topbar-identity").hidden = true;
-    $("topbar-status").textContent = `sirviendo :${info.port}`;
+    setServerStatus("Servidor local activo", info);
     $("lamp").dataset.state = "live";
     renderAccount(account);
     return;
@@ -276,9 +318,7 @@ function renderIdentity(info) {
 
   // The identity already carries the name and live state; this pill only
   // reports the local server, so the same data is not repeated twice.
-  $("topbar-status").textContent = channel
-    ? `sirviendo :${info.port}`
-    : `sin canal · sirviendo :${info.port}`;
+  setServerStatus(channel ? "Servidor local activo" : "Sin canal", info);
   $("lamp").dataset.state = "live";
 
   renderAccount(account);
@@ -290,6 +330,8 @@ function initChannels() {
   $("account-reconnect").addEventListener("click", () => void connectAccount());
   $("gate-connect").addEventListener("click", () => void connectAccount());
   $("empty-reconnect").addEventListener("click", () => void connectAccount());
+  // Capture load retry: the error row offers a second attempt.
+  $("capture-retry")?.addEventListener("click", () => void refreshCapture());
 
   $("account-disconnect").addEventListener("click", async () => {
     const proceed = await confirmDialog({
@@ -415,7 +457,7 @@ const EVENT_LABELS = {
 const SOCKET_LABEL = {
   idle: "Iniciando…",
   connecting: "Conectando…",
-  connected: "Socket conectado",
+  connected: "Recibiendo eventos en vivo",
   disconnected: "Reconectando…",
   stopped: "Detenido",
 };
@@ -441,13 +483,14 @@ let captureEventRows = new Map();
 
 function buildCaptureGroupRow(label) {
   const item = document.createElement("div");
-  item.className = "capture-group is-empty";
+  item.className = "capture-group";
+  // Rows without data stay out of the panel (S25): hidden until a counter lands.
+  item.hidden = true;
   const labelEl = document.createElement("span");
   labelEl.className = "label";
   labelEl.textContent = label;
   const valueEl = document.createElement("span");
   valueEl.className = "value";
-  valueEl.textContent = "—";
   item.append(labelEl, valueEl);
   return { item, labelEl, valueEl };
 }
@@ -467,14 +510,48 @@ function captureGroupRowsFor(groups) {
 
 function buildCaptureEventRow() {
   const li = document.createElement("li");
+  li.className = "capture-event";
   const type = document.createElement("span");
   type.className = "type";
   const actor = document.createElement("span");
   actor.className = "actor";
+  const snippet = document.createElement("span");
+  snippet.className = "snippet";
+  snippet.hidden = true;
   const time = document.createElement("span");
   time.className = "time";
-  li.append(type, actor, time);
-  return { li, type, actor, time };
+  li.append(type, actor, snippet, time);
+  return { li, type, actor, snippet, time };
+}
+
+/** Events older than this read as stale instead of live (S25). */
+const STALE_EVENT_MS = 3_600_000;
+
+/** Age of an ISO timestamp in ms, or NaN when it cannot be read. */
+function eventAgeMs(at) {
+  if (typeof at !== "string" || at === "") return NaN;
+  const ms = Date.now() - Date.parse(at);
+  return Number.isFinite(ms) ? Math.max(0, ms) : NaN;
+}
+
+/**
+ * The capture API projects stored events down to type/at/actor today, so a chat
+ * text has to be read defensively from whichever field carries it. Returns ""
+ * when the payload has no message: the row then shows no snippet at all.
+ */
+function eventSnippet(event) {
+  const raw = event?.message ?? event?.text ?? event?.snippet ?? event?.payload?.message ?? "";
+  const text = String(raw).replace(/\s+/g, " ").trim();
+  if (text === "") return "";
+  return text.length > 80 ? `${text.slice(0, 79)}…` : text;
+}
+
+/** "hace 14 d" must not read as live: old data gets an explicit stale suffix. */
+function eventTimeLabel(event) {
+  const label = relativeTime(event.at);
+  const age = eventAgeMs(event.at);
+  if (!Number.isFinite(age) || age <= STALE_EVENT_MS) return label;
+  return `${label} · sin actividad reciente`;
 }
 
 /** Patches the event log in place, reusing each row that is still in the window. */
@@ -489,7 +566,15 @@ function renderCaptureEvents(events, recent) {
     const row = captureEventRows.get(key) ?? buildCaptureEventRow();
     setText(row.type, EVENT_LABELS[event.type] ?? event.type);
     setText(row.actor, event.actor || "—");
-    setText(row.time, relativeTime(event.at));
+    const snippet = eventSnippet(event);
+    setText(row.snippet, snippet);
+    setHidden(row.snippet, snippet === "");
+    setText(row.time, eventTimeLabel(event));
+    const age = eventAgeMs(event.at);
+    setClass(
+      row.li,
+      `capture-event${Number.isFinite(age) && age > STALE_EVENT_MS ? " is-stale" : ""}`,
+    );
     next.push({ key, row });
   }
   captureEventRows = new Map(next.map((entry) => [entry.key, entry.row]));
@@ -507,6 +592,7 @@ function renderCapture(data) {
   const lamp = $("capture-lamp");
   const updated = $("capture-updated");
   const groups = $("capture-groups");
+  const groupsEmpty = $("capture-groups-empty");
   const events = $("capture-events");
   const empty = $("capture-empty");
   const errorBox = $("capture-error");
@@ -519,9 +605,12 @@ function renderCapture(data) {
     if (events.childElementCount !== 0) events.innerHTML = "";
     captureGroupRows = null;
     captureEventRows = new Map();
+    setHidden(groupsEmpty, true);
     setHidden(empty, false);
     setText(empty, "Todavía no hay un canal conectado.");
     setHidden(errorBox, true);
+    setText($("capture-error-text"), "");
+    syncReadyChip();
     return;
   }
 
@@ -530,17 +619,23 @@ function renderCapture(data) {
   setText(
     updated,
     channel.lastCounterAt
-      ? `Poller: ${relativeTime(channel.lastCounterAt)}`
-      : "Poller: sin datos",
+      ? `Actualizado ${relativeTime(channel.lastCounterAt)}`
+      : "Sin datos todavía",
   );
 
   const rows = captureGroupRowsFor(groups);
+  let withData = 0;
   CAPTURE_GROUPS.forEach(([type], index) => {
     const row = rows[index];
     const at = channel.groups?.[type];
-    setClass(row.item, `capture-group${at ? "" : " is-empty"}`);
-    setText(row.valueEl, at ? relativeTime(at) : "—");
+    if (at) withData += 1;
+    // S25: a counter with no data is noise (the old "—" tiles): hide the row
+    // instead of showing a placeholder. The row node stays in the pool so
+    // polls still patch in place.
+    setHidden(row.item, !at);
+    setText(row.valueEl, at ? relativeTime(at) : "");
   });
+  setHidden(groupsEmpty, withData > 0);
 
   const recent = data.recent ?? [];
   renderCaptureEvents(events, recent);
@@ -549,8 +644,14 @@ function renderCapture(data) {
 
   const error = data.errors?.[0] ?? channel.lastError;
   setHidden(errorBox, error === undefined);
-  setText(errorBox, error ? `Último error: ${error.message} (${relativeTime(error.at)})` : "");
+  // Plain cause in the panel; the raw technical message stays on hover.
+  setText(
+    $("capture-error-text"),
+    error ? `No se pudo leer la captura (${relativeTime(error.at)}).` : "",
+  );
+  errorBox.title = error ? String(error.message ?? "") : "";
   renderOnboarding();
+  syncReadyChip();
 }
 
 async function refreshCapture() {
@@ -621,7 +722,7 @@ function renderAccount(account) {
     ? channel !== undefined
       ? `Canal ${channel.slug} · ${channel.live === true ? "en vivo" : "offline"}`
       : "Cuenta vinculada; Kick no expone un canal para esta cuenta."
-    : "Los datos públicos del canal ya funcionan sin login.";
+    : "Conectá tu cuenta de Kick para leer tu canal.";
 
   btn.hidden = connected;
   btn.disabled = account?.enabled === false;
@@ -638,9 +739,13 @@ function renderAccount(account) {
       tokenLine.textContent = "El token venció: reconectá la cuenta para renovarlo.";
     } else if (typeof account?.tokenExpiresAt === "string") {
       const when = new Date(account.tokenExpiresAt);
-      tokenLine.textContent = Number.isNaN(when.getTime())
-        ? "Token vinculado."
-        : `Token vence el ${when.toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}.`;
+      if (Number.isNaN(when.getTime())) {
+        tokenLine.textContent = "Token vinculado.";
+      } else {
+        // The localized time already ends in "p. m.": never append a second period.
+        const whenText = when.toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" });
+        tokenLine.textContent = `Token vence el ${whenText}`;
+      }
     } else {
       tokenLine.textContent = "Token vinculado.";
     }
@@ -671,9 +776,9 @@ function onboardingSteps() {
       key: "capture",
       title: "Captura activa",
       hint: captureDone
-        ? "Socket conectado: los eventos entran en vivo."
+        ? "Recibiendo eventos en vivo."
         : channelDone
-          ? "Esperando la conexión del socket…"
+          ? "Esperando eventos en vivo…"
           : "Primero conectá un canal.",
       done: captureDone,
       action: "Ver captura",
@@ -728,8 +833,12 @@ function renderOnboarding() {
 
   const steps = onboardingSteps();
   const doneCount = steps.filter((step) => step.done).length;
-  const titleText =
-    doneCount === steps.length ? "Todo listo para OBS" : "Dejá tu primer widget listo";
+  // S24: a finished checklist is a one-line success bar, not ~300px of
+  // completed rows. The class only hides them in CSS: the rows stay mounted so
+  // a regressed step re-expands the full list in place.
+  const complete = doneCount === steps.length;
+  setClass(section, `onboarding${complete ? " is-complete" : ""}`);
+  const titleText = complete ? "Todo listo para OBS ✓" : "Dejá tu primer widget listo";
   const list = $("onboarding-steps");
 
   // Unchanged state: touch nothing, so the button the user is focused on (or
@@ -745,7 +854,7 @@ function renderOnboarding() {
     if (progress.style.width !== width) progress.style.width = width;
   }
   setText($("onboarding-title"), titleText);
-  setText($("onboarding-dismiss"), doneCount === steps.length ? "Listo" : "Ocultar");
+  setText($("onboarding-dismiss"), complete ? "Listo" : "Ocultar");
 
   const intact =
     onboardingRows !== null &&
@@ -930,7 +1039,8 @@ function initWindowControls() {
 /* ── designer: widget list ────────────────────────────────────── */
 
 /** The grouping the Designer shows (top to bottom). */
-const GROUP_ORDER = [  "Pills",
+const GROUP_ORDER = [
+  "Píldoras",
   "Metas",
   "Alertas",
   "Listas y rankings",
@@ -940,9 +1050,9 @@ const GROUP_ORDER = [  "Pills",
 ];
 
 const TYPE_GROUP = {
-  "pill-last-follower": "Pills",
-  "pill-last-subscriber": "Pills",
-  "pill-last-donor": "Pills",
+  "pill-last-follower": "Píldoras",
+  "pill-last-subscriber": "Píldoras",
+  "pill-last-donor": "Píldoras",
   "goal-followers": "Metas",
   "goal-subs": "Metas",
   "goal-stream-kicks": "Metas",
@@ -952,12 +1062,8 @@ const TYPE_GROUP = {
   "alert-donation": "Alertas",
   "alert-redeem": "Alertas",
   "alert-host": "Alertas",
-  "alert-follow": "Alertas",
-  "alert-sub": "Alertas",
-  "alert-gift": "Alertas",
-  "alert-donation": "Alertas",
-  "alert-redeem": "Alertas",
-  "alert-host": "Alertas",
+  // S34: the grouped alerts page is its own list entry in the Alertas group.
+  "alerts-group": "Alertas",
   "last-n-lists": "Listas y rankings",
   "top-donors": "Listas y rankings",
   "session-counters": "Estadísticas",
@@ -1007,6 +1113,7 @@ const TYPE_ICON = {
   "alert-donation": "star",
   "alert-redeem": "ticket",
   "alert-host": "megaphone",
+  "alerts-group": "megaphone",
   "last-n-lists": "gift",
   "top-donors": "medal",
   "session-counters": "bolt",
@@ -1021,7 +1128,7 @@ function iconOf(type) {
   return TYPE_ICON[type] ?? "sparkle";
 }
 
-/** Event-driven widgets where "Probar" makes sense (alerts/chat/poll/pin/redeem). */
+/** Event-driven widgets where the test alert makes sense (alerts/chat/poll/pin/redeem). */
 const TESTABLE = new Set([
   "alert-follow",
   "alert-sub",
@@ -1049,6 +1156,8 @@ const TYPE_NAME = {
   "alert-donation": "Alerta: donación (Kicks)",
   "alert-redeem": "Alerta: canje de recompensa",
   "alert-host": "Alerta: host / raid",
+  // S34: one list entry and one detail page for the six queued alerts.
+  "alerts-group": "Todas las alertas (en cola)",
   "last-n-lists": "Listas recientes",
   "top-donors": "Top donadores y gifters",
   "session-counters": "Contadores de sesión",
@@ -1063,26 +1172,147 @@ function nameOf(type, fallback) {
   return TYPE_NAME[type] ?? fallback;
 }
 
+/* ── designer: the grouped alerts page (S34) ──────────────────── */
+
+/**
+ * The six alert widgets share one OBS source: /alerts queues whichever alert
+ * fires. It used to be a pinned sidebar panel (~260px of the list, plus a
+ * duplicated 'Alertas' heading and a cut-off URL); it is now a widget-list
+ * entry with its own detail page, modeled as a synthetic widget id so the
+ * selection flow and the #wd-* structure are reused as-is.
+ */
+const ALERTS_GROUP_ID = "alerts-group";
+const ALERTS_GROUP_TYPE = "alerts-group";
+const ALERTS_GROUP_DESCRIPTION = "Un solo enlace para las seis alertas, en cola.";
+/** The /alerts stage box served by the widget server. */
+const ALERTS_GROUP_SIZE = { width: 480, height: 160 };
+/** Per-alert test buttons: the label and the widget id each one fires. */
+const ALERTS_GROUP_TESTS = [
+  ["seguidor", "alert-follow"],
+  ["suscripción", "alert-sub"],
+  ["regalo", "alert-gift"],
+  ["donación", "alert-donation"],
+  ["canje", "alert-redeem"],
+  ["host", "alert-host"],
+];
+
+/** The grouped OBS link: the /alerts endpoint, unchanged. */
+function alertsGroupUrl() {
+  return String(state.baseUrl || "").replace(/\/$/, "") + "/alerts";
+}
+
+function isAlertsGroup(detail) {
+  return detail !== null && detail !== undefined && detail.type === ALERTS_GROUP_TYPE;
+}
+
+/** The synthetic list entry for the grouped alerts page. */
+function alertsGroupEntry() {
+  return {
+    id: ALERTS_GROUP_ID,
+    type: ALERTS_GROUP_TYPE,
+    name: nameOf(ALERTS_GROUP_TYPE, "Todas las alertas (en cola)"),
+    description: ALERTS_GROUP_DESCRIPTION,
+    hasOverride: false,
+  };
+}
+
+/** Synthetic detail: the group page renders through the regular detail view. */
+function alertsGroupDetail() {
+  return {
+    type: ALERTS_GROUP_TYPE,
+    id: ALERTS_GROUP_ID,
+    name: nameOf(ALERTS_GROUP_TYPE, "Todas las alertas (en cola)"),
+    description: ALERTS_GROUP_DESCRIPTION,
+    size: ALERTS_GROUP_SIZE,
+    url: alertsGroupUrl(),
+    source: "builtin",
+    designSystem: false,
+    textSlots: [],
+    options: [],
+    config: {},
+  };
+}
+
+/** One test button per alert type; the same live-confirm gate as #wd-test. */
+function renderAlertTests() {
+  const row = $("wd-alert-tests");
+  if (!row || row.childElementCount > 0) return;
+  for (const [label, id] of ALERTS_GROUP_TESTS) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn";
+    button.textContent = "Lanzar prueba: " + label;
+    button.addEventListener("click", async () => {
+      try {
+        if (!(await confirmTestAlert())) return;
+        const result = await api.simulateWidget(id);
+        toast(
+          result.ok
+            ? "Alerta de prueba lanzada: " + label
+            : "No se pudo lanzar la prueba",
+        );
+      } catch {
+        toast("No se pudo lanzar la prueba");
+      }
+    });
+    row.append(button);
+  }
+}
+
 async function loadWidgetList() {
   try {
     state.widgets = await api.widgetList();
-  } catch (error) {
+    state.widgetsError = false;
+  } catch {
+    // Plain message: the raw IPC error is not user copy. The list offers Reintentar.
     state.widgets = [];
-    toast(`No se pudo cargar la lista: ${error && error.message ? error.message : error}`);
+    state.widgetsError = true;
+    toast("No se pudo cargar la lista de widgets");
   }
   renderWidgetGroups();
+  // The Designer may be the visible screen (list loaded lazily): open a widget
+  // instead of leaving the blank empty state (S32).
+  if (state.screen === "designer") autoSelectWidget();
 }
 
-function renderWidgetGroups() {
+/** Debounce for the widget search: typing must not rebuild the list per key. */
+const SEARCH_DEBOUNCE_MS = 120;
+let searchTimer;
+
+/** The failed-list state: plain cause plus a retry button. */
+function widgetListErrorBox() {
+  const box = el("div", "empty");
+  const text = document.createElement("span");
+  text.textContent = "No se pudo cargar la lista de widgets.";
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.className = "btn btn-sm";
+  retry.textContent = "Reintentar";
+  retry.addEventListener("click", () => void loadWidgetList());
+  box.append(text, retry);
+  return box;
+}
+
+function renderWidgetGroups(options = {}) {
   const container = $("widget-groups");
   container.innerHTML = "";
+  if (state.widgetsError === true && state.widgets.length === 0) {
+    setText($("widget-count"), "0");
+    show($("widget-no-results"), false);
+    container.append(widgetListErrorBox());
+    return;
+  }
   const query = ($("widget-search")?.value ?? "").trim().toLowerCase();
   const matches = (widget) =>
     query === "" ||
     `${nameOf(widget.type, widget.name)} ${widget.description ?? ""} ${widget.type}`
       .toLowerCase()
       .includes(query);
-  const visible = state.widgets.filter(matches);
+  // S34: the grouped alerts page is a list entry of its own (only when there is
+  // a list to show, so the empty/error states stay empty).
+  const entries =
+    state.widgets.length > 0 ? [...state.widgets, alertsGroupEntry()] : [];
+  const visible = entries.filter(matches);
   $("widget-count").textContent =
     query === "" ? String(state.widgets.length) : `${visible.length}/${state.widgets.length}`;
   show($("widget-no-results"), visible.length === 0);
@@ -1092,6 +1322,12 @@ function renderWidgetGroups() {
     const group = groupOf(widget.type);
     if (!byGroup.has(group)) byGroup.set(group, []);
     byGroup.get(group).push(widget);
+  }
+  // The group page leads the Alertas group it summarizes.
+  const alertsGroup = byGroup.get("Alertas");
+  if (alertsGroup !== undefined) {
+    const at = alertsGroup.findIndex((widget) => widget.id === ALERTS_GROUP_ID);
+    if (at > 0) alertsGroup.unshift(...alertsGroup.splice(at, 1));
   }
   const groups = GROUP_ORDER.filter((name) => byGroup.has(name)).concat(
     [...byGroup.keys()].filter((name) => !GROUP_ORDER.includes(name)),
@@ -1106,9 +1342,11 @@ function renderWidgetGroups() {
     const wrap = el("div", `group${isCollapsed ? " collapsed" : ""}`);
     const head = el("button", "group-head");
     head.type = "button";
-    head.innerHTML = `<svg class="chev"><use href="#ic-chevron"/></svg><span>${name}</span><span class="gcount">${items.length}</span>`;
+    head.setAttribute("aria-expanded", String(!isCollapsed));
+    head.innerHTML = `<svg class="chev"><use href="#ic-chevron"/></svg><span>${escapeHtml(name)}</span><span class="gcount">${items.length}</span>`;
     head.addEventListener("click", () => {
       wrap.classList.toggle("collapsed");
+      head.setAttribute("aria-expanded", String(!wrap.classList.contains("collapsed")));
       if (query === "") {
         const next = collapsedGroups();
         if (wrap.classList.contains("collapsed")) next.add(name);
@@ -1121,28 +1359,53 @@ function renderWidgetGroups() {
       const tile = el("button", "tile");
       tile.type = "button";
       tile.dataset.id = widget.id;
-      const size = widget.size ? `${widget.size.width}×${widget.size.height}` : "";
-      tile.innerHTML = `<span class="tico"><svg class="ic"><use href="#mk-i-${iconOf(widget.type)}"/></svg></span><span class="tname">${escapeHtml(nameOf(widget.type, widget.name))}</span><span class="tmeta">${size ? `<span class="tchip">${size}</span>` : ""}${widget.hasOverride ? '<span class="tchip own">propio</span>' : ""}</span>`;
+      // S33: the size chip made the list harder to scan; the size lives in the
+      // detail view (#wd-size / #wd-preview-size) only.
+      tile.innerHTML = `<span class="tico"><svg class="ic"><use href="#mk-i-${escapeHtml(iconOf(widget.type))}"/></svg></span><span class="tname">${escapeHtml(nameOf(widget.type, widget.name))}</span><span class="tmeta">${widget.hasOverride ? '<span class="tchip own">propio</span>' : ""}</span>`;
       tile.addEventListener("click", () => void selectWidget(widget.id));
       body.append(tile);
     }
     wrap.append(head, body);
     container.append(wrap);
   }
-  animateIn([...container.querySelectorAll(".tile")]);
+  // The entry animation plays when the list first renders, never on a filter
+  // keystroke: rebuilding while typing must not replay the tiles' entrance.
+  if (options.animate !== false && query === "") {
+    animateIn([...container.querySelectorAll(".tile")]);
+  }
 }
 
 function markSelected(id) {
+  let selected = null;
   for (const tile of document.querySelectorAll(".tile")) {
-    if (tile.dataset.id === id) tile.setAttribute("aria-selected", "true");
-    else tile.removeAttribute("aria-selected");
+    if (tile.dataset.id === id) {
+      tile.setAttribute("aria-current", "true");
+      selected = tile;
+    } else tile.removeAttribute("aria-current");
   }
-  const tile = document.querySelector(`.tile[data-id="${id}"]`);
-  const group = tile && tile.closest(".group");
-  if (group) group.classList.remove("collapsed");
+  const group = selected && selected.closest(".group");
+  if (group) {
+    group.classList.remove("collapsed");
+    const head = group.querySelector(".group-head");
+    if (head) head.setAttribute("aria-expanded", "true");
+  }
 }
 
 /* ── designer: detail ─────────────────────────────────────────── */
+
+/**
+ * S32: entering the Designer with nothing open used to leave ~1500px of blank
+ * space. Open the last widget used this session (memory only, no new persisted
+ * key) or the first one when there is no history yet.
+ */
+function autoSelectWidget() {
+  if (state.detail !== null) return;
+  const widgets = state.widgets;
+  if (widgets.length === 0) return;
+  const preferred = widgets.find((widget) => widget.id === state.lastSelected) ?? widgets[0];
+  if (!preferred) return;
+  void selectWidget(preferred.id);
+}
 
 async function selectWidget(id, options = {}) {
   const force = options.force === true;
@@ -1159,13 +1422,21 @@ async function selectWidget(id, options = {}) {
     });
     if (!proceed) return;
   }
-  const result = await api.widgetDetail(id);
-  if (!result.ok) {
-    toast(result.message ?? "No se pudo abrir el widget.");
-    return;
+  let detail;
+  if (id === ALERTS_GROUP_ID) {
+    // S34: the grouped alerts page is synthetic — no widget detail to fetch.
+    detail = alertsGroupDetail();
+  } else {
+    const result = await api.widgetDetail(id);
+    if (!result.ok) {
+      toast("No se pudo abrir el widget.");
+      return;
+    }
+    detail = result.detail;
   }
-  state.detail = result.detail;
+  state.detail = detail;
   state.dirty = false;
+  state.lastSelected = id;
   markSelected(id);
   show($("wd-empty"), false);
   show($("wd-body"), true);
@@ -1176,27 +1447,66 @@ async function selectWidget(id, options = {}) {
 function renderDetail() {
   const d = state.detail;
   if (!d) return;
+  const group = isAlertsGroup(d);
   $("wd-title").textContent = nameOf(d.type, d.name);
   $("wd-desc").textContent = d.description;
-  $("wd-id").textContent = `/w/${d.id}`;
+  // The fixed id slug is all the user needs to recognise the widget; the raw
+  // /w/... path is already in the OBS URL box.
+  $("wd-id").textContent = d.id;
   $("wd-url").textContent = d.url;
   $("wd-size").textContent = formatSize(d.size);
-  $("wd-source").textContent = d.source === "override" ? "Template propio (override)" : "Paquete incluido";
-  $("wd-test").hidden = !TESTABLE.has(d.type);
+  $("wd-source").textContent = d.source === "override" ? "Diseño propio" : "Paquete incluido";
+  $("wd-test").hidden = group || !TESTABLE.has(d.type);
   $("wd-preview-size").textContent = formatSize(d.size);
   syncPreviewTools();
+  // S34: the grouped alerts page has one URL and six test buttons — there is no
+  // design of its own to preview, configure or replace.
+  show($("wd-split"), !group);
+  show($("wd-template"), !group);
+  show($("wd-preview-note"), !group);
+  show($("wd-alert-tests"), group);
+  if (group) renderAlertTests();
   const channel = state.channels[0];
   const hint = $("wd-channel-hint");
   if (hint) {
-    hint.textContent =
-      channel === undefined
-        ? "No hay un canal conectado: esta URL muestra el canal de datos de ejemplo. Conectá tu canal para ver el último seguidor/suscriptor/donador real."
-        : `Canal ${channel.slug}: esta URL muestra los datos reales que captura la app (el último evento de cada tipo, no solo la sesión actual).`;
+    if (group) {
+      hint.textContent =
+        channel === undefined
+          ? "No hay un canal conectado: la página de alertas usaría el canal de datos de ejemplo."
+          : `Canal ${channel.slug}: la URL muestra las seis alertas de este canal, en cola.`;
+    } else {
+      hint.textContent =
+        channel === undefined
+          ? "No hay un canal conectado: esta URL muestra el canal de datos de ejemplo. Conectá tu canal para ver el último seguidor/suscriptor/donador real."
+          : `Canal ${channel.slug}: esta URL muestra los datos reales que captura la app (el último evento de cada tipo, no solo la sesión actual).`;
+    }
   }
   $("wd-issues").hidden = true;
   $("wd-issues").textContent = "";
-  refreshPreview();
+  if (!group) refreshPreview();
   renderSettings();
+  syncReadyChip();
+}
+
+/**
+ * The ready chip reports real, knowable state only: a design that failed to
+ * resolve never reaches the detail view (widgetDetail rejects), so "ready" here
+ * means the design resolved AND the app is receiving live events.
+ */
+function syncReadyChip() {
+  const text = $("wd-ready-text");
+  const lamp = $("wd-ready-lamp");
+  if (!text || !lamp) return;
+  const socket = state.capture?.channels?.[0]?.socket;
+  const ready = state.detail !== null && socket === "connected";
+  setText(text, ready ? "listo para OBS" : "sin captura en vivo");
+  setData(lamp, "state", ready ? "live" : "idle");
+  const chip = $("wd-ready");
+  if (chip) {
+    chip.title = ready
+      ? "El diseño está listo y la app está recibiendo eventos en vivo."
+      : "La app no está recibiendo eventos en vivo: el overlay puede quedar sin datos.";
+  }
 }
 
 let previewTimer;
@@ -1229,7 +1539,7 @@ function refreshPreview() {
   };
   // A broken/slow preview must not leave the spinner up forever.
   setTimeout(settle, 3500);
-  // Re-selecting a widget with unsaved edits (or switching Ejemplo/Real) keeps
+  // Re-selecting a widget with unsaved edits (or switching Datos de ejemplo/Real) keeps
   // previewing the unsaved form; a freshly loaded detail is not dirty.
   frame.src = previewSrc(d, state.dirty ? previewConfigPayload(d) : null);
   fitPreview();
@@ -1242,7 +1552,7 @@ const PREVIEW_CONFIG_DELAY_MS = 300;
  * The unsaved config as the preview applies it. Text slots resolve an emptied
  * field to the design's default (the same "no override" the compile step
  * uses); the display options and the goal target ride along as typed. Nothing
- * here is persisted — that is what "Guardar y recompilar" is for.
+ * here is persisted — that is what "Guardar" is for.
  */
 function previewConfigPayload(d) {
   const config = collectConfig();
@@ -1285,10 +1595,11 @@ function scheduleSeed() {
   clearTimeout(seedTimer);
   seedTimer = setTimeout(async () => {
     const d = state.detail;
-    if (!d) return;
+    // The grouped alerts page has no widget of its own to seed.
+    if (!d || isAlertsGroup(d)) return;
     try {
       // Demo-only: the auto seed must never fire a phantom alert on a live OBS
-      // overlay. "Probar" (the button) is what reaches the real channel too.
+      // overlay. The test alert button is what reaches the real channel too.
       await api.simulateWidget(d.id, { demoOnly: true });
     } catch {
       /* preview seeding is best-effort */
@@ -1346,7 +1657,6 @@ function previewFit() {
 }
 
 const PREVIEW_BG_KEY = "swc.preview.bg";
-const PREVIEW_BG_LABEL = { dark: "Oscuro", checker: "Damero", light: "Claro" };
 
 function previewBg() {
   try {
@@ -1368,15 +1678,22 @@ function applyPreviewBackground() {
 function syncPreviewTools() {
   const mode = state.previewMode;
   for (const button of document.querySelectorAll("#wd-preview-mode button")) {
-    button.classList.toggle("is-active", button.dataset.mode === mode);
+    const active = button.dataset.mode === mode;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
   }
-  const bg = $("wd-preview-bg");
-  if (bg) bg.textContent = `Fondo: ${PREVIEW_BG_LABEL[state.previewBg] ?? "Oscuro"}`;
+  // S27: the background is a swatch group (three options) and the fit control a
+  // segmented Ajustar | 100% group; both keep aria-pressed in lockstep.
+  for (const button of document.querySelectorAll("#wd-preview-bg button")) {
+    const active = button.dataset.bg === state.previewBg;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
   const fit = state.previewFit !== false;
-  const button = $("wd-preview-fit");
-  if (button) {
-    button.textContent = fit ? "Ajustar" : "100%";
-    button.setAttribute("aria-pressed", String(fit));
+  for (const button of document.querySelectorAll("#wd-preview-fit button")) {
+    const active = (button.dataset.fit === "fit") === fit;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
   }
   applyPreviewBackground();
 }
@@ -1389,9 +1706,21 @@ function renderSettings() {
   saveBtn.hidden = true;
   state.dirty = false;
 
+  // Live channels: say up front that saving reaches the overlay viewers see.
+  const saveHint = $("wd-save-hint");
+  if (saveHint) {
+    const live = state.channels[0]?.live === true;
+    setHidden(saveHint, !live);
+    setText(
+      saveHint,
+      live ? "Estás en vivo: al guardar se actualiza el overlay que ven tus viewers." : "",
+    );
+  }
+
   const markDirty = () => {
     state.dirty = true;
     saveBtn.hidden = false;
+    syncGoalValidation();
     // Live preview: apply the unsaved edit to the iframe without saving.
     schedulePreviewConfig();
   };
@@ -1427,6 +1756,9 @@ function renderSettings() {
     targetInput.dataset.goalTarget = "1";
     targetInput.addEventListener("input", markDirty);
     target.append(targetInput);
+    const targetError = el("p", "error");
+    targetError.setAttribute("data-goal-error", "1");
+    target.append(targetError);
     form.append(target);
 
     const mode = el("label", "field", "Modo de conteo");
@@ -1457,7 +1789,9 @@ function renderSettings() {
         row.append(text, toggle);
         form.append(row);
       } else {
-        const label = el("label", "field", option.label);
+        const label = el("label", "field");
+        // Manifest option labels are data, never markup (S38 defence in depth).
+        label.textContent = option.label;
         const input = document.createElement("input");
         input.type = option.type === "number" ? "number" : "text";
         input.value = option.value ?? "";
@@ -1469,6 +1803,37 @@ function renderSettings() {
       }
     }
   }
+  syncGoalValidation();
+}
+
+/** Inline goal validation: an empty or < 1 target is invalid, never dropped. */
+function goalValidationMessage() {
+  const d = state.detail;
+  if (!d || d.goal === undefined) return "";
+  const target = document.querySelector("#wd-settings [data-goal-target]");
+  if (!target) return "";
+  const raw = String(target.value ?? "").trim();
+  if (raw === "") return "Ingresá un objetivo de 1 o más.";
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 1) {
+    return "El objetivo tiene que ser un número de 1 o más.";
+  }
+  return "";
+}
+
+/** Shows the inline goal error and disables Guardar while the value is invalid. */
+function syncGoalValidation() {
+  const message = goalValidationMessage();
+  const box = document.querySelector("#wd-settings [data-goal-error]");
+  if (box) setText(box, message);
+  const target = document.querySelector("#wd-settings [data-goal-target]");
+  if (target) {
+    if (message === "") target.removeAttribute("aria-invalid");
+    else target.setAttribute("aria-invalid", "true");
+  }
+  const save = $("wd-save");
+  if (save) save.disabled = message !== "";
+  return message;
 }
 
 function collectConfig() {
@@ -1482,8 +1847,13 @@ function collectConfig() {
 
   const target = document.querySelector("#wd-settings [data-goal-target]");
   const mode = document.querySelector("#wd-settings [data-goal-mode]");
-  if (d.goal && target && target.value !== "" && Number(target.value) > 0) {
-    config.goal = { target: Number(target.value), mode: mode ? mode.value : "total" };
+  if (d.goal && target) {
+    // saveConfig() refuses an invalid/empty target before reaching here, so a
+    // valid goal is never silently dropped from the payload.
+    const value = Number(target.value);
+    if (String(target.value).trim() !== "" && Number.isFinite(value) && value >= 1) {
+      config.goal = { target: value, mode: mode ? mode.value : "total" };
+    }
   }
 
   for (const input of document.querySelectorAll("#wd-settings [data-option-key]")) {
@@ -1502,6 +1872,8 @@ function collectConfig() {
 async function saveConfig() {
   const d = state.detail;
   if (!d) return;
+  // Never save a widget whose goal is invalid: the inline error says why.
+  if (syncGoalValidation() !== "") return;
   const result = await api.widgetSaveConfig({ id: d.id, config: collectConfig() });
   if (!result.ok) {
     showIssues(result);
@@ -1510,7 +1882,7 @@ async function saveConfig() {
   $("wd-issues").hidden = true;
   state.dirty = false;
   $("wd-save").hidden = true;
-  toast("Guardado - recompilado en vivo");
+  toast("Guardado · se actualiza en OBS");
   await selectWidget(d.id, { force: true });
 }
 
@@ -1617,13 +1989,26 @@ async function replaceTemplate() {
     return;
   }
   $("wd-issues").hidden = true;
-  toast("Template reemplazado — recompilado");
+  toast("Diseño reemplazado · se actualiza en OBS");
   await selectWidget(d.id, { force: true });
 }
 
 async function resetTemplate() {
   const d = state.detail;
   if (!d) return;
+  // S29: a custom design is user work — confirm and name what is lost first.
+  // Resetting an already built-in design loses nothing, so it fires directly.
+  if (d.source === "override") {
+    const proceed = await confirmDialog({
+      title: "Volver al diseño incluido",
+      message:
+        "Vas a borrar el diseño propio de este widget y volver al incluido. El canal y los datos capturados no se pierden.",
+      confirmLabel: "Volver al incluido",
+      cancelLabel: "Cancelar",
+      danger: true,
+    });
+    if (!proceed) return;
+  }
   const result = await api.resetWidgetDesign(d.id);
   if (!result.ok) {
     showIssues(result);
@@ -1638,6 +2023,277 @@ async function resetTemplate() {
 
 let docsReturnFocus = null;
 
+/** The alert family card: the same mk-glass-2/mk-alert shell the six alerts use. */
+function docsAlertBody(mode, icon, headlineSlot, headline, titleHtml, detailHtml, atToken) {
+  return `  <main class="stage" id="swc-alert">
+    <article class="alert mk-glass mk-glass-2 mk-alert mk-pop" data-mode="${mode}" data-swc-anim="${mode}" data-at="{{swc:${atToken}}}">
+      <span class="alert-badge mk-badge mk-badge-cream" data-mk-text="${headlineSlot}">${headline}</span>
+      <div class="alert-row">
+        <svg class="mk-icon alert-icon" aria-hidden="true"><use href="#mk-i-${icon}"/></svg>
+        <div class="alert-text">
+          <p class="mk-alert-title">${titleHtml}</p>
+          <p class="mk-alert-sub detail">${detailHtml}</p>
+        </div>
+      </div>
+    </article>
+  </main>`;
+}
+
+/** The counter pill the three pill packages ship (189x50 mk-pill). */
+function docsPillBody(icon, badge, token) {
+  return `  <div class="mk-pill">
+    <span class="mk-badge mk-badge-cream mk-badge-overhang" data-mk-text="badgeText">${badge}</span>
+    <span class="mk-pill-icon"><svg class="mk-icon"><use href="#mk-i-${icon}"/></svg></span>
+    <span class="mk-pill-text pill-name">{{swc:${token}}}</span>
+  </div>`;
+}
+
+/** The goal packages: the same pill beside the vertical progress capsule. */
+function docsGoalBody(icon, badge, current, target, percent) {
+  return `  <div class="goal">
+    <div class="mk-pill">
+      <span class="mk-badge mk-badge-cream mk-badge-overhang" data-mk-text="badgeText">${badge}</span>
+      <span class="mk-pill-icon"><svg class="mk-icon"><use href="#mk-i-${icon}"/></svg></span>
+      <span class="mk-pill-text">{{swc:${current}}} / {{swc:${target}}}</span>
+    </div>
+    <div class="mk-progress mk-progress-v" style="--mk-progress-value: {{swc:${percent}}}">
+      <div class="mk-progress-fill"></div>
+    </div>
+  </div>`;
+}
+
+/**
+ * S35: the docs example used to be mk-pill markup for every widget. Each
+ * built-in type now gets a snippet in its own package's shape, with the token
+ * names that package really binds.
+ */
+const DOCS_EXAMPLES = {
+  "pill-last-follower": () => docsPillBody("paw", "ÚLTIMO SEGUIDOR", "last_follow.name"),
+  "pill-last-subscriber": () => docsPillBody("moon", "ÚLTIMO SUSCRIPTOR", "last_sub.name"),
+  "pill-last-donor": () => docsPillBody("star", "ÚLTIMO DONADOR", "last_donor.name"),
+  "goal-followers": () =>
+    docsGoalBody(
+      "paw",
+      "META DE SEGUIDORES",
+      "goal.followers.current",
+      "goal.followers.target",
+      "goal.followers.percent",
+    ),
+  "goal-subs": () =>
+    docsGoalBody("moon", "META DE SUBS", "goal.subs.current", "goal.subs.target", "goal.subs.percent"),
+  "goal-stream-kicks": () =>
+    docsGoalBody(
+      "bolt",
+      "STREAM KICKS GOAL",
+      "goal.kicks.current",
+      "goal.kicks.target",
+      "goal.kicks.percent",
+    ),
+  "alert-follow": () =>
+    docsAlertBody(
+      "follow",
+      "paw",
+      "followHeadline",
+      "Nuevo seguidor",
+      "{{swc:last_follow.name}}",
+      "<span data-mk-text=\"followDetail\">se unió a la comunidad</span>",
+      "last_follow.at",
+    ),
+  "alert-sub": () =>
+    docsAlertBody(
+      "sub",
+      "moon",
+      "subHeadline",
+      "Nuevo suscriptor",
+      "{{swc:last_sub.name}}",
+      "<span class=\"num\">{{swc:last_sub.months}}</span> <span data-mk-text=\"subMonthsSuffix\">meses</span>",
+      "last_sub.at",
+    ),
+  "alert-gift": () =>
+    docsAlertBody(
+      "gift",
+      "gift",
+      "giftHeadline",
+      "Subs regalados",
+      "{{swc:last_gift.gifter}}",
+      "<span data-mk-text=\"giftCountPrefix\">regaló</span> {{swc:last_gift.count}}",
+      "last_gift.at",
+    ),
+  "alert-donation": () =>
+    docsAlertBody(
+      "donation",
+      "star",
+      "donationHeadline",
+      "Nueva donación",
+      "{{swc:last_donor.name}}",
+      "<span class=\"num\">{{swc:last_donor.amount}}</span> <span data-mk-text=\"unitKicks\">Kicks</span>",
+      "last_donor.at",
+    ),
+  "alert-redeem": () =>
+    docsAlertBody(
+      "redeem",
+      "ticket",
+      "redeemHeadline",
+      "Recompensa canjeada",
+      "{{swc:last_redeem.user}}",
+      "<span class=\"strong\">{{swc:last_redeem.reward}}</span>",
+      "last_redeem.at",
+    ),
+  "alert-host": () =>
+    docsAlertBody(
+      "host",
+      "megaphone",
+      "hostHeadline",
+      "Host entrante",
+      "{{swc:last_host.host}}",
+      "<span class=\"num\">{{swc:last_host.viewers}}</span> <span data-mk-text=\"hostViewersSuffix\">viewers</span>",
+      "last_host.at",
+    ),
+  "chat-overlay": () =>
+    `  <section class="wall mk-glass mk-glass-2">
+    <span class="card-badge mk-badge mk-badge-cream">CHAT</span>
+    <ol class="rows mk-glow" id="swc-chat-rows" aria-live="polite" data-swc-anim="keyword"
+        data-user="{{swc:last_chat.user}}"
+        data-content="{{swc:last_chat.content}}"
+        data-at="{{swc:last_chat.at}}">
+      <li class="hint">
+        <svg class="mk-icon mk-icon-sm" aria-hidden="true"><use href="#mk-i-chat"/></svg>
+        <span data-mk-text="hint">Chat messages will appear here</span>
+      </li>
+    </ol>
+  </section>`,
+  "poll-overlay": () =>
+    `  <main class="stage">
+    <section class="poll-card mk-glass mk-glass-2 mk-rise" data-title="{{swc:poll.title}}">
+      <header class="poll-head">
+        <span class="poll-badge mk-badge mk-badge-cream" data-mk-text="pollBadge">poll</span>
+        <span class="countdown" data-swc-remaining="{{swc:poll.remaining}}"><span class="countdown-text">—</span></span>
+      </header>
+      <h1 class="poll-title">{{swc:poll.title}}</h1>
+      <ol class="opts">
+        <li class="opt" data-label="{{swc:poll.options[0].label}}" data-votes="{{swc:poll.options[0].votes}}">
+          <span class="opt-label">{{swc:poll.options[0].label}}</span>
+          <span class="opt-votes num">{{swc:poll.options[0].votes}}</span>
+        </li>
+      </ol>
+    </section>
+  </main>`,
+  "pin-banner": () =>
+    `  <main class="stage">
+    <article class="pin mk-rise" data-swc-anim="pin" data-content="{{swc:last_pin.content}}">
+      <div class="pin-card mk-glass mk-glass-2 mk-fade">
+        <span class="pin-badge mk-badge mk-badge-cream" data-mk-text="pinBadge">pinned</span>
+        <p class="pin-user">{{swc:last_pin.user}}</p>
+        <p class="pin-content">{{swc:last_pin.content}}</p>
+        <p class="pin-meta"><span data-swc-duration="{{swc:last_pin.duration}}"><span data-mk-text="durLabel">pinned for</span></span></p>
+      </div>
+    </article>
+  </main>`,
+  "last-n-lists": () =>
+    `  <main class="board mk-glass mk-glass-2" id="swc-last-n-lists">
+    <span class="card-badge mk-badge mk-badge-cream">RECENT</span>
+    <section class="ledger" data-tint="follows">
+      <header class="head"><h2 data-mk-text="followersTitle">Followers</h2></header>
+      <ol class="rows">
+        <li class="row mk-row" data-who="{{swc:list.followers[0].name}}">
+          <span class="mk-row-label">{{swc:list.followers[0].name}}</span>
+          <time class="ts">{{swc:list.followers[0].at}}</time>
+        </li>
+      </ol>
+    </section>
+  </main>`,
+  "top-donors": () =>
+    `  <main class="stage" id="swc-top-donors">
+    <section class="card donors">
+      <span class="mk-badge mk-badge-cream mk-badge-overhang" data-mk-text="donorsTitle">Top donors</span>
+      <p class="when" data-mk-text="whenStream">this stream</p>
+      <ol class="rows">
+        <li class="row mk-row" data-name="{{swc:top.donors_stream[0].name}}">
+          <span class="mk-row-label">{{swc:top.donors_stream[0].name}}</span>
+          <span class="amt mk-row-value">{{swc:top.donors_stream[0].amount}}</span>
+        </li>
+      </ol>
+    </section>
+  </main>`,
+  "session-counters": () =>
+    `  <main class="strip mk-glass mk-glass-2" id="swc-session-counters">
+    <span class="card-badge mk-badge mk-badge-cream">THIS STREAM</span>
+    <article class="stat mk-stat mk-pop mk-glow" data-swc-anim="follow">
+      <p class="num mk-stat-value">{{swc:count.follows_stream}}</p>
+      <p class="label mk-stat-label" data-mk-text="followsLabel">Follows</p>
+    </article>
+    <article class="stat mk-stat mk-pop mk-glow" data-swc-anim="sub">
+      <p class="num mk-stat-value">{{swc:count.subs_stream}}</p>
+      <p class="label mk-stat-label" data-mk-text="subsLabel">Subs</p>
+    </article>
+  </main>`,
+  "viewers-uptime": () =>
+    `  <section class="live-panel mk-glass mk-glass-2">
+    <span class="card-badge mk-badge mk-badge-cream">LIVE</span>
+    <div class="panel-hero mk-stat">
+      <div class="hero-value mk-stat-value">{{swc:count.viewers}}</div>
+      <div class="hero-label mk-stat-label" data-mk-text="heroLabel">watching now</div>
+    </div>
+    <div class="panel-stats">
+      <div class="stat-value mk-stat-value">{{swc:count.viewers_peak}}</div>
+      <div class="stat-value mk-stat-value">{{swc:stream.uptime}}</div>
+    </div>
+  </section>`,
+  "redeem-moderation": () =>
+    `  <main class="stage">
+    <article class="redeem mk-glass mk-glass-2">
+      <span class="card-badge mk-badge mk-badge-cream" data-mk-text="redeemKicker">reward redeemed</span>
+      <p class="redeem-user">{{swc:last_redeem.user}}</p>
+      <p class="redeem-reward">{{swc:last_redeem.reward}}</p>
+      <p class="redeem-cost">{{swc:last_redeem.cost}} <span data-mk-text="unitKicks">Kicks</span></p>
+    </article>
+    <article class="mod-log mk-glass mk-glass-2">
+      <span class="card-badge" data-mk-text="modTitle">moderation log</span>
+      <p class="mod-line">{{swc:last_ban.user}} · {{swc:last_ban.reason}}</p>
+    </article>
+  </main>`,
+};
+
+/** The per-type index.html body, or a plain fallback for an unknown type. */
+function docsExampleBody(type) {
+  const build = DOCS_EXAMPLES[type];
+  if (build !== undefined) return build();
+  return `  <div class="widget" data-type="${escapeHtml(type)}">
+    <span class="widget-label" data-mk-text="label">${escapeHtml(nameOf(type, type))}</span>
+    <span class="widget-value">{{swc:…}}</span>
+  </div>`;
+}
+
+/** The full example document the docs modal shows for one widget type. */
+function docsExampleHtml(type) {
+  return `<!doctype html>
+<html>
+<head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head>
+<body>
+${docsExampleBody(type)}
+</body>
+</html>`;
+}
+
+/** S35: the streamer guide: Browser Source, real size, checkbox, fixed URL. */
+function docsObsSteps(d) {
+  const size = d.size;
+  const sizeStep =
+    size !== undefined && size !== null
+      ? `En <b>Ancho</b> <b>${escapeHtml(String(size.width))}</b> px y en <b>Alto</b> <b>${escapeHtml(String(size.height))}</b> px (${escapeHtml(formatSize(size))}, el tamaño real de este widget).`
+      : "Dejá el tamaño que propone OBS: la app mide tu diseño sola.";
+  return `<h3>Cómo agregarlo en OBS</h3>
+    <ol class="docs-steps">
+      <li>Abrí OBS y andá a <b>Fuentes → + → Navegador</b> (Browser Source).</li>
+      <li>Poné el nombre que quieras, por ejemplo «${escapeHtml(nameOf(d.type, d.name))}», y tocá <b>Aceptar</b>.</li>
+      <li>En <b>URL</b> pegá la dirección fija de este widget: <code>${escapeHtml(d.url)}</code></li>
+      <li>${sizeStep}</li>
+      <li>Marcá <b>Desactivar cuando no esté visible</b>: OBS no carga el widget mientras está oculto.</li>
+      <li>Dejá el resto de las opciones como están: el widget se actualiza solo con lo que captura la app.</li>
+    </ol>
+    <p class="note">Tamaño de este widget: <b>${escapeHtml(formatSize(size))}</b> (ancho × alto en píxeles).</p>`;
+}
+
 async function openDocs() {
   const d = state.detail;
   if (!d) return;
@@ -1651,32 +2307,27 @@ async function openDocs() {
   } catch {
     tokens = [];
   }
-  const firstToken = tokens[0] ?? "swc:…";
-  const example = `<!doctype html>
-<html>
-<head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head>
-<body>
-  <div class="mk-pill">
-    <span class="mk-badge" data-mk-text="badgeText">${escapeHtml(nameOf(d.type, d.name))}</span>
-    <span class="mk-pill-text">{{${firstToken}}}</span>
-  </div>
-</body>
-</html>`;
+  const example = docsExampleHtml(d.type);
 
+  // Streamer content first (OBS guide + per-type example), developer material
+  // (files, tokens, data-mk-text) after it. Everything inserted is escaped.
   body.innerHTML = `
     <p>${escapeHtml(d.description)} Qué subir para que tu diseño funcione con este widget.</p>
-    <h4>Archivos a subir (una carpeta)</h4>
+    ${docsObsSteps(d)}
+    <h3>Archivos a subir (una carpeta)</h3>
     <div class="files">
       <div class="row"><code>index.html</code><span class="req">requerido</span><span class="muted">tu marcado</span></div>
       <div class="row"><code>style.css</code><span class="opt">opcional</span><span class="muted">tus estilos</span></div>
       <div class="row"><code>widget.js</code><span class="opt">opcional</span><span class="muted">hooks / lógica</span></div>
     </div>
     <p class="note">No necesitás <code>widget.json</code>: el tipo lo da este widget; el tamaño se mide de tu diseño (o lo fijás con <code>--widget-width</code>/<code>--widget-height</code>) y los textos se detectan con <code>data-mk-text</code>.</p>
-    <h4>Tokens a colocar</h4>
-    <div class="tokens">${tokens.length ? tokens.map((t) => `<code>{{${t}}}</code>`).join("") : "<span class='muted'>—</span>"}</div>
-    <h4>Ejemplo de index.html</h4>
+    <h3>Ejemplo de index.html para este widget</h3>
     <pre>${escapeHtml(example)}</pre>
-    <h4>Cómo funciona</h4>
+    <h3>Tokens a colocar</h3>
+    <div class="tokens">${tokens.length ? tokens.map((t) => `<code>${escapeHtml(`{{${t}}}`)}</code>`).join("") : "<span class='muted'>—</span>"}</div>
+    <h3>Textos editables (<code>data-mk-text</code>)</h3>
+    <p>Poné <code>data-mk-text="clave"</code> en el elemento cuyo texto quieras poder cambiar desde «Ajustes del widget»; el valor por defecto es el texto que escribas ahí.</p>
+    <h3>Cómo funciona</h3>
     <p>Poné cada <code>{{swc:…}}</code> donde debe aparecer su valor; el runtime lo resuelve en vivo. Para texto editable usá <code>data-mk-text="clave"</code>. Los datos de Kick (nombres, montos, viewers, opciones) son en vivo y se ven en el preview.</p>
   `;
   docsReturnFocus = document.activeElement;
@@ -1699,27 +2350,69 @@ function closeDocs() {
   restoreFocus(target, $("wd-docs"));
 }
 
+/** Where a sample alert would land: the real OBS overlay while live. */
+function channelIsLive() {
+  return state.channels[0]?.live === true;
+}
+
+/**
+ * S30: viewers see a test alert on a live channel, so ask first; offline there
+ * is nothing to warn about and the test fires directly.
+ */
+async function confirmTestAlert() {
+  if (!channelIsLive()) return true;
+  return confirmDialog({
+    title: "Lanzar alerta de prueba",
+    message: "Se verá en tu overlay de OBS — ¿lanzar la prueba?",
+    confirmLabel: "Lanzar prueba",
+    cancelLabel: "Cancelar",
+    danger: false,
+  });
+}
+
 /* ── designer: init ───────────────────────────────────────────── */
 
 function initWidgetDesigner() {
-  // Search filters the 20 widgets and opens the matching groups.
-  $("widget-search")?.addEventListener("input", () => renderWidgetGroups());
+  // Search filters the 20 widgets and opens the matching groups. The list is
+  // rebuilt once typing pauses, and never replays the tile entrance animation.
+  $("widget-search")?.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => renderWidgetGroups({ animate: false }), SEARCH_DEBOUNCE_MS);
+  });
 
-  // Preview controls: sample vs real channel, and fit vs 100%.
-  for (const button of document.querySelectorAll("#wd-preview-mode button")) {
-    button.addEventListener("click", () => {
-      state.previewMode = button.dataset.mode === "real" ? "real" : "demo";
-      try {
-        localStorage.setItem(PREVIEW_MODE_KEY, state.previewMode);
-      } catch {
-        // Storage denied: the choice lives for this session only.
-      }
-      syncPreviewTools();
-      refreshPreview();
+  // Preview controls: sample vs real channel, background swatch and fit mode.
+  // One delegated listener per group keeps every option button wired.
+  const onGroupClick = (groupId, handler) => {
+    const group = $(groupId);
+    if (!group) return;
+    group.addEventListener("click", (event) => {
+      const target = event.target;
+      const button = target && typeof target.closest === "function" ? target.closest("button") : null;
+      if (button) handler(button);
     });
-  }
-  $("wd-preview-fit").addEventListener("click", () => {
-    state.previewFit = state.previewFit === false;
+  };
+  onGroupClick("wd-preview-mode", (button) => {
+    state.previewMode = button.dataset.mode === "real" ? "real" : "demo";
+    try {
+      localStorage.setItem(PREVIEW_MODE_KEY, state.previewMode);
+    } catch {
+      // Storage denied: the choice lives for this session only.
+    }
+    syncPreviewTools();
+    refreshPreview();
+  });
+  onGroupClick("wd-preview-bg", (button) => {
+    const bg = button.dataset.bg;
+    state.previewBg = bg === "checker" || bg === "light" ? bg : "dark";
+    try {
+      localStorage.setItem(PREVIEW_BG_KEY, state.previewBg);
+    } catch {
+      // Storage denied: the choice lives for this session only.
+    }
+    syncPreviewTools();
+  });
+  onGroupClick("wd-preview-fit", (button) => {
+    state.previewFit = button.dataset.fit !== "native";
     try {
       localStorage.setItem(PREVIEW_FIT_KEY, state.previewFit ? "true" : "false");
     } catch {
@@ -1728,18 +2421,10 @@ function initWidgetDesigner() {
     syncPreviewTools();
     fitPreview();
   });
-  $("wd-preview-bg").addEventListener("click", () => {
-    state.previewBg =
-      state.previewBg === "dark" ? "checker" : state.previewBg === "checker" ? "light" : "dark";
-    try {
-      localStorage.setItem(PREVIEW_BG_KEY, state.previewBg);
-    } catch {
-      // Storage denied: the choice lives for this session only.
-    }
-    syncPreviewTools();
-  });
 
   // Keyboard: Ctrl+S saves the dirty widget, Ctrl+Shift+C copies its URL.
+  // Both belong to the Designer screen: Ctrl+Shift+C must not hijack a copy (or
+  // Chromium's inspect shortcut) while another screen is showing.
   document.addEventListener("keydown", (event) => {
     const mod = event.ctrlKey || event.metaKey;
     if (mod && !event.shiftKey && event.key.toLowerCase() === "s") {
@@ -1750,13 +2435,16 @@ function initWidgetDesigner() {
       return;
     }
     if (mod && event.shiftKey && event.key.toLowerCase() === "c") {
+      if (state.screen !== "designer") return;
       const url = $("wd-url").textContent.trim();
-      if (url !== "") {
-        event.preventDefault();
-        void copyText(url)
-          .then(() => toast("URL copiada"))
-          .catch(() => toast("No se pudo copiar"));
-      }
+      if (url === "") return;
+      event.preventDefault();
+      void copyText(url)
+        .then(() => {
+          markOnboardingCopied();
+          toast("URL copiada");
+        })
+        .catch(() => failCopy($("wd-url")));
     }
   });
 
@@ -1768,14 +2456,19 @@ function initWidgetDesigner() {
       markOnboardingCopied();
       toast("URL copiada");
     } catch {
-      toast("No se pudo copiar");
+      failCopy($("wd-url"));
     }
   });
   $("wd-test").addEventListener("click", async () => {
     const d = state.detail;
     if (!d) return;
+    if (!(await confirmTestAlert())) return;
     const result = await api.simulateWidget(d.id);
-    toast(result.ok ? "Prueba lanzada - mirá el preview" : result.message || "No se pudo probar");
+    toast(
+      result.ok
+        ? "Alerta de prueba lanzada · mirá la vista previa"
+        : "No se pudo lanzar la prueba",
+    );
   });
   $("wd-open").addEventListener("click", async () => {
     const d = state.detail;
@@ -2008,9 +2701,14 @@ function initSettings() {
     });
 
     if (result.issues.length > 0) {
-      for (const issue of result.issues) {
-        setText($("keyword-rules-error"), issue.message);
-      }
+      // Accumulate every issue: showing only the last one hid the rest.
+      setText(
+        $("keyword-rules-error"),
+        result.issues
+          .map((issue) => (issue ? issue.message : ""))
+          .filter(Boolean)
+          .join(" · "),
+      );
       return;
     }
     $("settings-ok").hidden = false;
@@ -2050,8 +2748,13 @@ async function boot() {
     setTimeout(() => {
       void refreshChannels();
     }, 4000);
-  } catch (error) {
-    $("topbar-status").textContent = `error al cargar: ${error.message}`;
+  } catch {
+    // Plain message; the technical detail is not user copy.
+    const status = $("topbar-status");
+    if (status) {
+      status.textContent = "No se pudo iniciar la app";
+      status.title = "Revisá la conexión y volvé a abrir Streamlet.";
+    }
     $("lamp").dataset.state = "error";
   } finally {
     hideBoot();
@@ -2059,69 +2762,3 @@ async function boot() {
 }
 
 void boot();
-
-
-/* Alerts section: the grouped OBS link plus one test button per alert.
-   Guarded and appended last so it can never break the shell boot. */
-function initAlertsGroup() {
-  try {
-    const code = document.getElementById("alerts-group-url");
-    const row = document.getElementById("alerts-group-buttons");
-    const copy = document.getElementById("alerts-group-copy");
-    const links = [
-      ["seguidor", "alert-follow"],
-      ["suscripción", "alert-sub"],
-      ["regalo", "alert-gift"],
-      ["donación", "alert-donation"],
-      ["canje", "alert-redeem"],
-      ["host", "alert-host"],
-    ];
-
-    function url() {
-      return String(state.baseUrl || "").replace(/\/$/, "") + "/alerts";
-    }
-
-    function fill() {
-      if (code) code.textContent = url();
-      if (row && row.childElementCount === 0) {
-        for (const [label, id] of links) {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.className = "btn";
-          button.textContent = "Probar " + label;
-          button.addEventListener("click", async () => {
-            try {
-              const result = await api.simulateWidget(id);
-              toast(result.ok ? "Prueba de " + label + " lanzada" : result.message || "No se pudo probar");
-            } catch (error) {
-              toast("No se pudo probar");
-            }
-          });
-          row.appendChild(button);
-        }
-      }
-    }
-
-    if (copy) {
-      copy.addEventListener("click", async () => {
-        try {
-          await copyText(url());
-          toast("URL grupal copiada");
-        } catch (error) {
-          toast("No se pudo copiar");
-        }
-      });
-    }
-
-    fill();
-    window.setTimeout(fill, 1500);
-  } catch (error) {
-    /* never take the shell down */
-  }
-}
-
-try {
-  initAlertsGroup();
-} catch (error) {
-  /* ignore */
-}

@@ -124,6 +124,20 @@ export interface CaptureEvent {
   type: string;
   at: string;
   actor?: string;
+  /** Event text for the panel snippet (chat `content`, else the payload `message`). */
+  message?: string;
+}
+
+/**
+ * The text a captured event shows in the panel snippet (S25). Chat events store
+ * their text as `content` (src/kick/normalize.ts); donations, hosts and pins as
+ * `message`. Anything else, or an empty string, projects nothing at all.
+ */
+function captureMessage(payload: Record<string, unknown>): string | undefined {
+  const raw = payload["message"] ?? payload["content"];
+  if (typeof raw !== "string") return undefined;
+  const text = raw.trim();
+  return text === "" ? undefined : text;
 }
 
 /** Per-channel capture health (socket + last event of each group). */
@@ -525,13 +539,15 @@ export function createApp(options: CreateAppOptions): App {
       const recent: CaptureEvent[] =
         firstId === undefined
           ? []
-          : store
-              .recentEvents(firstId, 12, ignored)
-              .map((event) => ({
+          : store.recentEvents(firstId, 12, ignored).map((event) => {
+              const message = captureMessage(event.payload);
+              return {
                 type: event.type,
                 at: event.at,
                 ...(event.actor?.name !== undefined ? { actor: event.actor.name } : {}),
-              }));
+                ...(message !== undefined ? { message } : {}),
+              };
+            });
       return { channels: channelStates, recent, errors: errorLog.slice(-5).reverse() };
     },
     beginAccountFlow() {

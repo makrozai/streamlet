@@ -1,16 +1,69 @@
 /* Stream Widgets Connector — app shell (MakroZai dark glass). */
 
+/* Brand face: --sans leads with Poppins. Only the weights the shell actually
+   sets are loaded — 400 (body + regular values), 500 (tiles, group counts),
+   600 (semibold) and 700 (bold). poppins-800.woff2 ships in src/ui/fonts for
+   widgets, but the shell never asks for 800. font-display: swap keeps first
+   paint on the fallback stack instead of blocking on the webfont. */
+@font-face {
+  font-family: "Poppins";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/poppins-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Poppins";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/poppins-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Poppins";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/poppins-600.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Poppins";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/poppins-700.woff2") format("woff2");
+}
+
 :root {
+  /* Canonical MakroZai brand tokens. Source of truth:
+     design/mk-design-system.css (the file scripts/embed-design-system.mjs embeds
+     into compiled widgets). The shell is a self-contained file:// document and
+     does not link the widget design system, so it embeds the subset it uses —
+     pinned to the canonical values by tests/app/ui-theming.test.ts. */
+  --mk-cream: #fffaca;
+  --mk-orchid: #eb99ff;
+  --mk-purple: #b342e8;
+  --mk-deep: #5e1d89;
+  --mk-abyss: #250d3a;
+  --mk-cream-72: rgba(255, 250, 202, 0.72);
+  --mk-orchid-55: rgba(235, 153, 255, 0.55);
+
+  /* Shell surfaces stay deeper than --mk-abyss (the approved dark mockup). */
   --abyss: #0c0416;
   --panel: #140922;
   --panel-raised: #1b0d2c;
   --line: rgba(255, 250, 202, 0.12);
   --line-soft: rgba(255, 250, 202, 0.08);
-  --text: #fffaca;
-  --text-muted: rgba(255, 250, 202, 0.58);
-  --accent: #d98bf0;
-  --accent-2: #9a34cf;
-  --deep: #3f1561;
+  --text: var(--mk-cream);
+  --text-muted: var(--mk-cream-72);
+  --accent: var(--mk-orchid);
+  --accent-2: var(--mk-purple);
+  --deep: var(--mk-deep);
+  /* Documented deviation from --mk-on-accent (#250d3a): the canonical value
+     measures 4.06:1 on the --accent-2 (#b342e8) stop of the button, rail and
+     toast gradient, which misses WCAG AA; the approved near-black keeps
+     4.57:1. Rationale recorded in the feature Log (L5). */
+  --on-accent: #12041f;
   --danger: #e5484d;
   --signal: #53fc18;
   --mono: "Cascadia Mono", "JetBrains Mono", Consolas, ui-monospace, monospace;
@@ -25,7 +78,7 @@ html, body { height: 100%; margin: 0; }
 body {
   display: flex;
   flex-direction: column;
-  background: #0c0416;
+  background: var(--abyss);
   color: var(--text);
   font: 14px/1.5 var(--sans);
   overflow: hidden;
@@ -34,12 +87,12 @@ body {
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background: rgba(217, 139, 240, 0.22);
+  background: rgba(235, 153, 255, 0.22);
   border: 2px solid transparent;
   border-radius: 999px;
   background-clip: padding-box;
 }
-::-webkit-scrollbar-thumb:hover { background: rgba(217, 139, 240, 0.42); background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: rgba(235, 153, 255, 0.42); background-clip: padding-box; }
 
 /* ── top bar ─────────────────────────────────────────────────── */
 .topbar {
@@ -53,7 +106,7 @@ body {
   /* Full-width gradient: the window controls sit on it, so no solid block. */
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0) 72%),
-    linear-gradient(95deg, #1c0d2e 0%, #140922 42%, #0c0416 100%);
+    linear-gradient(95deg, #1c0d2e 0%, #140922 42%, var(--abyss) 100%);
   -webkit-app-region: drag;
   user-select: none;
   position: relative;
@@ -62,11 +115,11 @@ body {
 .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .brand-mark {
   width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
-  overflow: hidden; flex: none; background: #250d3a; padding: 5px;
+  overflow: hidden; flex: none; background: var(--mk-abyss); padding: 5px;
 }
 .brand-logo { width: 100%; height: 100%; object-fit: contain; display: block; }
 .brand-title { font-size: 14px; font-weight: 600; line-height: 1.1; }
-.brand-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; max-width: 52ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; max-width: 52ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .spacer { flex: 1; }
 .status {
   display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px;
@@ -96,29 +149,29 @@ body {
 .identity-meta { display: flex; align-items: center; gap: 6px; }
 .platform-badge {
   display: inline-grid; place-items: center; width: 18px; height: 18px; flex: none;
-  color: #0c0416; background: var(--signal); border-radius: 5px;
+  color: var(--abyss); background: var(--signal); border-radius: 5px;
 }
 .platform-mark { width: 14px; height: 14px; display: block; }
 .platform-badge[data-platform="twitch"] { background: #a970ff; color: #fff; }
 .platform-badge[data-platform="youtube"] { background: #ff4d4d; color: #fff; }
 .live-pill {
-  font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
   padding: 1px 7px; border-radius: 999px; color: var(--text-muted);
   background: rgba(255, 250, 202, 0.08);
 }
-.live-pill[data-live="live"] { color: #0c0416; background: var(--signal); }
+.live-pill[data-live="live"] { color: var(--abyss); background: var(--signal); }
 
 /* Frameless window controls drawn over the same gradient. */.win-controls {
   display: flex; align-self: stretch; -webkit-app-region: no-drag; margin-left: 2px;
 }
 .win-btn {
-  width: 46px; height: 100%; border: 0; background: transparent; color: rgba(255, 250, 202, 0.72);
+  width: 46px; height: 100%; border: 0; background: transparent; color: var(--mk-cream-72);
   display: grid; place-items: center; cursor: default; transition: background 0.12s, color 0.12s;
 }
 .win-btn svg { width: 12px; height: 12px; }
 .win-btn:hover { background: rgba(255, 250, 202, 0.1); color: var(--text); }
 .win-btn:active { background: rgba(255, 250, 202, 0.16); }
-.win-btn.win-close:hover { background: #e5484d; color: #fff; }
+.win-btn.win-close:hover { background: var(--danger); color: #fff; }
 
 /* ── shell ───────────────────────────────────────────────────── */
 .shell { flex: 1; min-height: 0; display: grid; grid-template-columns: 74px 1fr; }
@@ -127,16 +180,21 @@ body {
   border-right: 1px solid var(--line); background: rgba(255, 255, 255, 0.015);
 }
 .rail-item {
-  display: flex; align-items: center; justify-content: center; width: 46px; height: 46px;
-  padding: 0; border: 0; border-radius: 13px; background: transparent; color: var(--text-muted);
-  cursor: pointer; transition: 0.15s;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  width: 66px; height: 56px; padding: 6px 2px; border: 0; border-radius: 13px; background: transparent;
+  color: var(--text-muted); cursor: pointer; transition: 0.15s;
 }
 .rail-item:hover { background: rgba(255, 250, 202, 0.06); color: var(--text); }
 .rail-item[aria-current] {
-  background: linear-gradient(150deg, var(--accent), var(--accent-2)); color: #12041f;
-  box-shadow: 0 10px 24px -12px rgba(154, 52, 207, 0.8);
+  background: linear-gradient(150deg, var(--accent), var(--accent-2)); color: var(--on-accent);
+  box-shadow: 0 10px 24px -12px rgba(179, 66, 232, 0.8);
 }
-.rail-label { display: none; }
+/* S28: the 74px rail has room for the label under the icon (F10); the title
+   and aria-label stay as redundancy for pointer and screen-reader users. */
+.rail-label {
+  display: block; max-width: 100%; font-size: 11px; font-weight: 600; line-height: 1;
+  letter-spacing: 0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .rail-ic { width: 16px; height: 16px; flex: none; }
 
 .content { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
@@ -151,11 +209,23 @@ h2 { font-size: 14px; font-weight: 600; margin: 26px 0 12px; }
 .note { color: var(--text-muted); font-size: 12px; margin: 8px 0 0; }
 .hint { color: var(--text-muted); font-size: 12px; }
 .hint.warn { color: #ffd08a; }
+/* Docs body helpers: `renderRich` emits .token spans and the docs modal marks
+   secondary words with .muted; both had no rule at all before S23. */
+.muted { color: var(--text-muted); }
+.token {
+  font-family: var(--mono); font-size: 0.94em; color: var(--accent);
+  background: rgba(10, 3, 18, 0.6); border-radius: 7px; padding: 1px 6px;
+}
 .mono { font-family: var(--mono); }
 .error { color: #ff9aa0; font-size: 12px; margin: 6px 0 0; min-height: 1em; }
 .ok-line { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 12px; }
 .ok-line[hidden] { display: none; }
 code { font-family: var(--mono); font-size: 0.92em; }
+/* Visually hidden heading text that still participates in the outline. */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
 
 /* forms */
 .row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
@@ -167,11 +237,15 @@ code { font-family: var(--mono); font-size: 0.92em; }
   padding: 11px 12px; border-radius: 10px;
   border: 1px solid rgba(255, 250, 202, 0.18);
   background: #06010c; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
-  outline: none; transition: 0.15s;
+  transition: 0.15s;
 }
 .field textarea { min-height: 96px; resize: vertical; font-family: var(--mono); font-size: 12.5px; }
 .field input:focus, .field select:focus, .field textarea:focus {
-  border-color: rgba(217, 139, 240, 0.55); box-shadow: 0 0 0 3px rgba(217, 139, 240, 0.14);
+  border-color: var(--mk-orchid-55); box-shadow: 0 0 0 3px rgba(235, 153, 255, 0.14);
+}
+/* Keyboard focus needs a solid ring (>=3:1), not just the 0.14-alpha glow. */
+.field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
 }
 .btn, .btn-primary {
   display: inline-flex; align-items: center; gap: 8px;
@@ -184,7 +258,7 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .btn.ghost:hover { background: rgba(255, 250, 202, 0.08); color: var(--text); }
 .btn[hidden] { display: none; }
 .btn-primary[hidden] { display: none; }
-.btn-primary { background: linear-gradient(150deg, var(--accent), var(--accent-2)); color: #12041f; }
+.btn-primary { background: linear-gradient(150deg, var(--accent), var(--accent-2)); color: var(--on-accent); }
 .btn-primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
 .actions { display: flex; gap: 9px; flex-wrap: wrap; align-items: center; margin-top: 16px; }
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
@@ -192,6 +266,16 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .list .slug { font-weight: 600; }
 .list .meta { color: var(--text-muted); font-size: 12px; }
 .panel { padding: 18px; border-radius: 14px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); max-width: 760px; }
+/* S26: at 1920px the 760px column left over half the window blank. Canales puts
+   the account/list column and the capture column side by side; Ajustes centers
+   its single editing column instead. */
+.channels-grid {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 26px; align-items: start; max-width: 1560px;
+}
+.channels-col { min-width: 0; }
+.channels-grid .panel, .channels-grid .list { max-width: none; }
+.settings-page { max-width: 760px; margin: 0 auto; }
 .account-card { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; }
 .account-main { display: flex; align-items: center; gap: 13px; min-width: 0; flex: 1 1 260px; }
 .account-avatar { width: 46px; height: 46px; font-size: 15px; }
@@ -210,7 +294,7 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .onboarding[hidden] { display: none; }
 .onboarding-head { display: flex; align-items: center; gap: 12px; }
 .onboarding-kicker {
-  font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent);
+  font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent);
   font-weight: 700;
 }
 .onboarding-head h2 { font-size: 17px; margin: 2px 0 0; }
@@ -232,18 +316,28 @@ code { font-family: var(--mono); font-size: 0.92em; }
   display: flex; align-items: center; gap: 11px; padding: 9px 11px; border-radius: 11px;
   background: rgba(255, 250, 202, 0.03); border: 1px solid var(--line-soft);
 }
-.onboarding-step.done { opacity: 0.62; }
+/* Completed rows dim the title only: row opacity dragged the hint and the check
+   mark below 4.5:1 / 3:1. */
+.onboarding-step.done .step-title { color: var(--text-muted); }
 .step-mark {
   width: 24px; height: 24px; border-radius: 50%; flex: none; display: grid; place-items: center;
   font-size: 11px; font-weight: 700; color: var(--text-muted);
   background: rgba(255, 250, 202, 0.08);
 }
-.onboarding-step.done .step-mark { color: #12041f; background: var(--signal); }
+.onboarding-step.done .step-mark { color: var(--on-accent); background: var(--signal); }
 .step-copy { min-width: 0; }
 .step-title { font-size: 13px; font-weight: 600; }
-.step-hint { font-size: 11.5px; color: var(--text-muted); margin-top: 1px; }
+.step-hint { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
 .onboarding-step .btn { margin-left: auto; flex: none; }
 .onboarding-step.done .btn { visibility: hidden; }
+/* S24: a finished checklist (3/3) collapses to one line instead of ~300px of
+   completed rows. Only the class hides them: the rows stay mounted so a step
+   that regresses re-expands the full checklist in place. */
+.onboarding.is-complete { padding: 12px 20px; margin-bottom: 16px; }
+.onboarding.is-complete .onboarding-head h2 { margin: 0; font-size: 15px; color: var(--signal); }
+.onboarding.is-complete .onboarding-kicker,
+.onboarding.is-complete .onboarding-bar,
+.onboarding.is-complete .onboarding-steps { display: none; }
 .onboarding-show { margin: 0 0 16px; }
 
 /* Capture panel: socket + last event per group + recent events. */.capture-card { display: flex; flex-direction: column; gap: 13px; }
@@ -257,25 +351,33 @@ code { font-family: var(--mono); font-size: 0.92em; }
   border: 1px solid var(--line-soft); min-width: 0;
 }
 .capture-group .label {
-  display: block; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase;
+  display: block; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--text-muted);
 }
 .capture-group .value { display: block; font-size: 12px; font-weight: 600; margin-top: 2px; }
-.capture-group.is-empty .value { color: var(--text-muted); font-weight: 400; }
+/* Rows without data are hidden (S25), so the panel never shows a grid of '—'. */
+.capture-group[hidden] { display: none; }
 .capture-section { border-top: 1px solid var(--line-soft); padding-top: 11px; }
 .capture-sub {
-  font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase;
+  font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--text-muted); margin-bottom: 7px;
 }
 .capture-events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
 .capture-events li { display: flex; align-items: baseline; gap: 8px; font-size: 12px; min-width: 0; }
 .capture-events .type {
-  flex: none; font-size: 10px; font-weight: 700; letter-spacing: 0.04em;
-  text-transform: uppercase; color: var(--accent); background: rgba(217, 139, 240, 0.12);
+  flex: none; font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--accent); background: rgba(235, 153, 255, 0.12);
   border-radius: 999px; padding: 1px 8px;
 }
 .capture-events .actor { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.capture-events .time { margin-left: auto; color: var(--text-muted); font-size: 11px; flex: none; }
+.capture-events .snippet {
+  min-width: 0; color: var(--text-muted); font-size: 12px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.capture-events .snippet[hidden] { display: none; }
+.capture-events .time { margin-left: auto; color: var(--text-muted); font-size: 12px; flex: none; }
+/* S25: "hace 14 d" must not read as live — old rows carry a stale suffix. */
+.capture-events li.is-stale .time { color: #ffd08a; }
 .capture-error {
   padding: 9px 11px; border-radius: 10px; font-size: 12px;
   color: #ffd9da; background: rgba(229, 72, 77, 0.12); border: 1px solid rgba(229, 72, 77, 0.25);
@@ -309,8 +411,8 @@ code { font-family: var(--mono); font-size: 0.92em; }
   position: fixed; inset: 56px 0 0 0; z-index: 40; display: grid; place-items: center;
   padding: 28px;
   background:
-    radial-gradient(90% 70% at 50% 0%, rgba(63, 21, 97, 0.55), transparent 70%),
-    #0c0416;
+    radial-gradient(90% 70% at 50% 0%, rgba(94, 29, 137, 0.55), transparent 70%),
+    var(--abyss);
 }
 .login-gate[hidden] { display: none; }
 .login-card {
@@ -318,15 +420,15 @@ code { font-family: var(--mono); font-size: 0.92em; }
   display: flex; flex-direction: column; align-items: center; gap: 10px;
   background: var(--glass); border: 1px solid var(--line); box-shadow: var(--shadow);
 }
-.login-logo { width: 72px; height: 72px; border-radius: 20px; background: #250d3a; padding: 10px; box-sizing: border-box; }
+.login-logo { width: 72px; height: 72px; border-radius: 20px; background: var(--mk-abyss); padding: 10px; box-sizing: border-box; }
 .login-kicker {
-  font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+  font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
   color: var(--accent); font-weight: 700;
 }
 .login-card h1 { font-size: 24px; margin: 2px 0 0; }
 .login-card p { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.55; max-width: 34ch; }
 .login-card .btn-primary { margin-top: 10px; }
-.login-foot { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--text-muted); margin-top: 4px; }
+.login-foot { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); margin-top: 4px; }
 
 /* Custom confirm modal (same visual language as the shell). */
 .modal-backdrop {
@@ -338,7 +440,7 @@ code { font-family: var(--mono); font-size: 0.92em; }
   width: min(430px, 100%); padding: 22px 24px; border-radius: 18px;
   background: var(--panel-raised); border: 1px solid var(--line); box-shadow: var(--shadow);
 }
-.modal-card h3 { margin: 0 0 6px; font-size: 17px; }
+.modal-card h2 { margin: 0 0 6px; font-size: 17px; }
 .modal-card p { margin: 0 0 18px; color: var(--text-muted); font-size: 13px; line-height: 1.55; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .btn-primary.danger { background: var(--danger); color: #fff; box-shadow: none; }
@@ -348,12 +450,12 @@ code { font-family: var(--mono); font-size: 0.92em; }
   position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 12px;
   background:
-    radial-gradient(120% 90% at 50% 0%, rgba(63, 21, 97, 0.55), transparent 70%),
-    #0c0416;
+    radial-gradient(120% 90% at 50% 0%, rgba(94, 29, 137, 0.55), transparent 70%),
+    var(--abyss);
   transition: opacity 0.28s ease;
 }
 .boot.is-hidden { opacity: 0; pointer-events: none; }
-.boot-logo { width: 64px; height: 64px; border-radius: 18px; box-shadow: var(--shadow); background: #250d3a; padding: 9px; box-sizing: border-box; }
+.boot-logo { width: 64px; height: 64px; border-radius: 18px; box-shadow: var(--shadow); background: var(--mk-abyss); padding: 9px; box-sizing: border-box; }
 .boot-title { font-size: 16px; font-weight: 600; }
 .boot-text { font-size: 12.5px; color: var(--text-muted); }
 .boot-bar {
@@ -388,7 +490,8 @@ code { font-family: var(--mono); font-size: 0.92em; }
   width: 100%; padding: 8px 11px; border-radius: 9px; border: 1px solid var(--line);
   background: rgba(10, 3, 18, 0.55); color: var(--text); font: 12.5px var(--sans);
 }
-.wl-search input:focus { outline: none; border-color: rgba(217, 139, 240, 0.55); }
+.wl-search input:focus { border-color: var(--mk-orchid-55); }
+.wl-search input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .count { margin-left: auto; font-size: 11px; color: var(--text-muted); background: rgba(255, 250, 202, 0.08); border-radius: 999px; padding: 2px 9px; }
 .widget-groups { overflow: auto; padding: 2px 8px 16px; min-height: 0; }
 .group { margin-top: 4px; }
@@ -410,8 +513,8 @@ code { font-family: var(--mono); font-size: 0.92em; }
   text-align: left; font: 500 13px var(--sans); cursor: pointer; transition: 0.15s;
 }
 .tile:hover { background: rgba(255, 250, 202, 0.06); }
-.tile[aria-selected] {
-  background: linear-gradient(120deg, rgba(217, 139, 240, 0.16), rgba(154, 52, 207, 0.1));
+.tile[aria-current="true"] {
+  background: linear-gradient(120deg, rgba(235, 153, 255, 0.16), rgba(179, 66, 232, 0.1));
   box-shadow: inset 2px 0 0 var(--accent);
 }
 .tile .tico {
@@ -422,17 +525,17 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .tile .tmeta { margin-left: auto; display: flex; align-items: center; gap: 5px; flex: none; }
 .tile .tname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tchip {
-  font-size: 10px; font-weight: 600; color: var(--text-muted); background: rgba(255, 250, 202, 0.07);
+  font-size: 11px; font-weight: 600; color: var(--text-muted); background: rgba(255, 250, 202, 0.07);
   border-radius: 999px; padding: 1px 7px; font-family: var(--mono);
 }
-.tchip.own { color: #12041f; background: var(--accent); font-family: var(--sans); }
+.tchip.own { color: var(--on-accent); background: var(--accent); font-family: var(--sans); }
 
 /* Hero overflow menu: one primary action stays visible. */
 
 .widget-detail { overflow: auto; padding: 24px 28px 44px; min-height: 0; }
 .wd-empty { padding: 60px 24px; color: var(--text-muted); text-align: center; }
 .wd-head { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 18px; }
-.wd-head h1 { margin: 0; font-size: 22px; }
+.wd-head h2 { margin: 0; font-size: 22px; }
 .wd-head p { margin: 4px 0 0; color: var(--text-muted); font-size: 13px; max-width: 56ch; }
 .chips { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .chip { font-size: 11px; padding: 5px 10px; border-radius: 999px; background: rgba(255, 250, 202, 0.08); color: var(--text-muted); }
@@ -443,9 +546,20 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .seg { display: inline-flex; padding: 3px; border-radius: 9px; background: rgba(10, 3, 18, 0.5); border: 1px solid var(--line); }
 .seg button {
   border: 0; background: transparent; color: var(--text-muted); cursor: pointer;
-  font: 600 11px var(--sans); padding: 4px 10px; border-radius: 7px;
+  font: 600 12px var(--sans); padding: 4px 10px; border-radius: 7px;
+  display: inline-flex; align-items: center; justify-content: center; min-height: 24px;
 }
-.seg button.is-active { background: linear-gradient(150deg, var(--accent), var(--accent-2)); color: #12041f; }
+.seg button.is-active { background: linear-gradient(150deg, var(--accent), var(--accent-2)); color: var(--on-accent); }
+/* S27: background swatches show the three options instead of a cycling label. */
+.swatch {
+  width: 11px; height: 11px; border-radius: 3px; flex: none; margin-right: 6px;
+  border: 1px solid rgba(255, 250, 202, 0.35);
+}
+.swatch-dark { background: #0b0414; }
+.swatch-checker {
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.32) 0% 25%, transparent 0% 50%) 50%/6px 6px, rgba(8, 2, 14, 0.55);
+}
+.swatch-light { background: #e9e5f2; }
 .btn-sm { padding: 6px 11px; font-size: 12px; }
 .stage.is-native { overflow: auto; align-items: flex-start; justify-content: flex-start; }
 .stage.is-native .frame-wrap { margin: auto; }
@@ -518,7 +632,10 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .rules-advanced > summary { cursor: pointer; font-size: 12px; color: var(--text-muted); }
 .rules-advanced > summary:hover { color: var(--text); }
 .rules-advanced[open] > summary { color: var(--text); margin-bottom: 12px; }
-@media (max-width: 720px) {
+/* Electron enforces minWidth 1040 (electron/main.ts), so the shell can reach
+   anything from 1040px up. 720px never fired; 1180px is a real narrow-window
+   state where the keyword rule rows stack instead of squeezing. */
+@media (max-width: 1180px) {
   .rule-row { grid-template-columns: 1fr; }
 }
 
@@ -531,38 +648,47 @@ code { font-family: var(--mono); font-size: 0.92em; }
   box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 .sheet-top { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
-.sheet-top h3 { margin: 0; flex: 1; font-size: 18px; }
+.sheet-top h2 { margin: 0; flex: 1; font-size: 18px; }
 .icon-btn { width: 34px; height: 34px; border: 0; border-radius: 10px; background: rgba(255, 250, 202, 0.08); color: var(--text); display: grid; place-items: center; cursor: pointer; font-size: 18px; line-height: 1; }
-.sheet h4 { margin: 18px 0 8px; font-size: 12px; color: var(--text-muted); font-weight: 600; }
+.sheet h3 { margin: 18px 0 8px; font-size: 12px; color: var(--text-muted); font-weight: 600; }
 .sheet p { color: var(--text-muted); font-size: 13px; line-height: 1.6; }
 .sheet .files { display: grid; gap: 7px; }
 .sheet .files .row { display: flex; gap: 10px; align-items: center; font-size: 13px; padding: 9px 11px; border-radius: 10px; background: rgba(255, 250, 202, 0.07); }
 .sheet .files code, .sheet pre { font-family: var(--mono); }
-.sheet .req { font-size: 10px; padding: 2px 7px; border-radius: 999px; background: rgba(217, 139, 240, 0.18); color: var(--accent); }
-.sheet .opt { font-size: 10px; padding: 2px 7px; border-radius: 999px; background: rgba(255, 250, 202, 0.08); color: var(--text-muted); }
+.sheet .req { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(235, 153, 255, 0.14); color: #f4e2ff; }
+.sheet .opt { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(255, 250, 202, 0.08); color: var(--text-muted); }
 .sheet pre { font-size: 12px; background: rgba(10, 3, 18, 0.6); border-radius: 10px; padding: 12px; overflow: auto; color: var(--text); }
+/* S35: the streamer-facing OBS guide is a numbered step list above the
+   developer material. */
+.sheet .docs-steps { margin: 8px 0 14px; padding-left: 22px; display: grid; gap: 8px; font-size: 13px; line-height: 1.55; color: var(--text-muted); }
+.sheet .docs-steps b { color: var(--text); }
+.sheet .docs-steps code { font-family: var(--mono); font-size: 12px; color: var(--text); background: rgba(10, 3, 18, 0.6); padding: 2px 6px; border-radius: 6px; }
+.sheet .note b { color: var(--text); }
 .tokens { display: flex; flex-wrap: wrap; gap: 7px; }
 .tokens code { font-family: var(--mono); font-size: 11.5px; background: rgba(10, 3, 18, 0.6); color: var(--text); padding: 4px 9px; border-radius: 8px; }
 .toast {
   position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none;
-  background: linear-gradient(150deg, var(--accent), var(--accent-2)); color: #12041f; font-weight: 600; font-size: 13px;
-  padding: 12px 18px; border-radius: 12px; box-shadow: 0 20px 50px -18px rgba(154, 52, 207, 0.8);
+  background: linear-gradient(150deg, var(--accent), var(--accent-2)); color: var(--on-accent); font-weight: 600; font-size: 13px;
+  padding: 12px 18px; border-radius: 12px; box-shadow: 0 20px 50px -18px rgba(179, 66, 232, 0.8);
   transition: 0.28s; z-index: 80;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 .toast[hidden] { display: none; }
 
-@media (max-width: 1040px) {
+/* S10: 1040px was the same as Electron's minWidth, so the collapsed layout only
+   appeared at exactly the minimum width. 1180px covers the narrow band the
+   window can actually reach (1040-1180) and never fired before. */
+@media (max-width: 1180px) {
   .designer { grid-template-columns: 260px 1fr; }
   .split { grid-template-columns: 1fr; }
+  .channels-grid { grid-template-columns: 1fr; }
 }
 
-.wl-alerts { padding: 16px 18px; border-top: 1px solid var(--line); flex: none; }
-.wl-alerts h3 { font-size: 13px; margin: 0 0 6px; font-weight: 600; }
-.wl-alerts .url-row { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
-.wl-alerts code { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wl-alerts .actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
-.wl-alerts .actions .btn { font-size: 11px; padding: 4px 8px; }
+/* S34: the grouped alerts page is a list entry, so the pinned sidebar panel is
+   gone; its six test buttons live in the detail page's hero instead. */
+.wd-alert-tests { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.wd-alert-tests .btn { font-size: 12px; padding: 5px 9px; min-height: 24px; }
+.wd-alert-tests[hidden] { display: none; }
 
 /* Accessibility: reduced motion neutralizes the looping decorative shell
    motion (skeleton sweep, spinner, boot bar) while keeping an instant

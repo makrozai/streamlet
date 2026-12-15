@@ -27,6 +27,30 @@ import { applyPreviewConfig, parsePreviewConfig } from "./preview-config.js";
 /** SSE endpoint path — the bus contract's `busUrl`. */
 export const BUS_PATH = "/live";
 
+/**
+ * Widget-page Content-Security-Policy (S37), derived from what compiled
+ * widgets actually load (audited across `widgets/<pkg>/{index.html,style.css,widget.js}`
+ * and the compiler/runtime injection):
+ * - inline `<style>` blocks (design-system tokens/primitives/motion + the
+ *   design's `style.css`) and inline `<script>` tags (widget.js, the injected
+ *   bridge) → 'unsafe-inline' on script-src/style-src;
+ * - widget fonts served by this same server at `/fonts/*` → font-src 'self';
+ * - Kick emote CDN (`https://files.kick.com/emotes/` in chat-overlay's
+ *   widget.js) plus badge/avatar images from the same host (`image_url` /
+ *   `profile_pic`), and `data:` for inlined design assets → img-src;
+ * - the alert widgets' `DEFAULT_DING = "data:audio/wav;base64,…"` played via
+ *   `new Audio(url).play()` (all six `widgets/alert-<x>/widget.js`) →
+ *   media-src 'self' data:. `soundUrl` is read from `#swc-config`, but no
+ *   declared option produces one (`widget-options.ts` declares only
+ *   `durationSeconds` for alerts, and unknown keys are dropped), so no remote
+ *   media host is allowed;
+ * - the same-origin SSE stream (`/live`, EventSource) → connect-src 'self';
+ * - the `/alerts` page's own widget iframes (`/w/...`) → frame-src 'self'.
+ * No `unsafe-eval`: nothing in the runtime evaluates strings as code.
+ */
+export const WIDGET_CSP =
+  "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://files.kick.com; media-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'";
+
 /** Options handed to the bridge injector per widget. */
 export interface BridgeInjectOptions {
   /** SSE endpoint URL the widget's bridge connects to (bus contract `busUrl`). */
@@ -147,6 +171,7 @@ function route(
     res.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
+      "Content-Security-Policy": WIDGET_CSP,
     });
     res.end(ALERTS_PAGE.replaceAll("'demo'", JSON.stringify(DEMO_CHANNEL)));
     return;
@@ -214,6 +239,7 @@ function respond(res: ServerResponse, status: number, contentType: string, body:
     // widget after a rebuild). Never let them cache.
     "Cache-Control": "no-store, no-cache, must-revalidate",
     Pragma: "no-cache",
+    "Content-Security-Policy": WIDGET_CSP,
   });
   res.end(body);
 }

@@ -97,6 +97,38 @@ describe("widget server", () => {
     expect(injectCalls[0]?.options).toEqual({ busUrl: "/live", channelId: "chan-1" });
   });
 
+  it("sends the widget CSP header on /w/<id> and /alerts (S37)", async () => {
+    await startServer(stubBus());
+
+    const widget = await request(port, "/w/abc");
+    const header = widget.headers["content-security-policy"];
+    expect(typeof header).toBe("string");
+    const policy = String(header);
+    // Derived from what compiled widgets load: inline design-system CSS and
+    // inline widget.js/bridge scripts, same-origin /fonts, the Kick emote CDN
+    // (plus badge/avatar images) and the same-origin SSE stream.
+    expect(policy).toContain("default-src 'self'");
+    expect(policy).toContain("script-src 'self' 'unsafe-inline'");
+    expect(policy).toContain("style-src 'self' 'unsafe-inline'");
+    expect(policy).toContain("font-src 'self'");
+    expect(policy).toContain("img-src 'self' data: https://files.kick.com");
+    // The alert widgets play their data:audio/wav ding through new Audio().
+    expect(policy).toContain("media-src 'self' data:");
+    expect(policy).toContain("connect-src 'self'");
+    expect(policy).toContain("frame-src 'self'");
+    expect(policy).toContain("object-src 'none'");
+    expect(policy).not.toContain("unsafe-eval");
+
+    // ?preview=<json> keeps serving the same document under the same policy.
+    const preview = await request(port, "/w/abc?preview=%7B%7D");
+    expect(preview.status).toBe(200);
+    expect(preview.headers["content-security-policy"]).toBe(policy);
+
+    const alerts = await request(port, "/alerts");
+    expect(alerts.status).toBe(200);
+    expect(alerts.headers["content-security-policy"]).toBe(policy);
+  });
+
   it("binds ?demo=1 to the reserved demo channel", async () => {
     await startServer(stubBus());
 

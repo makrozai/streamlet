@@ -8,7 +8,7 @@
  * with a hand-cranked timer scheduler and a scripted shellApi.
  */
 
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { createContext, runInContext } from "node:vm";
@@ -117,6 +117,7 @@ class FakeElement {
   /* form-ish state the shell reads and writes */
   value = "";
   type = "";
+  min = "";
   disabled = false;
   checked = false;
   src = "";
@@ -410,6 +411,8 @@ interface CaptureEvent {
   type: string;
   actor?: string;
   at: string;
+  /** Chat text when the capture payload carries it (S25). */
+  message?: string;
 }
 
 interface CaptureData {
@@ -437,6 +440,16 @@ interface Harness {
   doc: FakeDocument;
   scheduler: Scheduler;
   calls: { getState: number; capture: number; refreshAccount: number; widgetList: number };
+  /** Widget ids the detail IPC was asked for (the synthetic group never asks). */
+  detailIds: string[];
+  /** Payloads forwarded to the widget save IPC. */
+  savedConfigs: Array<Record<string, unknown>>;
+  /** URLs handed to the OS browser (openUrl). */
+  openedUrls: string[];
+  /** Widget ids sent to the sample-event IPC (simulateWidget). */
+  simulatedIds: string[];
+  /** Widget ids sent to the reset-design IPC (resetWidgetDesign). */
+  resetIds: string[];
   info: ShellInfo;
   capture: CaptureData;
   run<T = unknown>(code: string): T;
@@ -452,7 +465,22 @@ const flush = async (rounds = 8): Promise<void> => {
   for (let i = 0; i < rounds; i += 1) await new Promise((done) => setImmediate(done));
 };
 
-function bootShell(overrides: { info?: Partial<ShellInfo>; capture?: CaptureData } = {}): Harness {
+interface BootOverrides {
+  info?: Partial<ShellInfo>;
+  capture?: CaptureData;
+  widgets?: Array<Record<string, unknown>>;
+  widgetDetail?: (id: string) => unknown;
+  /** Variable guide IPC row list the docs modal reads (tokens). */
+  guide?: () => unknown;
+  /** When set, the widget list IPC rejects with this message. */
+  widgetListError?: string;
+  /** Issues the settings save IPC returns. */
+  saveSettingsIssues?: Array<{ message: string }>;
+  /** When set, the widget save IPC rejects with these issues. */
+  widgetSaveIssues?: Array<{ message: string }>;
+}
+
+function bootShell(overrides: BootOverrides = {}): Harness {
   const doc = new FakeDocument();
   seedShellDom(doc, readFileSync(HTML_PATH, "utf8"));
   const scheduler = new Scheduler();
@@ -487,6 +515,11 @@ function bootShell(overrides: { info?: Partial<ShellInfo>; capture?: CaptureData
   };
 
   const calls = { getState: 0, capture: 0, refreshAccount: 0, widgetList: 0 };
+  const detailIds: string[] = [];
+  const savedConfigs: Array<Record<string, unknown>> = [];
+  const openedUrls: string[] = [];
+  const simulatedIds: string[] = [];
+  const resetIds: string[] = [];
 
   const api = {
     getState: async (): Promise<ShellInfo> => {
@@ -503,7 +536,39 @@ function bootShell(overrides: { info?: Partial<ShellInfo>; capture?: CaptureData
     },
     widgetList: async (): Promise<unknown[]> => {
       calls.widgetList += 1;
-      return [];
+      if (overrides.widgetListError !== undefined) throw new Error(overrides.widgetListError);
+      return overrides.widgets ?? [];
+    },
+    widgetDetail: async (id: string): Promise<unknown> => {
+      detailIds.push(id);
+      return overrides.widgetDetail ? overrides.widgetDetail(id) : { ok: false };
+    },
+    guide: async (): Promise<unknown> =>
+      overrides.guide ? overrides.guide() : { ok: true, entries: [] },
+    simulateWidget: async (id: string): Promise<{ ok: boolean }> => {
+      simulatedIds.push(id);
+      return { ok: true };
+    },
+    widgetSaveConfig: async (
+      payload: Record<string, unknown>,
+    ): Promise<{ ok: boolean; issues?: Array<{ message: string }> }> => {
+      savedConfigs.push(payload);
+      if (overrides.widgetSaveIssues !== undefined) {
+        return { ok: false, issues: overrides.widgetSaveIssues };
+      }
+      return { ok: true };
+    },
+    resetWidgetDesign: async (id: string): Promise<{ ok: boolean }> => {
+      resetIds.push(id);
+      return { ok: true };
+    },
+    saveSettings: async (): Promise<{ ok: boolean; issues: Array<{ message: string }> }> => ({
+      ok: true,
+      issues: overrides.saveSettingsIssues ?? [],
+    }),
+    openUrl: async (url: string): Promise<{ ok: boolean }> => {
+      openedUrls.push(url);
+      return { ok: true };
     },
     setOnboarding: async (): Promise<{ ok: boolean }> => ({ ok: true }),
     onStateChanged: (): void => {},
@@ -535,6 +600,7 @@ function bootShell(overrides: { info?: Partial<ShellInfo>; capture?: CaptureData
     window: win,
     document: doc,
     Element: FakeElement,
+    URLSearchParams,
     navigator: {},
     localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
     setTimeout: (fn: () => unknown, ms?: number) => scheduler.setTimeout(fn, ms),
@@ -554,6 +620,11 @@ function bootShell(overrides: { info?: Partial<ShellInfo>; capture?: CaptureData
     doc,
     scheduler,
     calls,
+    detailIds,
+    savedConfigs,
+    openedUrls,
+    simulatedIds,
+    resetIds,
     info,
     capture,
     run,
@@ -597,9 +668,7 @@ function sameNodes(a: FakeElement[], b: FakeElement[]): boolean {
 
 const shells: Harness[] = [];
 
-async function bootedShell(
-  overrides: { info?: Partial<ShellInfo>; capture?: CaptureData } = {},
-): Promise<Harness> {
+async function bootedShell(overrides: BootOverrides = {}): Promise<Harness> {
   const harness = bootShell(overrides);
   shells.push(harness);
   await harness.flush();
@@ -689,40 +758,43 @@ describe("shell renderer — onboarding checklist", () => {
     const second = list.children[1] as FakeElement;
     expect(second.className).toBe("onboarding-step");
     expect(second.children[0]?.textContent).toBe("2");
-    expect(second.children[1]?.children[1]?.textContent).toBe("Esperando la conexión del socket…");
+    expect(second.children[1]?.children[1]?.textContent).toBe("Esperando eventos en vivo…");
   });
 });
 
 describe("shell renderer — capture panel", () => {
   it("renders the socket, grouped counters and event list the panel shows today", async () => {
     const shell = await bootedShell();
-    expect(shell.doc.getElementById("capture-socket")?.textContent).toBe("Socket conectado");
+    expect(shell.doc.getElementById("capture-socket")?.textContent).toBe("Recibiendo eventos en vivo");
     expect(shell.doc.getElementById("capture-lamp")?.dataset.state).toBe("live");
-    expect(shell.doc.getElementById("capture-updated")?.textContent).toBe("Poller: ahora");
+    expect(shell.doc.getElementById("capture-updated")?.textContent).toBe("Actualizado ahora");
 
     const groups = shell.captureGroups();
+    // The row pool stays at nine so polls patch in place; only rows with data
+    // are visible (S25: the seven "—" tiles are gone from the panel).
     expect(groups.children).toHaveLength(9);
-    expect(groups.children.map((row) => row.className)).toEqual([
-      "capture-group",
-      "capture-group",
-      "capture-group is-empty",
-      "capture-group is-empty",
-      "capture-group is-empty",
-      "capture-group is-empty",
-      "capture-group is-empty",
-      "capture-group is-empty",
-      "capture-group is-empty",
+    expect(groups.children.map((row) => row.hidden)).toEqual([
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
     ]);
     expect(groups.children[0]?.children[0]?.textContent).toBe("Seguidores");
     expect(groups.children[0]?.children[1]?.textContent).toBe("ahora");
     expect(groups.children[1]?.children[1]?.textContent).toBe("hace 4 min");
-    expect(groups.children[8]?.children[1]?.textContent).toBe("—");
+    expect(groups.children[8]?.children[1]?.textContent).toBe("");
 
     const events = shell.captureEvents();
     expect(events.children).toHaveLength(1);
     expect(events.children[0]?.children.map((child) => child.className)).toEqual([
       "type",
       "actor",
+      "snippet",
       "time",
     ]);
     expect(events.children[0]?.children[0]?.textContent).toBe("Seguidor");
@@ -796,7 +868,9 @@ describe("shell renderer — capture panel", () => {
     await shell.tick(5000);
     const errorBox = shell.doc.getElementById("capture-error") as FakeElement;
     expect(errorBox.hidden).toBe(false);
-    expect(errorBox.textContent).toBe("Último error: 403 Forbidden (ahora)");
+    expect(shell.doc.getElementById("capture-error-text")?.textContent).toBe(
+      "No se pudo leer la captura (ahora).",
+    );
   });
 });
 
@@ -847,5 +921,1166 @@ describe("shell renderer — polls on hidden screens", () => {
     expect(shell.onboardingSteps().children).toHaveLength(3);
     expect(shell.captureGroups().children).toHaveLength(9);
     expect(shell.doc.getElementById("widget-count")?.textContent).toBe("0");
+  });
+});
+
+/* ── a11y semantics (S6-S7) ───────────────────────────────────── */
+
+const A11Y_WIDGETS: Array<Record<string, unknown>> = [
+  {
+    id: "w1",
+    type: "alert-follow",
+    name: "Alerta",
+    description: "",
+    size: { width: 200, height: 80 },
+    hasOverride: false,
+  },
+  {
+    id: "w2",
+    type: "goal-followers",
+    name: "Meta",
+    description: "",
+    size: { width: 300, height: 60 },
+    hasOverride: false,
+  },
+];
+
+function a11yDetail(id: string): unknown {
+  const widget = A11Y_WIDGETS.find((entry) => entry.id === id);
+  if (!widget) return { ok: false };
+  return {
+    ok: true,
+    detail: {
+      type: widget.type,
+      id: widget.id,
+      name: widget.name,
+      description: "",
+      size: widget.size,
+      url: `http://localhost:8710/w/${id}`,
+      source: "builtin",
+      designSystem: true,
+      textSlots: [],
+      options: [],
+      config: {},
+    },
+  };
+}
+
+describe("shell renderer — a11y semantics (S6-S7)", () => {
+  it("mounts #toast and #settings-ok as polite live regions and keeps the toast flow working", async () => {
+    const shell = await bootedShell();
+    const toast = shell.doc.getElementById("toast") as FakeElement;
+    expect(toast.getAttribute("role")).toBe("status");
+    expect(toast.getAttribute("aria-live")).toBe("polite");
+
+    const settingsOk = shell.doc.getElementById("settings-ok") as FakeElement;
+    expect(settingsOk.getAttribute("role")).toBe("status");
+    expect(settingsOk.getAttribute("aria-live")).toBe("polite");
+
+    shell.run('toast("URL copiada")');
+    expect(shell.doc.getElementById("toast-text")?.textContent).toBe("URL copiada");
+    expect(toast.hidden).toBe(false);
+    await shell.tick(16);
+    expect(toast.classList.contains("show")).toBe(true);
+    // The live region node is never replaced, so the announcement stays wired.
+    expect(shell.doc.getElementById("toast")).toBe(toast);
+    expect(toast.getAttribute("role")).toBe("status");
+    await shell.tick(1900);
+    expect(toast.classList.contains("show")).toBe(false);
+    await shell.tick(280);
+    expect(toast.hidden).toBe(true);
+  });
+
+  it("marks the selected tile with aria-current instead of aria-selected", async () => {
+    const shell = await bootedShell({ widgets: A11Y_WIDGETS, widgetDetail: a11yDetail });
+    const tiles = shell.doc.querySelectorAll(".tile");
+    // Two widgets plus the grouped alerts entry (S34).
+    expect(tiles).toHaveLength(3);
+    expect(tiles.map((tile) => tile.getAttribute("aria-selected"))).toEqual([null, null, null]);
+
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+
+    const tileOf = (id: string): FakeElement =>
+      tiles.find((tile) => tile.dataset.id === id) as FakeElement;
+    const w1 = tileOf("w1");
+    const w2 = tileOf("w2");
+    expect(w1.getAttribute("aria-current")).toBe("true");
+    expect(w1.getAttribute("aria-selected")).toBeNull();
+    expect(w2.getAttribute("aria-current")).toBeNull();
+
+    await shell.run<Promise<unknown>>('selectWidget("w2")');
+    await shell.flush();
+    expect(w1.getAttribute("aria-current")).toBeNull();
+    expect(w2.getAttribute("aria-current")).toBe("true");
+    expect(w2.getAttribute("aria-selected")).toBeNull();
+  });
+
+  it("keys the selected-tile visual on aria-current and keeps the stripe", () => {
+    const css = readFileSync(resolve(HERE, "../../src/ui/styles.css"), "utf8");
+    expect(css).toContain('.tile[aria-current="true"] {');
+    expect(css).not.toContain(".tile[aria-selected]");
+    expect(css).toContain("box-shadow: inset 2px 0 0 var(--accent);");
+    expect(css).toContain(
+      "background: linear-gradient(120deg, rgba(235, 153, 255, 0.16), rgba(179, 66, 232, 0.1));",
+    );
+  });
+
+  it("keeps group-head aria-expanded in sync with the collapsed state", async () => {
+    const shell = await bootedShell({ widgets: A11Y_WIDGETS, widgetDetail: a11yDetail });
+    const heads = shell.doc.querySelectorAll(".group-head");
+    const headOf = (name: string): FakeElement =>
+      heads.find((head) => head.innerHTML.includes(`<span>${name}</span>`)) as FakeElement;
+    const metas = headOf("Metas");
+    const alertas = headOf("Alertas");
+    // First run: every group starts collapsed.
+    expect([metas.getAttribute("aria-expanded"), alertas.getAttribute("aria-expanded")]).toEqual([
+      "false",
+      "false",
+    ]);
+
+    metas.dispatch("click");
+    expect(metas.getAttribute("aria-expanded")).toBe("true");
+    expect(alertas.getAttribute("aria-expanded")).toBe("false");
+    metas.dispatch("click");
+    expect(metas.getAttribute("aria-expanded")).toBe("false");
+
+    // Selecting a widget in a collapsed group opens it and updates the head.
+    await shell.run<Promise<unknown>>('selectWidget("w2")');
+    await shell.flush();
+    expect(metas.getAttribute("aria-expanded")).toBe("true");
+    expect(metas.closest(".group")?.classList.contains("collapsed")).toBe(false);
+
+    // A search opens every matching group (debounced render).
+    const search = shell.doc.getElementById("widget-search") as FakeElement;
+    search.value = "alerta";
+    search.dispatch("input");
+    await shell.tick(200);
+    const filtered = shell.doc.querySelectorAll(".group-head");
+    expect(filtered).toHaveLength(1);
+    expect(filtered[0]?.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("exposes the preview mode as aria-pressed and keeps the fit toggle working", async () => {
+    const shell = await bootedShell();
+    const group = shell.doc.getElementById("wd-preview-mode") as FakeElement;
+    const demo = shell.doc.createElement("button");
+    demo.dataset.mode = "demo";
+    demo.setAttribute("aria-pressed", "true");
+    demo.classList.add("is-active");
+    const real = shell.doc.createElement("button");
+    real.dataset.mode = "real";
+    real.setAttribute("aria-pressed", "false");
+    group.append(demo, real);
+
+    shell.run('state.previewMode = "demo"; syncPreviewTools()');
+    expect(demo.getAttribute("aria-pressed")).toBe("true");
+    expect(real.getAttribute("aria-pressed")).toBe("false");
+    expect(demo.classList.contains("is-active")).toBe(true);
+    expect(real.classList.contains("is-active")).toBe(false);
+    // The existing fit control keeps its aria-pressed state in sync.
+    const fitGroup = shell.doc.getElementById("wd-preview-fit") as FakeElement;
+    const fit = shell.doc.createElement("button");
+    fit.dataset.fit = "fit";
+    fit.setAttribute("data-fit", "fit");
+    fit.setAttribute("aria-pressed", "true");
+    fit.classList.add("is-active");
+    const native = shell.doc.createElement("button");
+    native.dataset.fit = "native";
+    native.setAttribute("data-fit", "native");
+    native.setAttribute("aria-pressed", "false");
+    fitGroup.append(fit, native);
+    shell.run('state.previewFit = true; syncPreviewTools()');
+    expect(fit.getAttribute("aria-pressed")).toBe("true");
+    expect(native.getAttribute("aria-pressed")).toBe("false");
+
+    shell.run('state.previewMode = "real"; syncPreviewTools()');
+    expect(demo.getAttribute("aria-pressed")).toBe("false");
+    expect(real.getAttribute("aria-pressed")).toBe("true");
+    expect(real.classList.contains("is-active")).toBe(true);
+    expect(demo.classList.contains("is-active")).toBe(false);
+  });
+
+  it("ships the initial seg aria-pressed and the decorative ready lamp hidden", () => {
+    const html = readFileSync(HTML_PATH, "utf8");
+    expect(html).toContain(
+      '<button type="button" data-mode="demo" class="is-active" aria-pressed="true">Datos de ejemplo</button>',
+    );
+    expect(html).toContain(
+      '<button type="button" data-mode="real" aria-pressed="false">Real</button>',
+    );
+    const chipLine = html
+      .split("\n")
+      .find((line) => line.includes('class="chip ready"'));
+    expect(chipLine).toBeDefined();
+    // The lamp stays decorative (aria-hidden) and its state comes from app.js now.
+    expect(chipLine).toContain('<span class="lamp" id="wd-ready-lamp" data-state="idle" aria-hidden="true"></span>');
+  });
+});
+
+/* ── copy & feedback (S12-S23, S36) ───────────────────────────── */
+
+const GOAL_WIDGETS: Array<Record<string, unknown>> = [
+  {
+    id: "goal-followers",
+    type: "goal-followers",
+    name: "Meta",
+    description: "",
+    size: { width: 300, height: 60 },
+    hasOverride: false,
+  },
+];
+
+function goalDetail(): unknown {
+  return {
+    ok: true,
+    detail: {
+      type: "goal-followers",
+      id: "goal-followers",
+      name: "Meta",
+      description: "",
+      size: { width: 300, height: 60 },
+      url: "http://localhost:8710/w/goal-followers",
+      source: "builtin",
+      designSystem: true,
+      textSlots: [],
+      goal: "followers",
+      options: [],
+      config: {},
+    },
+  };
+}
+
+const keydown = (key: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+  key,
+  ctrlKey: false,
+  metaKey: false,
+  shiftKey: false,
+  preventDefault: () => {},
+  ...extra,
+});
+
+describe("shell renderer — copy & feedback (S12-S16)", () => {
+  it("says live events instead of naming a socket or a poller (S12)", async () => {
+    const shell = await bootedShell();
+    expect(shell.doc.getElementById("capture-socket")?.textContent).toBe(
+      "Recibiendo eventos en vivo",
+    );
+    expect(shell.doc.getElementById("capture-updated")?.textContent).toBe("Actualizado ahora");
+  });
+
+  it("hides the local port in the topbar and keeps it as a tooltip (S12)", async () => {
+    const shell = await bootedShell();
+    const status = shell.doc.getElementById("topbar-status") as FakeElement;
+    expect(status.textContent).toBe("Servidor local activo");
+    expect(status.title).toContain("8710");
+  });
+
+  it("does not repeat the period on the token expiry line (S15)", async () => {
+    const shell = await bootedShell({
+      info: {
+        account: {
+          connected: true,
+          enabled: true,
+          user: { name: "Ana" },
+          channel: { slug: "ana", live: false },
+          tokenValid: true,
+          tokenExpiresAt: "2026-12-15T02:34:00.000Z",
+        },
+      },
+    });
+    const line = shell.doc.getElementById("account-token")?.textContent ?? "";
+    // The localized time already carries its own period ("p. m."): the fix is
+    // to print it verbatim, never with a second period appended.
+    const expected = `Token vence el ${new Date("2026-12-15T02:34:00.000Z").toLocaleString(
+      "es-AR",
+      { dateStyle: "short", timeStyle: "short" },
+    )}`;
+    expect(line).toBe(expected);
+    expect(line.endsWith("..")).toBe(false);
+  });
+
+  it("shows a plain list-load error with Reintentar and retries (S16)", async () => {
+    const overrides: BootOverrides = {
+      widgetListError: "ENOENT: no such file or directory, open 'C:/secret/path'",
+      widgets: A11Y_WIDGETS,
+      widgetDetail: a11yDetail,
+    };
+    const shell = await bootedShell(overrides);
+    const groups = shell.doc.getElementById("widget-groups") as FakeElement;
+    const retry = groups.querySelectorAll("button").find((b) => b.textContent === "Reintentar");
+    expect(retry).toBeDefined();
+    // Plain Spanish cause, never the raw IPC message.
+    const empty = groups.querySelectorAll(".empty")[0] as FakeElement;
+    expect(empty.children[0]?.textContent).toBe("No se pudo cargar la lista de widgets.");
+    expect(groups.innerHTML).not.toContain("ENOENT");
+    expect(shell.doc.getElementById("toast-text")?.textContent).toBe(
+      "No se pudo cargar la lista de widgets",
+    );
+
+    // The retry path reloads the list.
+    delete overrides.widgetListError;
+    shell.calls.widgetList = 0;
+    retry?.dispatch("click");
+    await shell.flush();
+    expect(shell.calls.widgetList).toBe(1);
+    expect(shell.doc.querySelectorAll(".tile")).toHaveLength(3);
+  });
+
+  it("shows the capture error in plain Spanish with a working Reintentar (S16)", async () => {
+    const shell = await bootedShell();
+    const channel = shell.capture.channels[0];
+    if (channel) channel.lastError = { at: iso(0), message: "403 Forbidden" };
+    await shell.tick(5000);
+
+    const errorBox = shell.doc.getElementById("capture-error") as FakeElement;
+    expect(errorBox.hidden).toBe(false);
+    expect(shell.doc.getElementById("capture-error-text")?.textContent).toBe(
+      "No se pudo leer la captura (ahora).",
+    );
+
+    shell.calls.capture = 0;
+    (shell.doc.getElementById("capture-retry") as FakeElement).dispatch("click");
+    await shell.flush();
+    expect(shell.calls.capture).toBe(1);
+  });
+
+  it("selects the URL as the fallback and explains when copying fails (S16)", async () => {
+    const shell = await bootedShell({ widgets: A11Y_WIDGETS, widgetDetail: a11yDetail });
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+    const url = shell.doc.getElementById("wd-url") as FakeElement;
+    expect(url.textContent).toBe("http://localhost:8710/w/w1");
+    let selected = 0;
+    url.select = () => {
+      selected += 1;
+    };
+
+    (shell.doc.getElementById("wd-copy") as FakeElement).dispatch("click");
+    await shell.flush();
+    expect(shell.doc.getElementById("toast-text")?.textContent).toBe(
+      "No se pudo copiar — seleccioná la URL",
+    );
+    expect(selected).toBe(1);
+  });
+});
+
+describe("shell renderer — shortcuts, save label and goal validation (S17-S19)", () => {
+  it("scopes Ctrl+Shift+C to the Designer screen and marks onboarding copied (S17)", async () => {
+    const shell = await bootedShell({ widgets: A11Y_WIDGETS, widgetDetail: a11yDetail });
+    shell.run("window.isSecureContext = true; navigator.clipboard = { writeText: async () => {} }");
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+
+    // Boot lands on Canales: the shortcut must not fire there.
+    expect(shell.run<string | null>("state.screen")).toBe("channels");
+    shell.doc.dispatch("keydown", keydown("c", { ctrlKey: true, shiftKey: true }));
+    await shell.flush();
+    expect(shell.run<boolean>("state.onboarding.copied")).toBe(false);
+
+    shell.run('switchScreen("designer")');
+    await shell.flush();
+    shell.doc.dispatch("keydown", keydown("c", { ctrlKey: true, shiftKey: true }));
+    await shell.flush();
+    expect(shell.run<boolean>("state.onboarding.copied")).toBe(true);
+    expect(shell.doc.getElementById("toast-text")?.textContent).toBe("URL copiada");
+  });
+
+  it("only shows the live save note when the channel is live (S18)", async () => {
+    const shell = await bootedShell({ widgets: GOAL_WIDGETS, widgetDetail: goalDetail });
+    await shell.run<Promise<unknown>>('selectWidget("goal-followers")');
+    await shell.flush();
+    const hint = shell.doc.getElementById("wd-save-hint") as FakeElement;
+    expect(hint.hidden).toBe(true);
+    expect(hint.textContent).toBe("");
+
+    const offline = await bootedShell({
+      widgets: GOAL_WIDGETS,
+      widgetDetail: goalDetail,
+      info: { channels: [{ slug: "ana", channelId: "12345", live: true }] },
+    });
+    await offline.run<Promise<unknown>>('selectWidget("goal-followers")');
+    await offline.flush();
+    const liveHint = offline.doc.getElementById("wd-save-hint") as FakeElement;
+    expect(liveHint.hidden).toBe(false);
+    expect(liveHint.textContent).toContain("overlay");
+  });
+
+  it("validates the goal inline and refuses to save an invalid target (S19)", async () => {
+    const shell = await bootedShell({ widgets: GOAL_WIDGETS, widgetDetail: goalDetail });
+    await shell.run<Promise<unknown>>('selectWidget("goal-followers")');
+    await shell.flush();
+    const form = shell.doc.getElementById("wd-settings") as FakeElement;
+    const goalInput = form
+      .querySelectorAll("input")
+      .find((input) => input.dataset.goalTarget === "1") as FakeElement;
+    expect(goalInput.min).toBe("1");
+    // The shim matches attributes, so mirror the data attribute for app.js's selectors.
+    goalInput.setAttribute("data-goal-target", "1");
+    const save = shell.doc.getElementById("wd-save") as FakeElement;
+    const error = form
+      .querySelectorAll("p")
+      .find((node) => node.getAttribute("data-goal-error") !== null) as FakeElement;
+
+    goalInput.value = "0";
+    goalInput.dispatch("input");
+    expect(error.textContent).toBe("El objetivo tiene que ser un número de 1 o más.");
+    expect(save.disabled).toBe(true);
+    expect(save.hidden).toBe(false);
+
+    await shell.run<Promise<unknown>>("saveConfig()");
+    await shell.flush();
+    expect(shell.savedConfigs).toHaveLength(0);
+
+    goalInput.value = "";
+    goalInput.dispatch("input");
+    expect(error.textContent).toBe("Ingresá un objetivo de 1 o más.");
+    expect(save.disabled).toBe(true);
+
+    goalInput.value = "250";
+    goalInput.dispatch("input");
+    expect(error.textContent).toBe("");
+    expect(save.disabled).toBe(false);
+
+    await shell.run<Promise<unknown>>("saveConfig()");
+    await shell.flush();
+    expect(shell.savedConfigs).toHaveLength(1);
+    const payload = shell.savedConfigs[0] as { config?: { goal?: unknown } };
+    expect(payload.config?.goal).toEqual({ target: 250, mode: "total" });
+  });
+});
+
+describe("shell renderer — chip state, demo button, settings errors, search (S20-S23, S36)", () => {
+  it("ties the ready chip to the capture state instead of hard-coding 'listo' (S20)", async () => {
+    const shell = await bootedShell({ widgets: GOAL_WIDGETS, widgetDetail: goalDetail });
+    await shell.run<Promise<unknown>>('selectWidget("goal-followers")');
+    await shell.flush();
+    const text = shell.doc.getElementById("wd-ready-text") as FakeElement;
+    const lamp = shell.doc.getElementById("wd-ready-lamp") as FakeElement;
+    expect(text.textContent).toBe("listo para OBS");
+    expect(lamp.dataset.state).toBe("live");
+
+    const channel = shell.capture.channels[0];
+    if (channel) channel.socket = "disconnected";
+    shell.run('switchScreen("channels")');
+    await shell.tick(5000);
+    expect(text.textContent).toBe("sin captura en vivo");
+    expect(lamp.dataset.state).toBe("idle");
+  });
+
+  it("opens the alerts group with sample data from a button (S21)", async () => {
+    const shell = await bootedShell({ widgets: A11Y_WIDGETS, widgetDetail: a11yDetail });
+    await shell.run<Promise<unknown>>('selectWidget("alerts-group")');
+    await shell.flush();
+    const button = shell.doc.getElementById("wd-demo") as FakeElement;
+    button.dispatch("click");
+    await shell.flush();
+    expect(shell.openedUrls).toHaveLength(1);
+    expect(shell.openedUrls[0]).toMatch(/\/alerts\?demo=1/);
+  });
+
+  it("keeps the six per-alert test buttons working after the rename (PRESERVE)", async () => {
+    const shell = await bootedShell({ widgets: A11Y_WIDGETS, widgetDetail: a11yDetail });
+    await shell.run<Promise<unknown>>('selectWidget("alerts-group")');
+    await shell.flush();
+    const row = shell.doc.getElementById("wd-alert-tests") as FakeElement;
+    const buttons = row.querySelectorAll("button");
+    expect(buttons).toHaveLength(6);
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      "Lanzar prueba: seguidor",
+      "Lanzar prueba: suscripción",
+      "Lanzar prueba: regalo",
+      "Lanzar prueba: donación",
+      "Lanzar prueba: canje",
+      "Lanzar prueba: host",
+    ]);
+    buttons[0]?.dispatch("click");
+    await shell.flush();
+    expect(shell.simulatedIds).toEqual(["alert-follow"]);
+  });
+
+  it("accumulates every settings issue instead of overwriting (S22)", async () => {
+    const shell = await bootedShell({
+      saveSettingsIssues: [
+        { message: "La regla 1 necesita una palabra clave." },
+        { message: "La regla 2 necesita una etiqueta." },
+      ],
+    });
+    (shell.doc.getElementById("save-settings-btn") as FakeElement).dispatch("click");
+    await shell.flush();
+    const error = shell.doc.getElementById("keyword-rules-error")?.textContent ?? "";
+    expect(error).toContain("La regla 1 necesita una palabra clave.");
+    expect(error).toContain("La regla 2 necesita una etiqueta.");
+    expect((shell.doc.getElementById("settings-ok") as FakeElement).hidden).toBe(true);
+  });
+
+  it("debounces the search and never replays the entry animation while filtering (S36)", async () => {
+    const shell = await bootedShell({ widgets: A11Y_WIDGETS, widgetDetail: a11yDetail });
+    shell.run(
+      "window.Motion = { animate: function () { window.__anim = (window.__anim || 0) + 1; } }",
+    );
+    shell.run("renderWidgetGroups()");
+    expect(shell.run<number>("window.__anim")).toBe(1);
+
+    const search = shell.doc.getElementById("widget-search") as FakeElement;
+    const groups = shell.doc.getElementById("widget-groups") as FakeElement;
+    const writesBefore = groups.innerHTMLWrites;
+    search.value = "alerta";
+    search.dispatch("input");
+    search.dispatch("input");
+    // Nothing re-renders on the keystroke itself: the filter is debounced.
+    expect(groups.innerHTMLWrites).toBe(writesBefore);
+    await shell.tick(200);
+    expect(groups.innerHTMLWrites).toBe(writesBefore + 1);
+    const heads = shell.doc.querySelectorAll(".group-head");
+    expect(heads).toHaveLength(1);
+    expect(heads[0]?.innerHTML).toContain("<span>Alertas</span>");
+    // Filtering never replays the tile entry animation.
+    expect(shell.run<number>("window.__anim")).toBe(1);
+  });
+});
+
+/* ── Canales & Designer polish (S24-S25, S27, S29-S30, S32-S33) ── */
+
+const OVERRIDE_WIDGETS: Array<Record<string, unknown>> = [
+  {
+    id: "w1",
+    type: "alert-follow",
+    name: "Alerta",
+    description: "",
+    size: { width: 200, height: 80 },
+    hasOverride: true,
+  },
+];
+
+function overrideDetail(): unknown {
+  return {
+    ok: true,
+    detail: {
+      type: "alert-follow",
+      id: "w1",
+      name: "Alerta",
+      description: "",
+      size: { width: 200, height: 80 },
+      url: "http://localhost:8710/w/w1",
+      source: "override",
+      designSystem: true,
+      textSlots: [],
+      options: [],
+      config: {},
+    },
+  };
+}
+
+const LIVE_INFO = { channels: [{ slug: "ana", channelId: "12345", live: true }] };
+
+describe("shell renderer — finished checklist collapses (S24)", () => {
+  it("collapses to a one-line success bar once every step is done", async () => {
+    const shell = await bootedShell({ info: { onboarding: { dismissed: false, copied: true } } });
+    const section = shell.doc.getElementById("onboarding") as FakeElement;
+    expect(section.classList.contains("is-complete")).toBe(true);
+    expect(shell.doc.getElementById("onboarding-title")?.textContent).toBe("Todo listo para OBS ✓");
+    expect(shell.doc.getElementById("onboarding-count")?.textContent).toBe("3/3");
+    // The steps stay mounted (hidden by CSS only) so a regression re-expands them.
+    expect(shell.onboardingSteps().children).toHaveLength(3);
+  });
+
+  it("re-expands the checklist in place when a done step regresses", async () => {
+    const shell = await bootedShell({ info: { onboarding: { dismissed: false, copied: true } } });
+    const section = shell.doc.getElementById("onboarding") as FakeElement;
+    const before = shell.onboardingSteps().children.map((li) => li.children[2] as FakeElement);
+
+    const channel = shell.capture.channels[0];
+    if (channel) channel.socket = "disconnected";
+    await shell.tick(5000);
+
+    expect(section.classList.contains("is-complete")).toBe(false);
+    expect(shell.doc.getElementById("onboarding-title")?.textContent).toBe(
+      "Dejá tu primer widget listo",
+    );
+    expect(shell.doc.getElementById("onboarding-count")?.textContent).toBe("2/3");
+    const after = shell.onboardingSteps().children.map((li) => li.children[2] as FakeElement);
+    expect(sameNodes(after, before)).toBe(true);
+    expect(shell.onboardingSteps().innerHTMLWrites).toBe(0);
+  });
+});
+
+describe("shell renderer — capture panel noise (S25)", () => {
+  it("hides the counter rows that have no data instead of showing '—' tiles", async () => {
+    const shell = await bootedShell();
+    const groups = shell.captureGroups();
+    const visible = groups.children.filter((row) => row.hidden === false);
+    expect(visible).toHaveLength(2);
+    expect(groups.children.filter((row) => row.hidden === true)).toHaveLength(7);
+    expect(visible.map((row) => row.children[1]?.textContent)).toEqual(["ahora", "hace 4 min"]);
+    for (const row of groups.children.filter((entry) => entry.hidden)) {
+      expect(row.children[1]?.textContent).toBe("");
+    }
+    expect((shell.doc.getElementById("capture-groups-empty") as FakeElement).hidden).toBe(true);
+  });
+
+  it("says when no counter arrived yet instead of an empty grid", async () => {
+    const shell = await bootedShell({
+      capture: {
+        channels: [{ slug: "ana", socket: "connected", groups: {} }],
+        recent: [],
+        errors: [],
+      },
+    });
+    expect(shell.captureGroups().children.every((row) => row.hidden === true)).toBe(true);
+    const empty = shell.doc.getElementById("capture-groups-empty") as FakeElement;
+    expect(empty.hidden).toBe(false);
+    // The copy itself lives in the static markup (pinned by ui-designer-polish).
+  });
+
+  it("shows a snippet of the chat message when the payload carries one", async () => {
+    const shell = await bootedShell({
+      capture: {
+        channels: [
+          { slug: "ana", socket: "connected", lastCounterAt: iso(0), groups: { chat: iso(0) } },
+        ],
+        recent: [
+          { type: "chat", actor: "makrozai", at: iso(0), message: "hola  que tal" },
+          { type: "follow", actor: "ana", at: iso(0) },
+        ],
+        errors: [],
+      },
+    });
+    const events = shell.captureEvents();
+    const chat = events.children[0] as FakeElement;
+    expect(chat.children.map((child) => child.className)).toEqual([
+      "type",
+      "actor",
+      "snippet",
+      "time",
+    ]);
+    const snippet = chat.children[2] as FakeElement;
+    expect(snippet.textContent).toBe("hola que tal");
+    expect(snippet.hidden).toBe(false);
+    // No message in the payload: the row keeps its three visible fields.
+    const follow = events.children[1] as FakeElement;
+    expect((follow.children[2] as FakeElement).hidden).toBe(true);
+    expect((follow.children[2] as FakeElement).textContent).toBe("");
+  });
+
+  it("marks events older than an hour as stale instead of live", async () => {
+    const shell = await bootedShell({
+      capture: {
+        channels: [
+          { slug: "ana", socket: "connected", groups: { chat: iso(14 * 24 * 3_600_000) } },
+        ],
+        recent: [
+          { type: "chat", actor: "makrozai", at: iso(14 * 24 * 3_600_000), message: "viejo" },
+          { type: "chat", actor: "ana", at: iso(30 * 60_000) },
+        ],
+        errors: [],
+      },
+    });
+    const events = shell.captureEvents();
+    const stale = events.children[0] as FakeElement;
+    expect(stale.children[3]?.textContent).toBe("hace 14 d · sin actividad reciente");
+    expect(stale.className).toBe("capture-event is-stale");
+    const fresh = events.children[1] as FakeElement;
+    expect(fresh.children[3]?.textContent).toBe("hace 30 min");
+    expect(fresh.className).toBe("capture-event");
+  });
+});
+
+describe("shell renderer — segmented preview controls (S27)", () => {
+  /** Adds the option buttons the flat DOM shim cannot nest from index.html. */
+  function segGroup(
+    shell: Harness,
+    id: string,
+    attr: string,
+    values: string[],
+  ): FakeElement[] {
+    const group = shell.doc.getElementById(id) as FakeElement;
+    return values.map((value) => {
+      const button = shell.doc.createElement("button");
+      button.dataset[attr] = value;
+      button.setAttribute(`data-${attr}`, value);
+      group.append(button);
+      return button;
+    });
+  }
+
+  it("shows the three background options and syncs aria-pressed with the state", async () => {
+    const shell = await bootedShell();
+    const [dark, checker, light] = segGroup(shell, "wd-preview-bg", "bg", [
+      "dark",
+      "checker",
+      "light",
+    ]);
+    const pressed = (): Array<string | null> => [
+      dark?.getAttribute("aria-pressed") ?? null,
+      checker?.getAttribute("aria-pressed") ?? null,
+      light?.getAttribute("aria-pressed") ?? null,
+    ];
+
+    shell.run('state.previewBg = "dark"; syncPreviewTools()');
+    expect(pressed()).toEqual(["true", "false", "false"]);
+    expect(dark?.classList.contains("is-active")).toBe(true);
+
+    shell.run('state.previewBg = "checker"; syncPreviewTools()');
+    expect(pressed()).toEqual(["false", "true", "false"]);
+    expect(checker?.classList.contains("is-active")).toBe(true);
+
+    shell.run('state.previewBg = "light"; syncPreviewTools()');
+    expect(pressed()).toEqual(["false", "false", "true"]);
+    expect(light?.classList.contains("is-active")).toBe(true);
+  });
+
+  it("offers Ajustar | 100% as two options and keeps aria-pressed synced", async () => {
+    const shell = await bootedShell();
+    const [fit, native] = segGroup(shell, "wd-preview-fit", "fit", ["fit", "native"]);
+
+    shell.run("state.previewFit = true; syncPreviewTools()");
+    expect(fit?.getAttribute("aria-pressed")).toBe("true");
+    expect(native?.getAttribute("aria-pressed")).toBe("false");
+    expect(fit?.classList.contains("is-active")).toBe(true);
+
+    shell.run("state.previewFit = false; syncPreviewTools()");
+    expect(fit?.getAttribute("aria-pressed")).toBe("false");
+    expect(native?.getAttribute("aria-pressed")).toBe("true");
+    expect(native?.classList.contains("is-active")).toBe(true);
+  });
+
+  it("switches background and fit from the segmented controls", async () => {
+    const shell = await bootedShell();
+    const bgGroup = shell.doc.getElementById("wd-preview-bg") as FakeElement;
+    const [, checker] = segGroup(shell, "wd-preview-bg", "bg", ["dark", "checker", "light"]);
+    bgGroup.dispatch("click", { target: checker });
+    expect(shell.run<string>("state.previewBg")).toBe("checker");
+    expect(checker?.getAttribute("aria-pressed")).toBe("true");
+
+    const fitGroup = shell.doc.getElementById("wd-preview-fit") as FakeElement;
+    const [, native] = segGroup(shell, "wd-preview-fit", "fit", ["fit", "native"]);
+    fitGroup.dispatch("click", { target: native });
+    expect(shell.run<boolean>("state.previewFit")).toBe(false);
+    expect(native?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("keeps switching the sample/real preview mode (PRESERVE)", async () => {
+    const shell = await bootedShell();
+    const modeGroup = shell.doc.getElementById("wd-preview-mode") as FakeElement;
+    const [demo, real] = segGroup(shell, "wd-preview-mode", "mode", ["demo", "real"]);
+    modeGroup.dispatch("click", { target: real });
+    expect(shell.run<string>("state.previewMode")).toBe("real");
+    expect(real?.getAttribute("aria-pressed")).toBe("true");
+    expect(demo?.getAttribute("aria-pressed")).toBe("false");
+
+    modeGroup.dispatch("click", { target: demo });
+    expect(shell.run<string>("state.previewMode")).toBe("demo");
+    expect(demo?.getAttribute("aria-pressed")).toBe("true");
+  });
+});
+
+describe("shell renderer — template reset confirmation (S29)", () => {
+  it("confirms and names the custom design before resetting", async () => {
+    const shell = await bootedShell({ widgets: OVERRIDE_WIDGETS, widgetDetail: overrideDetail });
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+    expect(shell.doc.getElementById("wd-source")?.textContent).toBe("Diseño propio");
+
+    const reset = shell.doc.getElementById("wd-reset") as FakeElement;
+    const modal = shell.doc.getElementById("confirm-modal") as FakeElement;
+    reset.dispatch("click");
+    await shell.flush();
+    expect(modal.hidden).toBe(false);
+    expect(shell.doc.getElementById("confirm-title")?.textContent).toBe(
+      "Volver al diseño incluido",
+    );
+    expect(shell.doc.getElementById("confirm-message")?.textContent).toContain("diseño propio");
+    expect(shell.resetIds).toEqual([]);
+
+    (shell.doc.getElementById("confirm-cancel") as FakeElement).dispatch("click");
+    await shell.flush();
+    expect(modal.hidden).toBe(true);
+    expect(shell.resetIds).toEqual([]);
+
+    reset.dispatch("click");
+    await shell.flush();
+    (shell.doc.getElementById("confirm-ok") as FakeElement).dispatch("click");
+    await shell.flush();
+    expect(shell.resetIds).toEqual(["w1"]);
+  });
+
+  it("keeps resetting a built-in design without a dialog (PRESERVE)", async () => {
+    const shell = await bootedShell({ widgets: A11Y_WIDGETS, widgetDetail: a11yDetail });
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+    (shell.doc.getElementById("wd-reset") as FakeElement).dispatch("click");
+    await shell.flush();
+    expect((shell.doc.getElementById("confirm-modal") as FakeElement).hidden).toBe(true);
+    expect(shell.resetIds).toEqual(["w1"]);
+  });
+});
+
+describe("shell renderer — live test-alert warning (S30)", () => {
+  it("fires the widget test alert directly when the channel is offline", async () => {
+    const shell = await bootedShell({ widgets: A11Y_WIDGETS, widgetDetail: a11yDetail });
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+    (shell.doc.getElementById("wd-test") as FakeElement).dispatch("click");
+    await shell.flush();
+    expect((shell.doc.getElementById("confirm-modal") as FakeElement).hidden).toBe(true);
+    expect(shell.simulatedIds).toEqual(["w1"]);
+  });
+
+  it("warns that the test will be seen on the OBS overlay while live", async () => {
+    const shell = await bootedShell({
+      widgets: A11Y_WIDGETS,
+      widgetDetail: a11yDetail,
+      info: LIVE_INFO,
+    });
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+    (shell.doc.getElementById("wd-test") as FakeElement).dispatch("click");
+    await shell.flush();
+
+    const modal = shell.doc.getElementById("confirm-modal") as FakeElement;
+    expect(modal.hidden).toBe(false);
+    expect(shell.doc.getElementById("confirm-message")?.textContent).toBe(
+      "Se verá en tu overlay de OBS — ¿lanzar la prueba?",
+    );
+    // Not a destructive action: focus lands on Confirmar.
+    expect(shell.doc.activeElement?.id).toBe("confirm-ok");
+    expect(shell.simulatedIds).toEqual([]);
+
+    (shell.doc.getElementById("confirm-cancel") as FakeElement).dispatch("click");
+    await shell.flush();
+    expect(shell.simulatedIds).toEqual([]);
+
+    (shell.doc.getElementById("wd-test") as FakeElement).dispatch("click");
+    await shell.flush();
+    (shell.doc.getElementById("confirm-ok") as FakeElement).dispatch("click");
+    await shell.flush();
+    expect(shell.simulatedIds).toEqual(["w1"]);
+  });
+
+  it("asks the same question for the per-alert test buttons while live", async () => {
+    const shell = await bootedShell({ widgets: A11Y_WIDGETS, widgetDetail: a11yDetail, info: LIVE_INFO });
+    await shell.run<Promise<unknown>>('selectWidget("alerts-group")');
+    await shell.flush();
+    const row = shell.doc.getElementById("wd-alert-tests") as FakeElement;
+    const button = row.querySelectorAll("button")[0] as FakeElement;
+    button.dispatch("click");
+    await shell.flush();
+    expect((shell.doc.getElementById("confirm-modal") as FakeElement).hidden).toBe(false);
+    expect(shell.doc.getElementById("confirm-message")?.textContent).toBe(
+      "Se verá en tu overlay de OBS — ¿lanzar la prueba?",
+    );
+    expect(shell.simulatedIds).toEqual([]);
+
+    (shell.doc.getElementById("confirm-ok") as FakeElement).dispatch("click");
+    await shell.flush();
+    expect(shell.simulatedIds).toEqual(["alert-follow"]);
+  });
+});
+
+describe("shell renderer — designer entry auto-selects a widget (S32)", () => {
+  it("opens the first widget on Designer entry instead of a blank pane", async () => {
+    const shell = await bootedShell({ widgets: A11Y_WIDGETS, widgetDetail: a11yDetail });
+    expect((shell.doc.getElementById("wd-empty") as FakeElement).hidden).toBe(false);
+
+    shell.run('switchScreen("designer")');
+    await shell.flush();
+
+    expect(shell.run<{ id?: string } | null>("state.detail")?.id).toBe("w1");
+    expect((shell.doc.getElementById("wd-body") as FakeElement).hidden).toBe(false);
+    expect((shell.doc.getElementById("wd-empty") as FakeElement).hidden).toBe(true);
+    const selected = shell.doc.querySelectorAll(".tile").find((tile) => tile.dataset.id === "w1");
+    expect(selected?.getAttribute("aria-current")).toBe("true");
+  });
+
+  it("remembers the last-used widget for the next Designer entry", async () => {
+    const shell = await bootedShell({ widgets: A11Y_WIDGETS, widgetDetail: a11yDetail });
+    shell.run('switchScreen("designer")');
+    await shell.flush();
+    await shell.run<Promise<unknown>>('selectWidget("w2")');
+    await shell.flush();
+
+    shell.run('switchScreen("channels")');
+    shell.run("state.detail = null; state.dirty = false");
+    shell.run('switchScreen("designer")');
+    await shell.flush();
+
+    expect(shell.run<{ id?: string } | null>("state.detail")?.id).toBe("w2");
+  });
+
+  it("keeps the empty state when there are no widgets at all", async () => {
+    const shell = await bootedShell({ widgets: [] });
+    shell.run('switchScreen("designer")');
+    await shell.flush();
+    expect(shell.run("state.detail")).toBeNull();
+    expect((shell.doc.getElementById("wd-empty") as FakeElement).hidden).toBe(false);
+  });
+});
+
+describe("shell renderer — list tiles drop the size chip (S33)", () => {
+  it("keeps sizes out of the list tiles and shows them only in the detail view", async () => {
+    const shell = await bootedShell({ widgets: A11Y_WIDGETS, widgetDetail: a11yDetail });
+    const tiles = shell.doc.querySelectorAll(".tile");
+    expect(tiles).toHaveLength(3);
+    for (const tile of tiles) {
+      expect(tile.innerHTML).not.toContain("×");
+      expect(tile.innerHTML).not.toContain('class="tchip"');
+    }
+
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+    expect(shell.doc.getElementById("wd-size")?.textContent).toBe("200×80");
+    expect(shell.doc.getElementById("wd-preview-size")?.textContent).toBe("200×80");
+  });
+
+  it("keeps the 'propio' chip on a custom design tile", async () => {
+    const shell = await bootedShell({ widgets: OVERRIDE_WIDGETS, widgetDetail: overrideDetail });
+    const tile = shell.doc
+      .querySelectorAll(".tile")
+      .find((entry) => entry.dataset.id === "w1") as FakeElement;
+    expect(tile.innerHTML).toContain('<span class="tchip own">propio</span>');
+  });
+});
+
+
+/* ── structural: alerts group detail + docs (S34-S35) ─────────── */
+
+/** Every built-in package: its widget type, manifest variables and dir name. */
+function widgetPackages(): Array<{ dir: string; type: string; vars: string[] }> {
+  const root = resolve(HERE, "../../widgets");
+  return readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => {
+      const manifest = JSON.parse(
+        readFileSync(resolve(root, entry.name, "widget.json"), "utf8"),
+      ) as { type: string; variables?: string[] };
+      return { dir: entry.name, type: manifest.type, vars: manifest.variables ?? [] };
+    })
+    .sort((a, b) => a.dir.localeCompare(b.dir));
+}
+
+describe("shell renderer — alerts group detail page (S34)", () => {
+  it("lists 'Todas las alertas (en cola)' as its own entry in the Alertas group", async () => {
+    const shell = await bootedShell({ widgets: A11Y_WIDGETS, widgetDetail: a11yDetail });
+    const tile = shell.doc.querySelectorAll(".tile").find((t) => t.dataset.id === "alerts-group");
+    expect(tile).toBeDefined();
+    expect(tile?.innerHTML).toContain("Todas las alertas (en cola)");
+    const alertsGroup = shell.doc
+      .querySelectorAll(".group")
+      .find((group) => (group.querySelector(".group-head")?.innerHTML ?? "").includes("<span>Alertas</span>"));
+    expect(alertsGroup?.querySelectorAll(".tile").map((t) => t.dataset.id)).toEqual([
+      "alerts-group",
+      "w1",
+    ]);
+    // The group entry never counts as an extra widget nor gets a size chip.
+    expect(shell.doc.getElementById("widget-count")?.textContent).toBe("2");
+    expect(tile?.innerHTML).not.toContain("×");
+  });
+
+  it("opens the grouped alerts page with its own URL box and test controls", async () => {
+    const shell = await bootedShell({ widgets: A11Y_WIDGETS, widgetDetail: a11yDetail });
+    await shell.run<Promise<unknown>>('selectWidget("alerts-group")');
+    await shell.flush();
+
+    // The synthetic id never reaches the widgetDetail IPC.
+    expect(shell.detailIds).toEqual([]);
+    expect(shell.doc.getElementById("wd-title")?.textContent).toBe("Todas las alertas (en cola)");
+    expect(shell.doc.getElementById("wd-url")?.textContent).toBe("http://localhost:8710/alerts");
+    expect(shell.doc.getElementById("wd-desc")?.textContent).toBe(
+      "Un solo enlace para las seis alertas, en cola.",
+    );
+    // Reuses the #wd-* detail structure: head visible, widget-only blocks hidden.
+    expect((shell.doc.getElementById("wd-body") as FakeElement).hidden).toBe(false);
+    expect((shell.doc.getElementById("wd-empty") as FakeElement).hidden).toBe(true);
+    expect((shell.doc.getElementById("wd-split") as FakeElement).hidden).toBe(true);
+    expect((shell.doc.getElementById("wd-template") as FakeElement).hidden).toBe(true);
+    expect((shell.doc.getElementById("wd-test") as FakeElement).hidden).toBe(true);
+    expect((shell.doc.getElementById("wd-alert-tests") as FakeElement).hidden).toBe(false);
+    expect((shell.doc.getElementById("wd-preview") as FakeElement).src).toBe("");
+    // Selecting the entry marks its tile like any other list entry.
+    const tile = shell.doc.querySelectorAll(".tile").find((t) => t.dataset.id === "alerts-group");
+    expect(tile?.getAttribute("aria-current")).toBe("true");
+  });
+
+  it("copies and opens the grouped URL from the detail page", async () => {
+    const shell = await bootedShell({ widgets: A11Y_WIDGETS, widgetDetail: a11yDetail });
+    await shell.run<Promise<unknown>>('selectWidget("alerts-group")');
+    await shell.flush();
+    shell.run(
+      `window.isSecureContext = true; navigator.clipboard = { writeText: async (text) => { window.__copied = text; } }`,
+    );
+    (shell.doc.getElementById("wd-copy") as FakeElement).dispatch("click");
+    await shell.flush();
+    expect(shell.run<string>("window.__copied")).toBe("http://localhost:8710/alerts");
+    expect(shell.doc.getElementById("toast-text")?.textContent).toBe("URL copiada");
+
+    (shell.doc.getElementById("wd-demo") as FakeElement).dispatch("click");
+    await shell.flush();
+    expect(shell.openedUrls[0]).toBe("http://localhost:8710/alerts?demo=1&v=1700000000000");
+  });
+
+  it("returns to a regular widget detail with its preview and template blocks (PRESERVE)", async () => {
+    const shell = await bootedShell({ widgets: A11Y_WIDGETS, widgetDetail: a11yDetail });
+    await shell.run<Promise<unknown>>('selectWidget("alerts-group")');
+    await shell.flush();
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+
+    expect(shell.doc.getElementById("wd-title")?.textContent).toBe("Alerta: nuevo seguidor");
+    expect(shell.doc.getElementById("wd-url")?.textContent).toBe("http://localhost:8710/w/w1");
+    expect((shell.doc.getElementById("wd-split") as FakeElement).hidden).toBe(false);
+    expect((shell.doc.getElementById("wd-template") as FakeElement).hidden).toBe(false);
+    expect((shell.doc.getElementById("wd-alert-tests") as FakeElement).hidden).toBe(true);
+    expect((shell.doc.getElementById("wd-preview") as FakeElement).src).toContain(
+      "http://localhost:8710/w/w1?demo=1",
+    );
+  });
+});
+
+describe("shell renderer — docs OBS guide and per-type examples (S35)", () => {
+  it("leads with a step-by-step OBS guide carrying the real size and fixed URL", async () => {
+    const shell = await bootedShell({ widgets: A11Y_WIDGETS, widgetDetail: a11yDetail });
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+    (shell.doc.getElementById("wd-docs") as FakeElement).dispatch("click");
+    await shell.flush();
+
+    const html = shell.doc.getElementById("docs-body")?.innerHTML ?? "";
+    expect(html).toContain("<h3>Cómo agregarlo en OBS</h3>");
+    expect(html).toContain("<ol class=\"docs-steps\">");
+    expect(html).toContain("Fuentes → + → Navegador");
+    expect(html).toContain("Browser Source");
+    // The widget's real size (200x80 in this detail) fills the ancho/alto step.
+    expect(html).toContain("<b>Ancho</b> <b>200</b>");
+    expect(html).toContain("<b>Alto</b> <b>80</b>");
+    expect(html).toContain("Desactivar cuando no esté visible");
+    // The fixed OBS URL is printed verbatim (never the ?demo=1 preview link).
+    expect(html).toContain("http://localhost:8710/w/w1");
+    expect(html).not.toContain("demo=1");
+    // Streamer content first, developer tokens after it.
+    expect(html.indexOf("Cómo agregarlo en OBS")).toBeLessThan(html.indexOf("Tokens a colocar"));
+    expect(html.indexOf("Cómo agregarlo en OBS")).toBeLessThan(html.indexOf("data-mk-text"));
+    expect(html).toContain("Archivos a subir");
+    expect(html).toContain("Cómo funciona");
+    expect(html).not.toContain("<h4");
+  });
+
+  it("gives every widget type an index.html example in its own package shape", async () => {
+    const shell = await bootedShell();
+    const packages = widgetPackages();
+    const byType = new Map<string, string>();
+    for (const pkg of packages) {
+      const example = shell.run<string>(`docsExampleHtml(${JSON.stringify(pkg.type)})`);
+      byType.set(pkg.type, example);
+      // Every token in the snippet is one the real package binds.
+      for (const match of example.matchAll(/\{\{([^}]+)\}\}/g)) {
+        const token = match[1] as string;
+        const known =
+          pkg.vars.includes(token) || pkg.vars.some((name) => token.startsWith(`${name}[`));
+        expect(known, `${pkg.type}: unknown token ${token}`).toBe(true);
+      }
+    }
+
+    // An alert example is an alert card, not the old mk-pill snippet.
+    expect(byType.get("alert-follow")).toContain("mk-alert");
+    expect(byType.get("alert-follow")).not.toContain("mk-pill");
+    expect(byType.get("alert-follow")).toContain("last_follow.name");
+    // Chat, goal, poll, pin and pill shapes follow their own packages.
+    expect(byType.get("chat-overlay")).toContain("swc-chat-rows");
+    expect(byType.get("chat-overlay")).toContain("last_chat.user");
+    expect(byType.get("chat-overlay")).not.toContain("mk-alert");
+    expect(byType.get("goal-followers")).toContain("mk-progress-v");
+    expect(byType.get("goal-followers")).toContain("goal.followers.current");
+    expect(byType.get("poll-overlay")).toContain("poll-card");
+    expect(byType.get("pin-banner")).toContain("pin-card");
+    expect(byType.get("pill-last-follower")).toContain("mk-pill");
+    expect(new Set(byType.values()).size).toBeGreaterThanOrEqual(18);
+  });
+
+  it("escapes the description and the guide tokens it inserts", async () => {
+    const shell = await bootedShell({
+      widgets: A11Y_WIDGETS,
+      widgetDetail: (id) => {
+        const base = a11yDetail(id) as { ok: boolean; detail: Record<string, unknown> };
+        if (base.ok) base.detail.description = "<img src=x onerror=alert(1)>";
+        return base;
+      },
+      guide: () => ({ ok: true, entries: [{ variableId: "swc:last_follow.name<b>" }] }),
+    });
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+    (shell.doc.getElementById("wd-docs") as FakeElement).dispatch("click");
+    await shell.flush();
+
+    const html = shell.doc.getElementById("docs-body")?.innerHTML ?? "";
+    expect(html).not.toContain("<img src=x");
+    expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");
+    expect(html).toContain("{{swc:last_follow.name&lt;b&gt;}}");
+  });
+
+  it("still fills the size step when a detail carries no size", async () => {
+    const shell = await bootedShell();
+    const html = shell.run<string>(
+      'docsObsSteps({ type: "alert-follow", id: "w1", name: "Alerta", size: undefined, url: "http://localhost:8710/w/w1" })',
+    );
+    expect(html).toContain("<h3>Cómo agregarlo en OBS</h3>");
+    expect(html).toContain("la app mide tu diseño");
+    expect(html).toContain("http://localhost:8710/w/w1");
+    expect(html).not.toContain("NaN");
+  });
+});
+
+describe("shell renderer — hardening: HTML interpolation escaping (S38)", () => {
+  it("keeps hostile widget-save issues inert and still wraps tokens", async () => {
+    const shell = await bootedShell({
+      widgets: A11Y_WIDGETS,
+      widgetDetail: a11yDetail,
+      widgetSaveIssues: [
+        { message: '<img src=x onerror=alert(1)> {{swc:last_follow.name}}' },
+      ],
+    });
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+    (shell.doc.getElementById("wd-save") as FakeElement).dispatch("click");
+    await shell.flush();
+
+    const issues = shell.doc.getElementById("wd-issues") as FakeElement;
+    expect(issues.hidden).toBe(false);
+    expect(issues.innerHTML).toContain("&lt;img src=x onerror=alert(1)&gt;");
+    expect(issues.innerHTML).not.toContain("<img src=x");
+    // The token highlight still wraps the (already escaped) token text.
+    expect(issues.innerHTML).toContain('<span class="token">{{swc:last_follow.name}}</span>');
+  });
+
+  it("renders widget option labels as text while keeping normal labels", async () => {
+    const shell = await bootedShell({
+      widgets: A11Y_WIDGETS,
+      widgetDetail: (id) => {
+        const base = a11yDetail(id) as { ok: boolean; detail: Record<string, unknown> };
+        if (base.ok) {
+          base.detail.options = [
+            { key: "title", type: "text", value: "Mi meta", label: "Etiqueta" },
+            { key: "evil", type: "text", value: "", label: '<img src=x onerror=alert(1)>' },
+          ];
+        }
+        return base;
+      },
+    });
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+
+    const settings = shell.doc.getElementById("wd-settings") as FakeElement;
+    // No node in the settings form carries the hostile label as markup.
+    for (const node of settings.querySelectorAll(".field")) {
+      expect(node.innerHTML).not.toContain("<img src=x");
+    }
+    const labels = settings.querySelectorAll(".field").map((node) => node.textContent);
+    expect(labels).toContain("Etiqueta");
+    expect(labels).toContain('<img src=x onerror=alert(1)>');
+    // The inputs are still appended under their labels (PRESERVE).
+    const evil = settings
+      .querySelectorAll(".field")
+      .find((node) => node.textContent === '<img src=x onerror=alert(1)>');
+    expect(evil?.querySelectorAll("input")).toHaveLength(1);
   });
 });
