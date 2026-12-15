@@ -181,6 +181,7 @@ Kick exists), Kick follower history backfill (no public endpoint).
   the last build). Files touched: `README.md`,
   `odd/tasks/account-identity.md` (this log). T5 is documentation only, so the
   test-first policy does not apply; verification is `npm test` (866 tests).
+  Committed as `c760bcc`.
 
 
 
