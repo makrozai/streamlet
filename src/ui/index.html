@@ -211,13 +211,25 @@
         <p class="lead">Reglas del chat que valen para todos los widgets. Las metas son por widget: se ajustan dentro de cada widget de meta.</p>
 
         <h2>Reglas de palabras clave</h2>
-        <div class="field" style="max-width:760px">
-          <label for="keyword-rules">Reglas del chat (JSON)</label>
-          <textarea class="mono" id="keyword-rules" spellcheck="false"
-                    aria-describedby="keyword-rules-hint keyword-rules-error"></textarea>
-          <p class="note" id="keyword-rules-hint">Una lista de <code>[{ "pattern": "…", "label": "…" }]</code>. Cada regla resalta los mensajes que la contienen y dispara la alerta por keyword en el chat.</p>
+        <div class="rules-editor">
+          <p class="note" id="keyword-rules-hint">Cada regla resalta en el chat los mensajes que contienen la palabra y muestra la etiqueta en la alerta por keyword.</p>
+          <p class="note" id="keyword-rows-empty">Todavía no hay reglas. Agregá una para resaltar mensajes del chat.</p>
+          <div class="rule-rows" id="keyword-rows" aria-describedby="keyword-rules-hint"></div>
           <p class="error" id="keyword-rules-error" role="alert"></p>
+          <div class="actions"><button class="btn" id="keyword-add" type="button">Agregar regla</button></div>
         </div>
+
+        <details class="rules-advanced" id="keyword-advanced">
+          <summary>Avanzado: editar como JSON</summary>
+          <div class="field">
+            <label for="keyword-rules">Reglas del chat (JSON)</label>
+            <textarea class="mono" id="keyword-rules" spellcheck="false"
+                      aria-describedby="keyword-rules-json-hint keyword-rules-json-error"></textarea>
+            <p class="note" id="keyword-rules-json-hint">Una lista de <code>[{ "pattern": "…", "label": "…" }]</code>. Editá el JSON y tocá «Aplicar JSON» para actualizar las filas.</p>
+            <p class="error" id="keyword-rules-json-error" role="alert"></p>
+            <div class="actions"><button class="btn" id="keyword-apply-json" type="button">Aplicar JSON</button></div>
+          </div>
+        </details>
 
         <div class="actions"><button class="btn-primary" id="save-settings-btn" type="button">Guardar ajustes</button></div>
         <div class="ok-line" id="settings-ok" hidden><span class="lamp" data-state="live" aria-hidden="true"></span><span>Guardado.</span></div>
@@ -227,7 +239,7 @@
 
   <!-- Docs modal -->
   <div class="modal" id="docs-modal" hidden>
-    <div class="sheet" role="dialog" aria-modal="true" aria-label="Documentación del widget">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="docs-title">
       <div class="sheet-top">
         <h3 id="docs-title">Documentación</h3>
         <button class="icon-btn" id="docs-close" type="button" aria-label="Cerrar">×</button>

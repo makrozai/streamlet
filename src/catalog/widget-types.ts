@@ -27,8 +27,8 @@ export interface WidgetType {
 export const WIDGET_TYPES: readonly WidgetType[] = [
   {
     id: "pill-last-follower",
-    label: "Pill: last follower",
-    description: "Compact pill showing the most recent follower.",
+    label: "Último seguidor",
+    description: "Pill compacto con el seguidor más reciente.",
     requiredVariables: [
       "swc:last_follow.name",
       "swc:last_follow.avatar",
@@ -39,8 +39,8 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   },
   {
     id: "pill-last-subscriber",
-    label: "Pill: last subscriber",
-    description: "Compact pill showing the most recent subscriber.",
+    label: "Último suscriptor",
+    description: "Pill compacto con el suscriptor más reciente.",
     requiredVariables: [
       "swc:last_sub.name",
       "swc:last_sub.months",
@@ -52,8 +52,8 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   },
   {
     id: "pill-last-donor",
-    label: "Pill: last donor (Kicks)",
-    description: "Compact pill showing the most recent Kicks donor.",
+    label: "Último donador (Kicks)",
+    description: "Pill compacto con el último donador de Kicks.",
     requiredVariables: [
       "swc:last_donor.name",
       "swc:last_donor.amount",
@@ -66,8 +66,8 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   },
   {
     id: "goal-followers",
-    label: "Goal bar: followers",
-    description: "Progress bar for the followers goal.",
+    label: "Meta de seguidores",
+    description: "Barra de progreso de la meta de seguidores.",
     requiredVariables: [
       "swc:goal.followers.current",
       "swc:goal.followers.target",
@@ -78,8 +78,8 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   },
   {
     id: "goal-subs",
-    label: "Goal bar: subscribers",
-    description: "Progress bar for the subscribers goal.",
+    label: "Meta de suscriptores",
+    description: "Barra de progreso de la meta de suscriptores.",
     requiredVariables: [
       "swc:goal.subs.current",
       "swc:goal.subs.target",
@@ -90,8 +90,8 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   },
   {
     id: "goal-stream-kicks",
-    label: "Goal bar: stream Kicks",
-    description: "Progress bar for the stream Kicks goal.",
+    label: "Meta de Kicks del stream",
+    description: "Barra de progreso de la meta de Kicks.",
     requiredVariables: [
       "swc:goal.kicks.current",
       "swc:goal.kicks.target",
@@ -102,8 +102,8 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   },
   {
     id: "alert-follow",
-    label: "Alert: new follower",
-    description: "Alert when someone follows.",
+    label: "Alerta: nuevo seguidor",
+    description: "Aviso cuando alguien te sigue.",
     requiredVariables: [
       "swc:on.follow",
       "swc:last_follow.name",
@@ -114,8 +114,8 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   },
   {
     id: "alert-sub",
-    label: "Alert: new subscriber",
-    description: "Alert for a new subscription.",
+    label: "Alerta: nuevo suscriptor",
+    description: "Aviso de nueva suscripción.",
     requiredVariables: [
       "swc:on.sub",
       "swc:last_sub.name",
@@ -128,8 +128,8 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   },
   {
     id: "alert-gift",
-    label: "Alert: gifted subs",
-    description: "Alert for gifted subscriptions.",
+    label: "Alerta: subs regalados",
+    description: "Aviso de suscripciones regaladas.",
     requiredVariables: [
       "swc:on.gift",
       "swc:last_gift.gifter",
@@ -141,8 +141,8 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   },
   {
     id: "alert-donation",
-    label: "Alert: donation (Kicks)",
-    description: "Alert for a Kicks donation.",
+    label: "Alerta: donación (Kicks)",
+    description: "Aviso de donación de Kicks.",
     requiredVariables: [
       "swc:on.donation",
       "swc:last_donor.name",
@@ -156,8 +156,8 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   },
   {
     id: "alert-redeem",
-    label: "Alert: reward redeemed",
-    description: "Alert when a reward is redeemed.",
+    label: "Alerta: canje de recompensa",
+    description: "Aviso cuando alguien canjea una recompensa.",
     requiredVariables: [
       "swc:on.redeem",
       "swc:last_redeem.user",
@@ -171,8 +171,8 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   },
   {
     id: "alert-host",
-    label: "Alert: host / raid",
-    description: "Alert when someone hosts you.",
+    label: "Alerta: host / raid",
+    description: "Aviso cuando te hostean.",
     requiredVariables: [
       "swc:on.host",
       "swc:last_host.host",
@@ -184,8 +184,8 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   },
   {
     id: "last-n-lists",
-    label: "Last-N lists",
-    description: "Lists of the most recent followers / subs / donors / redeems / bans.",
+    label: "Listas recientes",
+    description: "Últimos followers / subs / donors / canjes / bans.",
     requiredVariables: [
       "swc:list.followers",
       "swc:list.subs",
@@ -197,15 +197,15 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   },
   {
     id: "top-donors",
-    label: "Top donors + top gifters",
-    description: "Top donors this stream and top gifters this week.",
+    label: "Top donadores y gifters",
+    description: "Top donadores (stream/semana/mes) y top gifters.",
     requiredVariables: ["swc:top.donors_stream", "swc:top.gifters_weekly"],
     optionalVariables: ["swc:last_donor.name", "swc:last_donor.amount"],
   },
   {
     id: "session-counters",
-    label: "Stream session counters",
-    description: "Follows, subs, kicks, gifts, redeems and chat of this stream.",
+    label: "Contadores de sesión",
+    description: "Follows, subs, kicks, gifts, canjes y chat del stream.",
     requiredVariables: [
       "swc:count.follows_stream",
       "swc:count.subs_stream",
@@ -218,8 +218,8 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   },
   {
     id: "viewers-uptime",
-    label: "Viewers live + peak + uptime",
-    description: "Current viewers, session peak and stream uptime.",
+    label: "Viewers y uptime",
+    description: "Viewers actuales, pico de la sesión y uptime.",
     requiredVariables: [
       "swc:count.viewers",
       "swc:count.viewers_peak",
@@ -229,8 +229,8 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   },
   {
     id: "chat-overlay",
-    label: "Chat en vivo",
-    description: "Chat messages with badges and colors, plus keyword alerts.",
+    label: "Chat overlay",
+    description: "Chat con badges, colores y alertas por keyword.",
     requiredVariables: [
       "swc:last_chat.user",
       "swc:last_chat.content",
@@ -244,15 +244,15 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   },
   {
     id: "poll-overlay",
-    label: "Live poll overlay",
-    description: "Active poll with results updating in real time.",
+    label: "Encuesta en vivo",
+    description: "Encuesta activa con resultados en tiempo real.",
     requiredVariables: ["swc:poll.title", "swc:poll.options", "swc:poll.remaining"],
     optionalVariables: ["swc:on.poll"],
   },
   {
     id: "pin-banner",
-    label: "Pinned-message banner",
-    description: "Banner showing the most recent pinned message.",
+    label: "Mensaje fijado",
+    description: "Banner con el mensaje fijado más reciente.",
     requiredVariables: [
       "swc:last_pin.user",
       "swc:last_pin.content",
@@ -263,8 +263,8 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   },
   {
     id: "redeem-moderation",
-    label: "Reward redemption alerts + moderation log",
-    description: "Redemption alerts and a log of recent redemptions and moderation actions.",
+    label: "Canjes y moderación",
+    description: "Alertas de canje + log de moderación reciente.",
     requiredVariables: [
       "swc:last_redeem.user",
       "swc:last_redeem.reward",
@@ -288,8 +288,8 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   },
   {
     id: "custom",
-    label: "Custom",
-    description: "Free variable selection with the full catalog as guidance.",
+    label: "Personalizado",
+    description: "Selección libre de variables con el catálogo completo como guía.",
     requiredVariables: [],
     optionalVariables: [],
   },

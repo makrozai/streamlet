@@ -47,7 +47,7 @@ export function accountConnectionState(input: {
     return {
       enabled: false,
       label: "Account connected",
-      hint: "Kicks leaderboard and channel rewards are unlocked for your widgets.",
+      hint: "El leaderboard de Kicks y las recompensas del canal quedan desbloqueados para tus widgets.",
     };
   }
   return {

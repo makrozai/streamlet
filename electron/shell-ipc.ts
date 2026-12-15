@@ -42,6 +42,7 @@ import {
   type DesignSource,
 } from "../src/ui/designer.js";
 import { goalSettings, positiveNumber, type GoalTargetsInput } from "../src/ui/settings.js";
+import { normalizeLegacyTextDefaults } from "../src/app/legacy-text-defaults.js";
 import {
   goalKeyOfHtml,
   goalStatus,
@@ -198,6 +199,21 @@ export function registerIpc(deps: ShellIpcDeps): void {
     }
     return live ?? PREVIEW_CHANNEL;
   };
+
+  /**
+   * Saved instance config for one widget, with the pre-Spanish alert text
+   * defaults dropped (T3/S5 residue): an old config saved before the Spanish
+   * defaults reads as "no override" on both the Designer detail and every
+   * compile, so the package's Spanish default applies instead of frozen English.
+   */
+  const instanceConfigFor = (
+    type: string | undefined,
+    widgetId: string,
+  ): WidgetInstanceConfig | undefined =>
+    normalizeLegacyTextDefaults(
+      parseWidgetInstanceConfig(runtime.getSetting(widgetConfigSettingKey(widgetId))),
+      type ?? "",
+    );
 
   ipc.handle("swc:getState", () => ({
     port: runtime.port() ?? DEFAULT_WIDGET_PORT,
@@ -419,9 +435,7 @@ export function registerIpc(deps: ShellIpcDeps): void {
       baseUrl: `http://localhost:${runtime.port() ?? DEFAULT_WIDGET_PORT}`,
       // Recompiles honor the instance's saved config (T17b): text slots and
       // defaults resolve exactly as when the configuration panel saved them.
-      instanceConfig: parseWidgetInstanceConfig(
-        runtime.getSetting(widgetConfigSettingKey(widgetId)),
-      ),
+      instanceConfig: instanceConfigFor(widgetTypeForId(widgetId), widgetId),
       // The designer panel's "Apply MakroZai design system" toggle; absent
       // keeps the design's manifest flag (default on).
       ...(typeof input.designSystem === "boolean"
@@ -477,7 +491,7 @@ export function registerIpc(deps: ShellIpcDeps): void {
     const store = deps.sourceStore;
     try {
       const files = store ? store.resolve(id, builtInDir) : readDesignFiles(builtInDir);
-      const config = parseWidgetInstanceConfig(runtime.getSetting(widgetConfigSettingKey(id)));
+      const config = instanceConfigFor(type, id);
       const detail = buildWidgetDetail({
         type,
         id,
@@ -549,7 +563,11 @@ export function registerIpc(deps: ShellIpcDeps): void {
     if (pkg === undefined) return { ok: false, message: "This widget needs an uploaded template." };
     const stored = runtime.widgets.get(id);
     if (stored === undefined) return { ok: false, message: "Precompile the widget first." };
-    const config = parseWidgetInstanceConfig(JSON.stringify(input.config ?? {})) ?? {};
+    const config =
+      normalizeLegacyTextDefaults(
+        parseWidgetInstanceConfig(JSON.stringify(input.config ?? {})) ?? {},
+        type,
+      ) ?? {};
     const options = normalizeWidgetOptions(type, config.options);
     if (Object.keys(options).length > 0) config.options = options;
     else delete config.options;
@@ -613,7 +631,7 @@ export function registerIpc(deps: ShellIpcDeps): void {
         manifestSource = JSON.stringify({ ...parsed, type });
       }
       const candidate: DesignSource = { ...files, manifest: manifestSource };
-      const config = parseWidgetInstanceConfig(runtime.getSetting(widgetConfigSettingKey(id))) ?? {};
+      const config = instanceConfigFor(type, id) ?? {};
       const outcome = compileDesign(candidate, {
         widgetId: id,
         baseUrl: `http://localhost:${runtime.port() ?? DEFAULT_WIDGET_PORT}`,
@@ -651,7 +669,7 @@ export function registerIpc(deps: ShellIpcDeps): void {
     const builtInDir = join(deps.widgetsRoot, pkg);
     try {
       const builtInFiles = readDesignFiles(builtInDir);
-      const config = parseWidgetInstanceConfig(runtime.getSetting(widgetConfigSettingKey(id))) ?? {};
+      const config = instanceConfigFor(type, id) ?? {};
       const outcome = compileDesign(builtInFiles, {
         widgetId: id,
         baseUrl: `http://localhost:${runtime.port() ?? DEFAULT_WIDGET_PORT}`,
@@ -706,7 +724,7 @@ export function registerIpc(deps: ShellIpcDeps): void {
       };
     }
     const config: WidgetInstanceConfig =
-      parseWidgetInstanceConfig(runtime.getSetting(widgetConfigSettingKey(widgetId))) ?? {};
+      instanceConfigFor(widgetTypeForId(widgetId), widgetId) ?? {};
     const formTarget = positiveNumber(rawTarget as string | number | undefined);
     return {
       ok: true,
@@ -755,10 +773,12 @@ export function registerIpc(deps: ShellIpcDeps): void {
       };
     }
 
+    const savedConfig =
+      normalizeLegacyTextDefaults(form.config ?? {}, widgetTypeForId(widgetId) ?? "") ?? {};
     const outcome = compileDesign(files, {
       widgetId,
       baseUrl: `http://localhost:${runtime.port() ?? DEFAULT_WIDGET_PORT}`,
-      instanceConfig: form.config,
+      instanceConfig: savedConfig,
       ...(typeof source.designSystem === "boolean"
         ? { designSystem: source.designSystem }
         : {}),
@@ -772,14 +792,14 @@ export function registerIpc(deps: ShellIpcDeps): void {
 
     // Persist first, then recompile the instance in place: the OBS URL is
     // stable and the served widget updates live.
-    runtime.setSetting(widgetConfigSettingKey(widgetId), widgetConfigSettingsValue(form.config ?? {}));
+    runtime.setSetting(widgetConfigSettingKey(widgetId), widgetConfigSettingsValue(savedConfig));
     runtime.widgets.put(widgetId, { html: outcome.html, channelId: currentChannelId(stored) });
     deps.onWidgetConfigSaved?.();
     return {
       ok: true,
       url: outcome.url,
-      config: form.config ?? {},
-      ...panelReadout(stored, form.config?.goal?.target),
+      config: savedConfig,
+      ...panelReadout(stored, savedConfig.goal?.target),
     };
   });
 

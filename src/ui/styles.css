@@ -504,6 +504,24 @@ code { font-family: var(--mono); font-size: 0.92em; }
 }
 .switch-row input[type="checkbox"]:checked:after { left: 21px; }
 
+/* Keyword rules editor (S6): Palabra + Etiqueta rows, JSON as "avanzado". */
+.rules-editor { display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
+.rules-editor > .note { margin: 0; }
+.rule-rows { display: flex; flex-direction: column; gap: 10px; }
+.rule-rows:empty { display: none; }
+.rule-row {
+  display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end;
+  padding: 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.04);
+}
+.rule-row .btn { padding: 10px 13px; }
+.rules-advanced { max-width: 760px; margin: 16px 0 0; }
+.rules-advanced > summary { cursor: pointer; font-size: 12px; color: var(--text-muted); }
+.rules-advanced > summary:hover { color: var(--text); }
+.rules-advanced[open] > summary { color: var(--text); margin-bottom: 12px; }
+@media (max-width: 720px) {
+  .rule-row { grid-template-columns: 1fr; }
+}
+
 /* ── modals + toast ──────────────────────────────────────────── */
 .modal { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; z-index: 50; background: rgba(6, 1, 12, 0.66); backdrop-filter: blur(6px); }
 .modal[hidden] { display: none; }
@@ -545,3 +563,24 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .wl-alerts code { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wl-alerts .actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .wl-alerts .actions .btn { font-size: 11px; padding: 4px 8px; }
+
+/* Accessibility: reduced motion neutralizes the looping decorative shell
+   motion (skeleton sweep, spinner, boot bar) while keeping an instant
+   end-state so loading progress stays legible. Useful state feedback
+   (transitions, dialogs, toasts) is left untouched. WCAG 2.2.2 / 2.3.3. */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+    display: none;
+  }
+
+  .spinner {
+    animation: none;
+  }
+
+  .boot-bar span {
+    animation: none;
+    width: 100%;
+    transform: none;
+  }
+}

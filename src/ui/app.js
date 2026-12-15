@@ -19,6 +19,8 @@ const state = {
   previewBg: "dark",
   onboarding: { dismissed: false, copied: false },
   capture: null,
+  /** Visible screen (channels | designer | settings); drives the poll pause. */
+  screen: null,
 };
 
 /* ── tiny DOM helpers ─────────────────────────────────────────── */
@@ -47,7 +49,26 @@ function renderRich(text) {
 }
 
 function show(element, visible) {
-  element.hidden = !visible;
+  setHidden(element, !visible);
+}
+
+/* In-place render helpers: a poll must never rewrite what did not change, so a
+   focused button inside the checklist or the capture panel keeps its node. */
+
+function setText(node, value) {
+  if (node && node.textContent !== value) node.textContent = value;
+}
+
+function setHidden(node, hidden) {
+  if (node && node.hidden !== hidden) node.hidden = hidden;
+}
+
+function setClass(node, value) {
+  if (node && node.className !== value) node.className = value;
+}
+
+function setData(node, key, value) {
+  if (node && node.dataset[key] !== value) node.dataset[key] = value;
 }
 
 async function copyText(text) {
@@ -116,6 +137,8 @@ function animateIn(nodes, options = {}) {
 /* ── navigation ───────────────────────────────────────────────── */
 
 function switchScreen(name) {
+  const previous = state.screen;
+  state.screen = name;
   for (const item of document.querySelectorAll(".rail-item")) {
     if (item.dataset.screen === name) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
@@ -134,6 +157,11 @@ function switchScreen(name) {
     $("top-sub").textContent = title[1];
   }
   if (name === "designer" && state.widgets.length === 0) void loadWidgetList();
+  // Canales owns the capture and channel polls: refresh right away on return
+  // instead of waiting out an interval tick that was skipped while hidden.
+  if (name === "channels" && previous !== null && previous !== "channels") {
+    void Promise.resolve(refreshChannels()).catch(() => {});
+  }
 }
 
 /* ── channels ─────────────────────────────────────────────────── */
@@ -289,7 +317,9 @@ function initChannels() {
     if (event.target === $("confirm-modal")) settleConfirm(false);
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && confirmResolve !== null) settleConfirm(false);
+    if (confirmResolve === null) return;
+    if (event.key === "Escape") settleConfirm(false);
+    else trapTab(event, $("confirm-modal"));
   });
 
   // First-run checklist: dismiss/reopen and step actions.
@@ -331,18 +361,23 @@ function initChannels() {
     void loadWidgetList();
   });
 
-  // Live state drifts while the app is open; refresh the identity cheaply.
+  // Live state drifts while the app is open; refresh the identity cheaply, but
+  // only while the Canales screen is the visible one (a hidden screen's poll
+  // would only burn IPC and churn the DOM).
   setInterval(async () => {
+    if (state.screen !== "channels") return;
     try {
       await api.refreshAccount();
     } catch {
       // Offline: the cached identity stays.
     }
+    if (state.screen !== "channels") return;
     await refreshChannels();
   }, 60_000);
 
-  // Capture health is local and cheap; keep the panel current.
+  // Capture health is local and cheap; keep the panel current while visible.
   setInterval(() => {
+    if (state.screen !== "channels") return;
     void refreshCapture();
   }, 5_000);
 }
@@ -362,19 +397,19 @@ const CAPTURE_GROUPS = [
 ];
 
 const EVENT_LABELS = {
-  follow: "Follow",
-  subscription: "Sub",
-  gift: "Gift",
+  follow: "Seguidor",
+  subscription: "Suscripción",
+  gift: "Regalo",
   donation: "Donación",
   redeem: "Canje",
   host: "Host",
   chat: "Chat",
-  pin: "Pin",
+  pin: "Fijado",
   poll: "Encuesta",
   milestone: "Meta",
-  keyword: "Keyword",
+  keyword: "Palabra clave",
   stream_up: "En vivo",
-  stream_down: "Offline",
+  stream_down: "Sin conexión",
 };
 
 const SOCKET_LABEL = {
@@ -400,6 +435,71 @@ function relativeTime(iso) {
   return `hace ${Math.round(hours / 24)} d`;
 }
 
+/** Capture panel nodes: built once per channel, then patched in place. */
+let captureGroupRows = null;
+let captureEventRows = new Map();
+
+function buildCaptureGroupRow(label) {
+  const item = document.createElement("div");
+  item.className = "capture-group is-empty";
+  const labelEl = document.createElement("span");
+  labelEl.className = "label";
+  labelEl.textContent = label;
+  const valueEl = document.createElement("span");
+  valueEl.className = "value";
+  valueEl.textContent = "—";
+  item.append(labelEl, valueEl);
+  return { item, labelEl, valueEl };
+}
+
+/** The 9 counter rows, created on first use and reused while they are attached. */
+function captureGroupRowsFor(groups) {
+  const intact =
+    captureGroupRows !== null &&
+    captureGroupRows.length === CAPTURE_GROUPS.length &&
+    captureGroupRows.every((row) => row.item.parentElement === groups);
+  if (intact) return captureGroupRows;
+  const rows = CAPTURE_GROUPS.map(([, label]) => buildCaptureGroupRow(label));
+  groups.replaceChildren(...rows.map((row) => row.item));
+  captureGroupRows = rows;
+  return rows;
+}
+
+function buildCaptureEventRow() {
+  const li = document.createElement("li");
+  const type = document.createElement("span");
+  type.className = "type";
+  const actor = document.createElement("span");
+  actor.className = "actor";
+  const time = document.createElement("span");
+  time.className = "time";
+  li.append(type, actor, time);
+  return { li, type, actor, time };
+}
+
+/** Patches the event log in place, reusing each row that is still in the window. */
+function renderCaptureEvents(events, recent) {
+  const seen = new Map();
+  const next = [];
+  for (const event of recent) {
+    const base = `${event.at ?? ""}|${event.type ?? ""}|${event.actor ?? ""}`;
+    const occurrence = seen.get(base) ?? 0;
+    seen.set(base, occurrence + 1);
+    const key = `${base}#${occurrence}`;
+    const row = captureEventRows.get(key) ?? buildCaptureEventRow();
+    setText(row.type, EVENT_LABELS[event.type] ?? event.type);
+    setText(row.actor, event.actor || "—");
+    setText(row.time, relativeTime(event.at));
+    next.push({ key, row });
+  }
+  captureEventRows = new Map(next.map((entry) => [entry.key, entry.row]));
+  const wanted = next.map((entry) => entry.row.li);
+  const current = Array.from(events.children);
+  if (current.length !== wanted.length || wanted.some((node, index) => current[index] !== node)) {
+    events.replaceChildren(...wanted);
+  }
+}
+
 function renderCapture(data) {
   state.capture = data;
   const channel = data?.channels?.[0];
@@ -412,61 +512,44 @@ function renderCapture(data) {
   const errorBox = $("capture-error");
 
   if (!channel) {
-    socketEl.textContent = "Sin canal";
-    lamp.dataset.state = "idle";
-    updated.textContent = "Agregá un canal para empezar.";
-    groups.innerHTML = "";
-    events.innerHTML = "";
-    empty.hidden = false;
-    empty.textContent = "Todavía no hay un canal conectado.";
-    errorBox.hidden = true;
+    setText(socketEl, "Sin canal");
+    setData(lamp, "state", "idle");
+    setText(updated, "Agregá un canal para empezar.");
+    if (groups.childElementCount !== 0) groups.innerHTML = "";
+    if (events.childElementCount !== 0) events.innerHTML = "";
+    captureGroupRows = null;
+    captureEventRows = new Map();
+    setHidden(empty, false);
+    setText(empty, "Todavía no hay un canal conectado.");
+    setHidden(errorBox, true);
     return;
   }
 
-  socketEl.textContent = SOCKET_LABEL[channel.socket] ?? "Estado desconocido";
-  lamp.dataset.state = channel.socket === "connected" ? "live" : "idle";
-  updated.textContent = channel.lastCounterAt
-    ? `Poller: ${relativeTime(channel.lastCounterAt)}`
-    : "Poller: sin datos";
+  setText(socketEl, SOCKET_LABEL[channel.socket] ?? "Estado desconocido");
+  setData(lamp, "state", channel.socket === "connected" ? "live" : "idle");
+  setText(
+    updated,
+    channel.lastCounterAt
+      ? `Poller: ${relativeTime(channel.lastCounterAt)}`
+      : "Poller: sin datos",
+  );
 
-  groups.innerHTML = "";
-  for (const [type, label] of CAPTURE_GROUPS) {
+  const rows = captureGroupRowsFor(groups);
+  CAPTURE_GROUPS.forEach(([type], index) => {
+    const row = rows[index];
     const at = channel.groups?.[type];
-    const item = document.createElement("div");
-    item.className = `capture-group${at ? "" : " is-empty"}`;
-    const labelEl = document.createElement("span");
-    labelEl.className = "label";
-    labelEl.textContent = label;
-    const valueEl = document.createElement("span");
-    valueEl.className = "value";
-    valueEl.textContent = at ? relativeTime(at) : "—";
-    item.append(labelEl, valueEl);
-    groups.append(item);
-  }
+    setClass(row.item, `capture-group${at ? "" : " is-empty"}`);
+    setText(row.valueEl, at ? relativeTime(at) : "—");
+  });
 
-  events.innerHTML = "";
-  for (const event of data.recent ?? []) {
-    const li = document.createElement("li");
-    const type = document.createElement("span");
-    type.className = "type";
-    type.textContent = EVENT_LABELS[event.type] ?? event.type;
-    const actor = document.createElement("span");
-    actor.className = "actor";
-    actor.textContent = event.actor || "—";
-    const time = document.createElement("span");
-    time.className = "time";
-    time.textContent = relativeTime(event.at);
-    li.append(type, actor, time);
-    events.append(li);
-  }
-  empty.hidden = (data.recent ?? []).length > 0;
-  empty.textContent = "Todavía no se capturó ningún evento en este canal.";
+  const recent = data.recent ?? [];
+  renderCaptureEvents(events, recent);
+  setHidden(empty, recent.length > 0);
+  setText(empty, "Todavía no se capturó ningún evento en este canal.");
 
   const error = data.errors?.[0] ?? channel.lastError;
-  errorBox.hidden = error === undefined;
-  errorBox.textContent = error
-    ? `Último error: ${error.message} (${relativeTime(error.at)})`
-    : "";
+  setHidden(errorBox, error === undefined);
+  setText(errorBox, error ? `Último error: ${error.message} (${relativeTime(error.at)})` : "");
   renderOnboarding();
 }
 
@@ -607,46 +690,81 @@ function onboardingSteps() {
   ];
 }
 
+/** Onboarding checklist nodes: built once, patched in place afterwards. */
+let onboardingRows = null;
+let onboardingSignature = null;
+
+function buildOnboardingRow(step, index) {
+  const item = document.createElement("li");
+  item.className = `onboarding-step${step.done ? " done" : ""}`;
+  const mark = document.createElement("span");
+  mark.className = "step-mark";
+  mark.textContent = step.done ? "✓" : String(index + 1);
+  const copy = document.createElement("div");
+  copy.className = "step-copy";
+  const title = document.createElement("div");
+  title.className = "step-title";
+  title.textContent = step.title;
+  const hint = document.createElement("div");
+  hint.className = "step-hint";
+  hint.textContent = step.hint;
+  copy.append(title, hint);
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "btn btn-sm";
+  button.dataset.step = step.key;
+  button.textContent = step.action;
+  item.append(mark, copy, button);
+  return { key: step.key, item, mark, title, hint, button };
+}
+
 function renderOnboarding() {
   const section = $("onboarding");
   if (!section) return;
   const dismissed = state.onboarding?.dismissed === true;
-  $("onboarding-show").hidden = !dismissed;
-  section.hidden = dismissed;
+  show($("onboarding-show"), dismissed);
+  show(section, !dismissed);
   if (dismissed) return;
 
   const steps = onboardingSteps();
   const doneCount = steps.filter((step) => step.done).length;
-  $("onboarding-count").textContent = `${doneCount}/${steps.length}`;
-  $("onboarding-progress").style.width = `${Math.round((doneCount / steps.length) * 100)}%`;
-  $("onboarding-title").textContent =
+  const titleText =
     doneCount === steps.length ? "Todo listo para OBS" : "Dejá tu primer widget listo";
-  $("onboarding-dismiss").textContent = doneCount === steps.length ? "Listo" : "Ocultar";
-
   const list = $("onboarding-steps");
-  list.innerHTML = "";
+
+  // Unchanged state: touch nothing, so the button the user is focused on (or
+  // the screen reader's virtual cursor) stays exactly where it was.
+  const signature = JSON.stringify([steps, doneCount, titleText]);
+  if (signature === onboardingSignature) return;
+  onboardingSignature = signature;
+
+  setText($("onboarding-count"), `${doneCount}/${steps.length}`);
+  const progress = $("onboarding-progress");
+  if (progress) {
+    const width = `${Math.round((doneCount / steps.length) * 100)}%`;
+    if (progress.style.width !== width) progress.style.width = width;
+  }
+  setText($("onboarding-title"), titleText);
+  setText($("onboarding-dismiss"), doneCount === steps.length ? "Listo" : "Ocultar");
+
+  const intact =
+    onboardingRows !== null &&
+    onboardingRows.length === steps.length &&
+    onboardingRows.every(
+      (row, index) => row.item.parentElement === list && row.key === steps[index].key,
+    );
+  if (!intact) {
+    onboardingRows = steps.map((step, index) => buildOnboardingRow(step, index));
+    list.replaceChildren(...onboardingRows.map((row) => row.item));
+    return;
+  }
   steps.forEach((step, index) => {
-    const item = document.createElement("li");
-    item.className = `onboarding-step${step.done ? " done" : ""}`;
-    const mark = document.createElement("span");
-    mark.className = "step-mark";
-    mark.textContent = step.done ? "✓" : String(index + 1);
-    const copy = document.createElement("div");
-    copy.className = "step-copy";
-    const title = document.createElement("div");
-    title.className = "step-title";
-    title.textContent = step.title;
-    const hint = document.createElement("div");
-    hint.className = "step-hint";
-    hint.textContent = step.hint;
-    copy.append(title, hint);
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "btn btn-sm";
-    button.dataset.step = step.key;
-    button.textContent = step.action;
-    item.append(mark, copy, button);
-    list.append(item);
+    const row = onboardingRows[index];
+    setClass(row.item, `onboarding-step${step.done ? " done" : ""}`);
+    setText(row.mark, step.done ? "✓" : String(index + 1));
+    setText(row.title, step.title);
+    setText(row.hint, step.hint);
+    setText(row.button, step.action);
   });
 }
 
@@ -693,24 +811,80 @@ function renderLoginGate(info) {
 
 /** Promise-based confirm modal in the app's own visual language. */
 let confirmResolve = null;
+let confirmReturnFocus = null;
+
+/* ── dialog focus management (WCAG 2.4.3 / ARIA APG dialog) ───── */
+
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  '[tabindex]:not([tabindex="-1"])',
+].join(",");
+
+/** Focusable descendants of a dialog, in DOM order, skipping hidden subtrees. */
+function focusableIn(root) {
+  return Array.from(root.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+    (node) => node.closest("[hidden]") === null,
+  );
+}
+
+/** Keeps Tab / Shift+Tab inside `root` while its dialog is open. */
+function trapTab(event, root) {
+  if (event.key !== "Tab") return;
+  const items = focusableIn(root);
+  if (items.length === 0) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  const inside = root.contains(active);
+  if (event.shiftKey) {
+    if (!inside || active === first) {
+      event.preventDefault();
+      last.focus();
+    }
+    return;
+  }
+  if (!inside || active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+/** Returns focus to the element that opened a dialog; `fallback` when it is gone. */
+function restoreFocus(target, fallback = null) {
+  const node = target && target.isConnected === true ? target : fallback;
+  if (node && typeof node.focus === "function") node.focus();
+}
 
 function confirmDialog({ title, message, confirmLabel = "Confirmar", cancelLabel = "Cancelar", danger = false }) {
   return new Promise((resolve) => {
     confirmResolve = resolve;
+    confirmReturnFocus = document.activeElement;
     $("confirm-title").textContent = title;
     $("confirm-message").textContent = message;
     $("confirm-ok").textContent = confirmLabel;
     $("confirm-cancel").textContent = cancelLabel;
     $("confirm-ok").classList.toggle("danger", danger);
     show($("confirm-modal"), true);
-    $("confirm-ok").focus();
+    // A destructive confirm must not be a stray Enter away: focus Cancel.
+    (danger ? $("confirm-cancel") : $("confirm-ok")).focus();
   });
 }
 
 function settleConfirm(value) {
-  show($("confirm-modal"), false);
+  const modal = $("confirm-modal");
+  const wasOpen = !modal.hidden;
+  show(modal, false);
   const resolve = confirmResolve;
   confirmResolve = null;
+  if (wasOpen) {
+    const target = confirmReturnFocus;
+    confirmReturnFocus = null;
+    restoreFocus(target);
+  }
   if (resolve) resolve(value);
 }
 
@@ -972,8 +1146,9 @@ function markSelected(id) {
 
 async function selectWidget(id, options = {}) {
   const force = options.force === true;
-  // Clicking the already-open widget keeps the in-progress edits.
-  if (!force && state.detail?.id === id && state.dirty === false) return;
+  // Clicking the already-open widget keeps the in-progress edits: reloading it
+  // would discard unsaved changes without asking.
+  if (!force && state.detail?.id === id) return;
   if (!force && state.dirty && state.detail !== null && state.detail.id !== id) {
     const proceed = await confirmDialog({
       title: "Cambios sin guardar",
@@ -1024,11 +1199,23 @@ function renderDetail() {
   renderSettings();
 }
 
+let previewTimer;
+
+/** Builds the preview iframe URL; `config` carries unsaved form values. */
+function previewSrc(d, config) {
+  const params = new URLSearchParams();
+  if (state.previewMode === "demo") params.set("demo", "1");
+  params.set("t", String(Date.now()));
+  if (config !== null && config !== undefined) params.set("preview", JSON.stringify(config));
+  return `${d.url}?${params.toString()}`;
+}
+
 function refreshPreview() {
   const d = state.detail;
   const frame = $("wd-preview");
   const loader = $("wd-preview-loading");
   if (!d) return;
+  clearTimeout(previewTimer);
   if (loader) loader.hidden = false;
   let settled = false;
   const settle = () => {
@@ -1042,9 +1229,54 @@ function refreshPreview() {
   };
   // A broken/slow preview must not leave the spinner up forever.
   setTimeout(settle, 3500);
-  const demo = state.previewMode === "demo";
-  frame.src = `${d.url}${demo ? "?demo=1&" : "?"}t=${Date.now()}`;
+  // Re-selecting a widget with unsaved edits (or switching Ejemplo/Real) keeps
+  // previewing the unsaved form; a freshly loaded detail is not dirty.
+  frame.src = previewSrc(d, state.dirty ? previewConfigPayload(d) : null);
   fitPreview();
+}
+
+/** Debounce for pushing unsaved form values into the preview iframe. */
+const PREVIEW_CONFIG_DELAY_MS = 300;
+
+/**
+ * The unsaved config as the preview applies it. Text slots resolve an emptied
+ * field to the design's default (the same "no override" the compile step
+ * uses); the display options and the goal target ride along as typed. Nothing
+ * here is persisted — that is what "Guardar y recompilar" is for.
+ */
+function previewConfigPayload(d) {
+  const config = collectConfig();
+  const payload = {};
+  const defaults = new Map(d.textSlots.map((slot) => [slot.key, slot.default]));
+  const texts = {};
+  for (const input of document.querySelectorAll("#wd-settings [data-text-key]")) {
+    const key = input.dataset.textKey;
+    texts[key] = input.value !== "" ? input.value : (defaults.get(key) ?? "");
+  }
+  if (Object.keys(texts).length > 0) payload.texts = texts;
+  if (config.options !== undefined) payload.options = config.options;
+  if (d.goal !== undefined && config.goal !== undefined) {
+    payload.goal = { key: d.goal, target: config.goal.target };
+  }
+  return payload;
+}
+
+/** Reloads the preview iframe with the unsaved config (never saves). */
+function applyPreviewConfig() {
+  clearTimeout(previewTimer);
+  const d = state.detail;
+  const frame = $("wd-preview");
+  if (!d || !frame) return;
+  // The widget server applies the config to the served document only; the
+  // stored widget OBS reads stays untouched until the user saves.
+  frame.src = previewSrc(d, previewConfigPayload(d));
+  fitPreview();
+}
+
+/** Coalesces keystrokes into one live-preview reload. */
+function schedulePreviewConfig() {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(applyPreviewConfig, PREVIEW_CONFIG_DELAY_MS);
 }
 
 let seedTimer;
@@ -1160,6 +1392,8 @@ function renderSettings() {
   const markDirty = () => {
     state.dirty = true;
     saveBtn.hidden = false;
+    // Live preview: apply the unsaved edit to the iframe without saving.
+    schedulePreviewConfig();
   };
 
   const textInput = (labelText, value, dataset) => {
@@ -1402,6 +1636,8 @@ async function resetTemplate() {
 
 /* ── designer: docs ───────────────────────────────────────────── */
 
+let docsReturnFocus = null;
+
 async function openDocs() {
   const d = state.detail;
   if (!d) return;
@@ -1443,6 +1679,7 @@ async function openDocs() {
     <h4>Cómo funciona</h4>
     <p>Poné cada <code>{{swc:…}}</code> donde debe aparecer su valor; el runtime lo resuelve en vivo. Para texto editable usá <code>data-mk-text="clave"</code>. Los datos de Kick (nombres, montos, viewers, opciones) son en vivo y se ven en el preview.</p>
   `;
+  docsReturnFocus = document.activeElement;
   show($("docs-modal"), true);
   animateIn([document.querySelector("#docs-modal .sheet")], {
     opacity: [0, 1],
@@ -1450,6 +1687,16 @@ async function openDocs() {
     scale: [0.96, 1],
     duration: 0.26,
   });
+  $("docs-close").focus();
+}
+
+function closeDocs() {
+  const modal = $("docs-modal");
+  if (modal.hidden) return;
+  show(modal, false);
+  const target = docsReturnFocus;
+  docsReturnFocus = null;
+  restoreFocus(target, $("wd-docs"));
 }
 
 /* ── designer: init ───────────────────────────────────────────── */
@@ -1547,12 +1794,15 @@ function initWidgetDesigner() {
   $("wd-replace").addEventListener("click", () => void replaceTemplate());
   $("wd-reset").addEventListener("click", () => void resetTemplate());
   $("wd-docs").addEventListener("click", () => void openDocs());
-  $("docs-close").addEventListener("click", () => show($("docs-modal"), false));
+  $("docs-close").addEventListener("click", () => closeDocs());
   $("docs-modal").addEventListener("click", (event) => {
-    if (event.target === $("docs-modal")) show($("docs-modal"), false);
+    if (event.target === $("docs-modal")) closeDocs();
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") show($("docs-modal"), false);
+    const modal = $("docs-modal");
+    if (modal.hidden) return;
+    if (event.key === "Escape") closeDocs();
+    else trapTab(event, modal);
   });
   let resizeTimer;
   window.addEventListener("resize", () => {
@@ -1562,21 +1812,204 @@ function initWidgetDesigner() {
 }
 /* ── settings ─────────────────────────────────────────────────── */
 
+/* Keyword rules editor (S6). The saved format is unchanged: the settings
+   value is the JSON string `[{ "pattern": "…", "label": "…" }]` the
+   backend's KeywordMatcher parses (empty string = no rules). The rows are
+   the primary editor; the raw JSON textarea is the "avanzado" view. */
+
+/** Editor rows, kept in sync with the persisted `keyword.rules` value. */
+const keywordRuleRows = [];
+
+/** Parses a persisted `keyword.rules` value into rows. Tolerant: malformed
+    input yields zero rows plus a message instead of throwing. */
+function keywordRowsFromValue(raw) {
+  const text = typeof raw === "string" ? raw : "";
+  if (text.trim() === "") return { rows: [], error: "" };
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { rows: [], error: "El JSON de reglas no es válido." };
+  }
+  if (!Array.isArray(parsed)) {
+    return { rows: [], error: 'Las reglas deben ser una lista de { "pattern": "…", "label": "…" }.' };
+  }
+  const rows = [];
+  for (const entry of parsed) {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      return { rows: [], error: 'Cada regla debe tener "pattern" y "label" de texto.' };
+    }
+    const pattern = entry.pattern;
+    const label = entry.label;
+    if (typeof pattern !== "string" || typeof label !== "string") {
+      return { rows: [], error: 'Cada regla debe tener "pattern" y "label" de texto.' };
+    }
+    rows.push({ pattern, label });
+  }
+  return { rows, error: "" };
+}
+
+/** Serializes rows into the persisted JSON string (zero rows -> ""). Rows are
+    kept verbatim; an empty keyword is rejected at save, never silently edited. */
+function keywordRowsToValue(rows) {
+  if (rows.length === 0) return "";
+  return JSON.stringify(rows.map((row) => ({ pattern: row.pattern, label: row.label })));
+}
+
+/** Validates rows before saving: every rule needs a keyword. Returns the
+    first problem (naming the row) or the empty string when the rows are valid. */
+function keywordRowsError(rows) {
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index];
+    const pattern = typeof row.pattern === "string" ? row.pattern : "";
+    if (pattern.trim() === "") return `La regla ${index + 1} necesita una palabra clave.`;
+    if (typeof row.label !== "string") {
+      return `La regla ${index + 1} necesita una etiqueta.`;
+    }
+  }
+  return "";
+}
+
+/** Rewrites the advanced JSON view from the rows (rows -> JSON, immediate). */
+function syncKeywordJsonFromRows() {
+  const value = keywordRowsToValue(keywordRuleRows);
+  const area = $("keyword-rules");
+  if (area && area.value !== value) area.value = value;
+}
+
+/** Builds one row node; typing updates the model and the JSON view only. */
+function buildKeywordRow(row, index) {
+  const wrap = el("div", "rule-row");
+  wrap.dataset.index = String(index);
+
+  const patternField = el("div", "field");
+  const patternLabel = el("label");
+  patternLabel.setAttribute("for", `keyword-pattern-${index}`);
+  patternLabel.textContent = "Palabra";
+  const patternInput = el("input");
+  patternInput.id = `keyword-pattern-${index}`;
+  patternInput.type = "text";
+  patternInput.placeholder = "palabra clave";
+  patternInput.autocomplete = "off";
+  patternInput.value = row.pattern;
+  patternInput.setAttribute("aria-describedby", "keyword-rules-hint");
+  patternInput.addEventListener("input", () => {
+    row.pattern = patternInput.value;
+    syncKeywordJsonFromRows();
+  });
+  patternField.append(patternLabel, patternInput);
+
+  const labelField = el("div", "field");
+  const labelLabel = el("label");
+  labelLabel.setAttribute("for", `keyword-label-${index}`);
+  labelLabel.textContent = "Etiqueta";
+  const labelInput = el("input");
+  labelInput.id = `keyword-label-${index}`;
+  labelInput.type = "text";
+  labelInput.placeholder = "etiqueta";
+  labelInput.autocomplete = "off";
+  labelInput.value = row.label;
+  labelInput.addEventListener("input", () => {
+    row.label = labelInput.value;
+    syncKeywordJsonFromRows();
+  });
+  labelField.append(labelLabel, labelInput);
+
+  const removeButton = el("button", "btn ghost rule-remove");
+  removeButton.type = "button";
+  removeButton.textContent = "Quitar";
+  removeButton.setAttribute("aria-label", `Quitar regla ${index + 1}`);
+  removeButton.addEventListener("click", () => {
+    const at = keywordRuleRows.indexOf(row);
+    if (at === -1) return;
+    keywordRuleRows.splice(at, 1);
+    renderKeywordRows();
+    syncKeywordJsonFromRows();
+  });
+
+  wrap.append(patternField, labelField, removeButton);
+  return wrap;
+}
+
+/** Renders every row from the model (add/remove/load/apply only). */
+function renderKeywordRows() {
+  const host = $("keyword-rows");
+  if (!host) return;
+  host.replaceChildren(...keywordRuleRows.map((row, index) => buildKeywordRow(row, index)));
+  setHidden($("keyword-rows-empty"), keywordRuleRows.length > 0);
+}
+
+/** Loads the saved value into rows plus the advanced JSON view. */
+function loadKeywordRules(raw) {
+  const text = typeof raw === "string" ? raw : "";
+  $("keyword-rules").value = text;
+  const parsed = keywordRowsFromValue(text);
+  keywordRuleRows.length = 0;
+  keywordRuleRows.push(...parsed.rows);
+  renderKeywordRows();
+  setText($("keyword-rules-error"), parsed.error);
+  setText($("keyword-rules-json-error"), "");
+}
+
+/** Parses the advanced JSON textarea into rows (JSON -> rows, on apply).
+    Returns false and shows the problem when the JSON is not usable. */
+function applyKeywordJson() {
+  const parsed = keywordRowsFromValue($("keyword-rules").value);
+  if (parsed.error !== "") {
+    setText($("keyword-rules-json-error"), parsed.error);
+    return false;
+  }
+  setText($("keyword-rules-json-error"), "");
+  keywordRuleRows.length = 0;
+  keywordRuleRows.push(...parsed.rows);
+  renderKeywordRows();
+  return true;
+}
+
 async function loadSettings() {
   const info = await api.getState();
-  $("keyword-rules").value = info.settings.keywordRules ?? "";
+  loadKeywordRules(info.settings.keywordRules ?? "");
 }
 
 function initSettings() {
+  $("keyword-add").addEventListener("click", () => {
+    keywordRuleRows.push({ pattern: "", label: "" });
+    renderKeywordRows();
+    syncKeywordJsonFromRows();
+    // Focus the new row's Palabra input (the field the user fills first), not
+    // the last input in the row (which is Etiqueta).
+    const rows = $("keyword-rows").querySelectorAll(".rule-row");
+    const lastRow = rows[rows.length - 1];
+    const first = lastRow ? lastRow.querySelector("input") : null;
+    if (first && typeof first.focus === "function") first.focus();
+  });
+  $("keyword-apply-json").addEventListener("click", () => {
+    if (applyKeywordJson()) setText($("keyword-rules-error"), "");
+  });
   $("save-settings-btn").addEventListener("click", async () => {
     $("settings-ok").hidden = true;
-    $("keyword-rules-error").textContent = "";
+    setText($("keyword-rules-error"), "");
+    setText($("keyword-rules-json-error"), "");
 
-    const result = await api.saveSettings({ keywordRules: $("keyword-rules").value });
+    // The JSON view is the source the user is looking at: a pending edit is
+    // applied first, so a save never ignores it or stores broken JSON.
+    if ($("keyword-rules").value !== keywordRowsToValue(keywordRuleRows)) {
+      if (!applyKeywordJson()) return;
+    }
+
+    const rowsError = keywordRowsError(keywordRuleRows);
+    if (rowsError !== "") {
+      setText($("keyword-rules-error"), rowsError);
+      return;
+    }
+
+    const result = await api.saveSettings({
+      keywordRules: keywordRowsToValue(keywordRuleRows),
+    });
 
     if (result.issues.length > 0) {
       for (const issue of result.issues) {
-        $("keyword-rules-error").textContent = issue.message;
+        setText($("keyword-rules-error"), issue.message);
       }
       return;
     }
@@ -1636,11 +2069,11 @@ function initAlertsGroup() {
     const row = document.getElementById("alerts-group-buttons");
     const copy = document.getElementById("alerts-group-copy");
     const links = [
-      ["follow", "alert-follow"],
-      ["sub", "alert-sub"],
-      ["gift", "alert-gift"],
-      ["donation", "alert-donation"],
-      ["redeem", "alert-redeem"],
+      ["seguidor", "alert-follow"],
+      ["suscripción", "alert-sub"],
+      ["regalo", "alert-gift"],
+      ["donación", "alert-donation"],
+      ["canje", "alert-redeem"],
       ["host", "alert-host"],
     ];
 

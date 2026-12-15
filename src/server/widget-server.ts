@@ -22,6 +22,7 @@ import { join } from "node:path";
 import { DEMO_CHANNEL } from "../domain/demo-channel.js";
 import type { StreamEvent } from "../domain/events.js";
 import type { AddEventInput } from "../store/event-store.js";
+import { applyPreviewConfig, parsePreviewConfig } from "./preview-config.js";
 
 /** SSE endpoint path — the bus contract's `busUrl`. */
 export const BUS_PATH = "/live";
@@ -186,7 +187,12 @@ function route(
       respond(res, 404, "text/plain; charset=utf-8", "Not Found");
       return;
     }
-    const html = options.bridgeInjector(widget.html, {
+    // `?preview=<json>` carries the Designer's UNSAVED form config: the served
+    // document applies it without persisting anything (saving stays with
+    // "Guardar y recompilar"). Malformed/absent = the stored widget as-is.
+    const preview = parsePreviewConfig(url.searchParams.get("preview"));
+    const source = preview === undefined ? widget.html : applyPreviewConfig(widget.html, preview);
+    const html = options.bridgeInjector(source, {
       busUrl: BUS_PATH,
       // `?demo=1` binds the widget to the app-owned demo channel so a browser
       // tab can show the same seeded sample data as the Designer preview.

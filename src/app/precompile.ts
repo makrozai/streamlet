@@ -17,6 +17,7 @@ import { WIDGET_TYPES } from "../catalog/widget-types.js";
 import { builtInPackageFor, widgetIdForType } from "../catalog/widget-ids.js";
 import type { CompileInput, CompileResult } from "../compiler/compile.js";
 import { DEMO_CHANNEL } from "../domain/demo-channel.js";import type { WidgetManifest } from "../compiler/manifest.js";
+import { normalizeLegacyTextDefaults } from "./legacy-text-defaults.js";
 import type { DesignFiles } from "../store/design-source-store.js";
 import type { WidgetInstanceConfig } from "../ui/widget-config.js";
 
@@ -75,7 +76,9 @@ export function precompileBuiltIns(deps: PrecompileDeps): PrecompileResult {
         throw new Error(`built-in package "${pkg}" has no widget.json`);
       }
       const manifest = deps.parseManifest(files.manifest);
-      const config = deps.getConfig(id);
+      // A saved pre-Spanish alert default reads as "no override" so the
+      // package's Spanish default compiles instead.
+      const config = normalizeLegacyTextDefaults(deps.getConfig(id), type);
       const out = deps.compile({
         design: {
           html: files.html,
