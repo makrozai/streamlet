@@ -163,6 +163,29 @@ describe("normalizeLegacyTextDefaults — pre-Spanish alert defaults", () => {
     expect(normalizeLegacyTextDefaults(config, "alert-follow")).toEqual(config);
   });
 
+  it("returns the identical object for every non-legacy input", () => {
+    const otherType = { texts: { hint: "New follower", badgeText: "to" } };
+    expect(normalizeLegacyTextDefaults(otherType, "chat-overlay")).toBe(otherType);
+
+    const noTexts = { goal: { target: 5, mode: "session" as const } };
+    expect(normalizeLegacyTextDefaults(noTexts, "alert-follow")).toBe(noTexts);
+
+    const empty = {};
+    expect(normalizeLegacyTextDefaults(empty, "alert-follow")).toBe(empty);
+
+    const nonLegacy = {
+      goal: { target: 10, mode: "total" as const },
+      texts: { followHeadline: "Nuevo seguidor", followDetail: "mi línea" },
+    };
+    expect(normalizeLegacyTextDefaults(nonLegacy, "alert-follow")).toBe(nonLegacy);
+
+    const wrongSlot = { texts: { followDetail: "New follower" } };
+    expect(normalizeLegacyTextDefaults(wrongSlot, "alert-follow")).toBe(wrongSlot);
+
+    expect(normalizeLegacyTextDefaults(undefined, "alert-follow")).toBeUndefined();
+    expect(normalizeLegacyTextDefaults(undefined, "chat-overlay")).toBeUndefined();
+  });
+
   it("does not mutate the stored config it normalizes", () => {
     const config = { texts: { followHeadline: "New follower" } };
     normalizeLegacyTextDefaults(config, "alert-follow");
@@ -332,6 +355,28 @@ describe("swc:widgetSaveConfig — saving recompiles Spanish and stops re-storin
     const stored = settings.get("widget.alert-follow.config") ?? "";
     expect(stored).not.toContain("New follower");
     expect(stored).not.toContain("joined the community");
+  });
+
+  it("persists a non-legacy alert config verbatim", () => {
+    const { handlers, widgets, settings } = ipcHarness();
+    const config = {
+      goal: { target: 25, mode: "total" as const },
+      texts: { followHeadline: "Nuevo seguidor", followDetail: "mi línea" },
+    };
+    const res = call(handlers, "swc:widgetSaveConfig", { id: "alert-follow", config });
+    expect(res.ok).toBe(true);
+    expect(res.config).toEqual({
+      goal: { target: 25, mode: "total" },
+      texts: { followHeadline: "Nuevo seguidor", followDetail: "mi línea" },
+    });
+    const stored = settings.get("widget.alert-follow.config") ?? "";
+    expect(JSON.parse(stored)).toEqual({
+      goal: { target: 25, mode: "total" },
+      texts: { followHeadline: "Nuevo seguidor", followDetail: "mi línea" },
+    });
+    const html = widgets.get("alert-follow")?.html ?? "";
+    expect(html).toContain("Nuevo seguidor");
+    expect(html).toContain("mi línea");
   });
 
   it("keeps a real override and compiles it into the widget", () => {

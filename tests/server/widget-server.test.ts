@@ -107,6 +107,56 @@ describe("widget server", () => {
     expect(injectCalls.at(-1)?.options).toEqual({ busUrl: "/live", channelId: "preview" });
   });
 
+  it("serves the stored widget byte-identically for absent or malformed ?preview=", async () => {
+    await startServer(stubBus());
+
+    const baseline = await request(port, "/w/abc");
+    expect(baseline.status).toBe(200);
+    expect(injectCalls[0]?.html).toBe(STORED_HTML);
+    expect(injectCalls[0]?.options).toEqual({ busUrl: "/live", channelId: "chan-1" });
+
+    const previews = [
+      "",
+      "not-json",
+      "{}",
+      "[1]",
+      "null",
+      '{"texts":5}',
+      '{"goal":{"key":"bogus","target":5}}',
+    ];
+    for (const preview of previews) {
+      injectCalls.length = 0;
+      const label = `?preview=${preview}`;
+      const res = await request(port, `/w/abc?preview=${encodeURIComponent(preview)}`);
+      expect(res.status, label).toBe(200);
+      expect(res.headers["cache-control"], label).toContain("no-store");
+      expect(res.body, label).toBe(baseline.body);
+      expect(injectCalls, label).toHaveLength(1);
+      expect(injectCalls[0]?.html, label).toBe(STORED_HTML);
+      expect(injectCalls[0]?.options, label).toEqual({ busUrl: "/live", channelId: "chan-1" });
+    }
+  });
+
+  it("binds the demo channel even when ?preview= is malformed", async () => {
+    await startServer(stubBus());
+
+    for (const preview of ["", "not-json", "[1]", '{"texts":5}']) {
+      injectCalls.length = 0;
+      const label = `?demo=1&preview=${preview}`;
+      const res = await request(
+        port,
+        `/w/abc?demo=1&preview=${encodeURIComponent(preview)}`,
+      );
+      expect(res.status, label).toBe(200);
+      expect(res.body, label).toContain(
+        'window.__bridge={"busUrl":"/live","channelId":"preview"}',
+      );
+      expect(injectCalls, label).toHaveLength(1);
+      expect(injectCalls[0]?.html, label).toBe(STORED_HTML);
+      expect(injectCalls[0]?.options, label).toEqual({ busUrl: "/live", channelId: "preview" });
+    }
+  });
+
   it("returns 404 for an unknown widget id", async () => {    await startServer(stubBus());
 
     const res = await request(port, "/w/nope");
