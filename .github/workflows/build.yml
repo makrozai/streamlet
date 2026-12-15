@@ -1,0 +1,69 @@
+name: build
+
+# Manual dispatch and version tags only: the CI stays cheap (no run on every
+# push to main). Produces the Windows NSIS installer in release/.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Windows runner: electron-builder builds the NSIS installer natively there
+    # (no wine/signing toolchain needed just to package).
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          # README requires Node 24+ (the app uses the built-in node:sqlite).
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Build NSIS installer
+        # electron-builder defaults to publish=onTag for `v*` tags; forcing
+        # --publish never makes sure CI never attempts to publish a release.
+        run: npm run dist -- --publish never
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: streamlet-installer
+          # The installer, latest.yml and .blockmap are the payload; the unpacked
+          # app tree under release/win-unpacked/ would roughly double the
+          # artifact and builder-debug.yml is electron-builder scratch, so both
+          # are excluded.
+          path: |
+            release/
+            !release/win-unpacked/**
+            !release/builder-debug.yml
+          retention-days: 90
+          if-no-files-found: error
+
+  # Code signing is applied for through the SignPath Foundation free OSS
+  # program and is pending approval. This job stays disabled until then.
+  sign:
+    if: ${{ false }}
+    # TODO: enable when the SignPath Foundation application is approved — wire
+    # signpath/github-action-request-signing with the SIGNPATH_API_TOKEN
+    # repository secret and the exact parameters from their approval email
+    # (runner, action version, organization id, project slug, signing policy
+    # slug and artifact configuration are all specified there).
+    runs-on: ubuntu-latest
+    steps:
+      - name: Signing disabled
+        run: echo "Code signing is disabled until the SignPath Foundation application is approved."
