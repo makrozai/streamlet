@@ -1,7 +1,7 @@
 name: build
 
 # Manual dispatch and version tags only: the CI stays cheap (no run on every
-# push to main). Produces the Windows NSIS installer in release/.
+# push to main). Produces the platform installers in release/.
 on:
   workflow_dispatch:
   push:
@@ -13,9 +13,40 @@ permissions:
 
 jobs:
   build:
-    # Windows runner: electron-builder builds the NSIS installer natively there
-    # (no wine/signing toolchain needed just to package).
-    runs-on: windows-latest
+    # Each runner packages its own native installer set: NSIS on Windows,
+    # dmg + zip on macOS and AppImage + deb on Linux. The per-OS artifact globs
+    # upload only that platform's deliverables.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact_name: streamlet-installer-windows
+            artifact_path: |
+              release/*-setup.exe
+              release/*.blockmap
+              release/latest.yml
+              !release/win-unpacked/**
+              !release/builder-debug.yml
+          - os: macos-latest
+            artifact_name: streamlet-installer-macos
+            artifact_path: |
+              release/*.dmg
+              release/*.zip
+              release/*.blockmap
+              release/latest-mac.yml
+              !release/win-unpacked/**
+              !release/builder-debug.yml
+          - os: ubuntu-latest
+            artifact_name: streamlet-installer-linux
+            artifact_path: |
+              release/*.AppImage
+              release/*.deb
+              release/*.blockmap
+              release/latest-linux.yml
+              !release/win-unpacked/**
+              !release/builder-debug.yml
+    runs-on: ${{ matrix.os }}
 
     steps:
       - name: Checkout
@@ -34,7 +65,7 @@ jobs:
       - name: Run test suite
         run: npm test
 
-      - name: Build NSIS installer
+      - name: Build installers
         # electron-builder defaults to publish=onTag for `v*` tags; forcing
         # --publish never makes sure CI never attempts to publish a release.
         run: npm run dist -- --publish never
@@ -42,15 +73,11 @@ jobs:
       - name: Upload installer artifact
         uses: actions/upload-artifact@v7
         with:
-          name: streamlet-installer
-          # The installer, latest.yml and .blockmap are the payload; the unpacked
-          # app tree under release/win-unpacked/ would roughly double the
-          # artifact and builder-debug.yml is electron-builder scratch, so both
-          # are excluded.
-          path: |
-            release/
-            !release/win-unpacked/**
-            !release/builder-debug.yml
+          name: ${{ matrix.artifact_name }}
+          # Per-OS deliverable globs; unpacked app trees are excluded so the
+          # artifact stays limited to the installers and update metadata, and
+          # builder-debug.yml is electron-builder scratch.
+          path: ${{ matrix.artifact_path }}
           retention-days: 90
           if-no-files-found: error
 

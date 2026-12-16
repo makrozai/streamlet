@@ -64,6 +64,53 @@ function jobBlock(jobId: string): string {
   return lines.slice(start, end).join("\n");
 }
 
+/** Parse the matrix `include` entries (os, artifact name and artifact paths). */
+function matrixEntries(block: string): Array<{
+  os: string;
+  artifactName: string;
+  artifactPaths: string[];
+}> {
+  const lines = block.split(/\r?\n/);
+  const includeIndex = lines.findIndex((line) => /^\s+include:\s*$/.test(line));
+  if (includeIndex === -1) return [];
+  const includeIndent = (lines[includeIndex]?.match(/^(\s*)/)?.[1] ?? "").length;
+  const entries: Array<{ os: string; artifactName: string; artifactPaths: string[] }> = [];
+  let current: { os: string; artifactName: string; artifactPaths: string[] } | null = null;
+  let currentIndent = -1;
+  let pathIndent = -1;
+
+  for (let i = includeIndex + 1; i < lines.length; i += 1) {
+    const raw = lines[i] ?? "";
+    if (raw.trim().length === 0) continue;
+    const indent = (raw.match(/^(\s*)/)?.[1] ?? "").length;
+    if (indent <= includeIndent) break;
+
+    const itemMatch = raw.match(/^(\s*)-\s+os:\s*(\S+)\s*$/);
+    if (itemMatch) {
+      if (current) entries.push(current);
+      currentIndent = (itemMatch[1] ?? "").length;
+      current = { os: itemMatch[2] ?? "", artifactName: "", artifactPaths: [] };
+      pathIndent = -1;
+      continue;
+    }
+    if (!current) continue;
+
+    if (indent === currentIndent + 2) {
+      pathIndent = indent;
+      const nameMatch = raw.match(/^\s*artifact_name:\s*(\S+)\s*$/);
+      if (nameMatch) {
+        current.artifactName = nameMatch[1] ?? "";
+      }
+      continue;
+    }
+    if (pathIndent !== -1 && indent > pathIndent) {
+      current.artifactPaths.push(raw.trim());
+    }
+  }
+  if (current) entries.push(current);
+  return entries;
+}
+
 describe("build workflow triggers and permissions", () => {
   it("runs only on manual dispatch and v* tag pushes", () => {
     const block = topLevelBlock("on");
@@ -129,23 +176,52 @@ describe("build job", () => {
     expect(distLines).toEqual(["run: npm run dist -- --publish never"]);
   });
 
-  it("uploads release/ excluding win-unpacked and builder-debug.yml", () => {
+  it("runs a windows/macos/ubuntu matrix with one named artifact per OS", () => {
+    expect(build).toContain("runs-on: ${{ matrix.os }}");
+    const entries = matrixEntries(build);
+    expect(entries.map((entry) => [entry.os, entry.artifactName])).toEqual([
+      ["windows-latest", "streamlet-installer-windows"],
+      ["macos-latest", "streamlet-installer-macos"],
+      ["ubuntu-latest", "streamlet-installer-linux"],
+    ]);
+    expect(entries).toHaveLength(3);
+  });
+
+  it("uploads per-OS installer globs excluding unpacked trees and builder-debug.yml", () => {
     expect(build).toContain("uses: actions/upload-artifact@v7");
-    expect(build).toContain("!release/win-unpacked/**");
-    expect(build).toContain("!release/builder-debug.yml");
+    expect(build).toContain("name: ${{ matrix.artifact_name }}");
+    expect(build).toContain("path: ${{ matrix.artifact_path }}");
     expect(build).toContain("if-no-files-found: error");
     expect(build).toContain("retention-days: 90");
 
-    const upload = build.slice(build.indexOf("uses: actions/upload-artifact@v7"));
-    // The exclusion lines must live inside the artifact `path:` block, right
-    // after the `release/` root entry.
-    const pathBlock = upload.slice(upload.indexOf("path:"));
-    expect(contentLines(pathBlock).slice(0, 4).map((line) => line.trim())).toEqual([
-      "path: |",
-      "release/",
+    const entries = matrixEntries(build);
+    expect(entries.find((entry) => entry.os === "windows-latest")?.artifactPaths).toEqual([
+      "release/*-setup.exe",
+      "release/*.blockmap",
+      "release/latest.yml",
       "!release/win-unpacked/**",
       "!release/builder-debug.yml",
     ]);
+    expect(entries.find((entry) => entry.os === "macos-latest")?.artifactPaths).toEqual([
+      "release/*.dmg",
+      "release/*.zip",
+      "release/*.blockmap",
+      "release/latest-mac.yml",
+      "!release/win-unpacked/**",
+      "!release/builder-debug.yml",
+    ]);
+    expect(entries.find((entry) => entry.os === "ubuntu-latest")?.artifactPaths).toEqual([
+      "release/*.AppImage",
+      "release/*.deb",
+      "release/*.blockmap",
+      "release/latest-linux.yml",
+      "!release/win-unpacked/**",
+      "!release/builder-debug.yml",
+    ]);
+    for (const entry of entries) {
+      expect(entry.artifactPaths).toContain("!release/win-unpacked/**");
+      expect(entry.artifactPaths).toContain("!release/builder-debug.yml");
+    }
   });
 });
 

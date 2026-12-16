@@ -9,6 +9,12 @@ appId: com.makrozai.streamlet
 productName: Streamlet
 copyright: "Copyright © 2026 MakroZai"
 
+# Electron reads desktopName from package.json metadata for the Linux app_id /
+# WM_CLASS; injecting it here aligns the .desktop association without editing
+# package.json.
+extraMetadata:
+  desktopName: streamlet.desktop
+
 directories:
   output: release
   buildResources: build
@@ -37,6 +43,36 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
+
+mac:
+  # build/icon.png is 1024x1024 (not 512x512), so the icon key is omitted and
+  # electron-builder uses its default build-resource icon lookup.
+  target:
+    - target: dmg
+      arch:
+        - x64
+        - arm64
+    - target: zip
+      arch:
+        - x64
+        - arm64
+  category: public.app-category.entertainment
+
+linux:
+  executableName: streamlet
+  artifactName: "${productName}-${version}-${arch}.${ext}"
+  syncDesktopName: true
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  category: AudioVideo
+  synopsis: "Local-first widget engine for OBS"
+  description: "Local-first widget engine for OBS: connects streaming platforms, captures events and counters, and compiles HTML/CSS/JS designs into live widgets through the swc: variable catalog."
+  maintainer: MakroZai
 
 # Auto-update path: add a publish provider (generic, GitHub, S3, …) below and
 # depend on `electron-updater` to enable in-app updates. Left unset for the

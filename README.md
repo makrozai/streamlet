@@ -33,21 +33,34 @@ and drop its URL into OBS. No code, no tunnel, no external service.
 
 ## Install
 
-Requirements: **Node.js 24+** (the app uses the built-in `node:sqlite`, so there
-is no native build step) and **Windows 10/11** for the shell and the installer.
+Prebuilt installers for Windows, macOS and Linux are attached to
+[GitHub Releases](https://github.com/makrozai/streamlet/releases). Download the
+file for your platform from the latest release:
 
-From source:
+- **Windows 10/11:** `Streamlet-<version>-setup.exe` (NSIS installer).
+- **macOS (arm64 or x64):** the `.dmg` disk image or `.zip` archive.
+- **Linux (x64):** the `.AppImage` (mark it executable and run it) or the
+  `.deb` package.
+
+All three are built by the GitHub Actions `build` workflow
+([`.github/workflows/build.yml`](.github/workflows/build.yml)) — start it
+manually (`workflow_dispatch`) or push a `v*` tag. The builds are **unsigned**
+for now, with these platform caveats:
+
+- **Windows:** code signing through the
+  [SignPath Foundation](https://signpath.org/) free OSS program is applied for
+  and pending approval, so Windows shows a SmartScreen warning on first run.
+- **macOS:** there is no Apple Developer ID yet, so Gatekeeper blocks the
+  downloaded app; right-click the app → **Open** the first time.
+- **Linux:** packages need no signing.
+
+From source (requires **Node.js 24+**, since the app uses the built-in
+`node:sqlite` and has no native build step):
 
 ```bash
 npm ci
 npm start        # builds to dist/ and launches the Electron app
 ```
-
-Prebuilt Windows installers are produced by the GitHub Actions `build` workflow
-([`.github/workflows/build.yml`](.github/workflows/build.yml)) — start it
-manually (`workflow_dispatch`) or push a `v*` tag. Code signing through the
-[SignPath Foundation](https://signpath.org/) free OSS program is applied for and
-pending approval, so builds are **unsigned** for now.
 
 ### Account credentials
 
@@ -181,7 +194,7 @@ npm test            # 1159 tests across 77 files (vitest)
 npm run typecheck
 npm run build       # tsc + copies the shell assets into dist/
 npm run check:entry # loads the emitted dist/ entry graph and boots a real database
-npm run dist        # NSIS installer -> release/Streamlet-<version>-setup.exe
+npm run dist        # installers -> release/ (Windows setup.exe, macOS .dmg/.zip, Linux AppImage/deb)
 ```
 
 Environment / CLI switches:
