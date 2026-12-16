@@ -33,6 +33,7 @@ import {
   parseWidgetInstanceConfig,
   widgetConfigSettingKey,
 } from "../src/ui/widget-config.js";
+import { precompileCustomOverride } from "./custom-precompile.js";
 import { createBeforeQuitHandler, registerIpc } from "./shell-ipc.js";
 import { isSmokeMode, runSmokeExit, runStartup } from "./startup.js";
 import { migrateUserData } from "./user-data.js";
@@ -248,6 +249,17 @@ async function bootstrap(): Promise<void> {
     precompileBuiltIns({
       widgetsRoot: join(APP_ROOT, "widgets"),
       resolve: (id, builtInDir) => sourceStore.resolve(id, builtInDir),
+      getConfig: (id) =>
+        parseWidgetInstanceConfig(runtimeApp.getSetting(widgetConfigSettingKey(id))),
+      put: (id, widget) => runtimeApp.widgets.put(id, widget),
+      channelId,
+      compile: compileWidget,
+      parseManifest,
+    });
+    // T14: `custom` has no built-in package, but an uploaded override must
+    // still be live at /w/custom right after a restart.
+    precompileCustomOverride({
+      store: sourceStore,
       getConfig: (id) =>
         parseWidgetInstanceConfig(runtimeApp.getSetting(widgetConfigSettingKey(id))),
       put: (id, widget) => runtimeApp.widgets.put(id, widget),
