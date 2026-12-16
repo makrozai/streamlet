@@ -1903,14 +1903,41 @@ async function saveConfig() {
 
 function showIssues(result) {
   const box = $("wd-issues");
-  const messages = [];
-  if (result.message) messages.push(result.message);
-  for (const issue of result.issues ?? []) {
-    if (issue && issue.message) messages.push(issue.message);
-  }
-  if (messages.length === 0) messages.push("No se pudo aplicar el cambio.");
-  box.innerHTML = `<b>No se pudo aplicar el cambio.</b><br>${messages.map(renderRich).join("<br>")}`;
+  const fromResult = result && typeof result === "object" ? result : {};
+  const issues =
+    Array.isArray(fromResult.issues) && fromResult.issues.length > 0
+      ? fromResult.issues
+      : [fromResult];
+  box.innerHTML = `<b>No se pudo aplicar el cambio.</b><ul class="issues">${issues
+    .map(renderIssue)
+    .join("")}</ul>`;
   box.hidden = false;
+}
+
+/**
+ * One validation failure: the plain-language why + fix lead (T15/S6) and the
+ * machine code + raw technical message stay as a monospace secondary line.
+ * Unmapped issues fall back to the raw message, never to a blank box.
+ */
+function renderIssue(issue) {
+  const item = issue && typeof issue === "object" ? issue : {};
+  const raw = item.message === undefined || item.message === null ? "" : String(item.message);
+  const why = typeof item.why === "string" && item.why.trim() !== "" ? item.why : "";
+  const fix = typeof item.fix === "string" && item.fix.trim() !== "" ? item.fix : "";
+  const code = typeof item.code === "string" && item.code.trim() !== "" ? item.code : "";
+  const mapped = why !== "";
+  const primary = mapped ? why : raw !== "" ? raw : "No se pudo aplicar el cambio.";
+  const parts = [`<p class="issue-why">${mapped ? escapeHtml(primary) : renderRich(primary)}</p>`];
+  if (fix !== "") {
+    parts.push(`<p class="issue-fix"><b>Cómo arreglarlo:</b> ${escapeHtml(fix)}</p>`);
+  }
+  const debug = [];
+  if (code !== "") debug.push(code);
+  if (mapped && raw !== "") debug.push(raw);
+  if (debug.length > 0) {
+    parts.push(`<p class="issue-debug"><code>${escapeHtml(debug.join(" · "))}</code></p>`);
+  }
+  return `<li class="issue">${parts.join("")}</li>`;
 }
 
 /* ── designer: template ───────────────────────────────────────── */

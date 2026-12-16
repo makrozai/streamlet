@@ -43,6 +43,7 @@ import {
   type DesignSource,
 } from "../src/ui/designer.js";
 import { goalSettings, positiveNumber, type GoalTargetsInput } from "../src/ui/settings.js";
+import { explainIssue } from "../src/ui/errors.js";
 import { normalizeLegacyTextDefaults } from "../src/app/legacy-text-defaults.js";
 import {
   goalKeyOfHtml,
@@ -167,6 +168,10 @@ interface ImportOutcome {
   /** Whether the loaded design applies the MakroZai design system. */
   designSystem?: boolean;
   message?: string;
+  /** Machine code + plain-language why/fix when the failure is typed. */
+  code?: string;
+  why?: string;
+  fix?: string;
 }
 
 /** Reads one design folder (widget.json + index.html + optional style.css/widget.js). */
@@ -187,6 +192,15 @@ function readDesignFiles(dir: string): DesignFilesPayload {
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** Folder-read failures: typed validation errors get the central why/fix. */
+function importFailure(error: unknown): ImportOutcome {
+  const message = messageOf(error);
+  if (message === "no index.html in the design folder") {
+    return { ok: false, ...explainIssue({ code: "missing_html", message }) };
+  }
+  return { ok: false, message };
 }
 
 export function registerIpc(deps: ShellIpcDeps): void {
@@ -381,7 +395,7 @@ export function registerIpc(deps: ShellIpcDeps): void {
         designSystem: designSystemEnabled(files.manifest),
       };
     } catch (error) {
-      return { ok: false, message: messageOf(error) };
+      return importFailure(error);
     }
   });
 
@@ -409,7 +423,7 @@ export function registerIpc(deps: ShellIpcDeps): void {
         designSystem: designSystemEnabled(files.manifest),
       };
     } catch (error) {
-      return { ok: false, message: messageOf(error) };
+      return importFailure(error);
     }
   });
 
@@ -424,16 +438,23 @@ export function registerIpc(deps: ShellIpcDeps): void {
     const channelId = String(input.channelId ?? "");
     const issues: DesignIssue[] = [];
     if (!/^[A-Za-z0-9_-]+$/.test(widgetId)) {
-      issues.push({
-        code: "invalid_id",
-        message: 'Widget id: use letters, digits, "_" or "-".',
-      });
+      issues.push(
+        explainIssue({
+          code: "invalid_id",
+          message: 'Widget id: use letters, digits, "_" or "-".',
+        }),
+      );
     }
     if (channelId === "") {
-      issues.push({ code: "no_channel", message: "Add a channel before compiling a widget." });
+      issues.push(
+        explainIssue({
+          code: "no_channel",
+          message: "Add a channel before compiling a widget.",
+        }),
+      );
     }
     if (input.files === undefined) {
-      issues.push({ code: "missing_design", message: "Import a design first." });
+      issues.push(explainIssue({ code: "missing_design", message: "Import a design first." }));
     }
     if (issues.length > 0) return { ok: false, issues };
 
@@ -657,7 +678,15 @@ export function registerIpc(deps: ShellIpcDeps): void {
     const pkg = builtInPackageFor(type);
     const files = input.files;
     if (files === undefined || String(files.html ?? "").trim() === "") {
-      return { ok: false, message: "The folder has no index.html." };
+      return {
+        ok: false,
+        issues: [
+          explainIssue({
+            code: "missing_html",
+            message: "The folder has no index.html.",
+          }),
+        ],
+      };
     }
     const store = deps.sourceStore;
     if (!store) return { ok: false, message: "Design storage is unavailable." };
@@ -854,7 +883,7 @@ export function registerIpc(deps: ShellIpcDeps): void {
     if (!outcome.ok) {
       return {
         ok: false,
-        issues: outcome.issues.map((issue) => ({ field: "design", message: issue.message })),
+        issues: outcome.issues.map((issue) => ({ field: "design", ...issue })),
       };
     }
 

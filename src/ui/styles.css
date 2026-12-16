@@ -614,6 +614,12 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .callout { border-radius: 12px; padding: 12px 14px; font-size: 12.5px; line-height: 1.55; margin-top: 16px; background: rgba(229, 72, 77, 0.1); color: #ffd9da; }
 .callout b { color: #fff; }
 .callout[hidden] { display: none; }
+.callout .issues { margin: 8px 0 0; padding-left: 18px; }
+.callout .issue { margin-top: 8px; }
+.callout .issue:first-child { margin-top: 0; }
+.callout .issue-why { margin: 0; color: #fff; }
+.callout .issue-fix { margin: 4px 0 0; }
+.callout .issue-debug { margin: 4px 0 0; font-family: var(--mono); font-size: 11px; color: rgba(255, 217, 218, 0.78); word-break: break-word; }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--text-muted); }
 .switch-row input[type="checkbox"] {
   width: 40px; height: 22px; appearance: none; background: rgba(255, 250, 202, 0.16);

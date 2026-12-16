@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { afterEach, describe, expect, it } from "vitest";
+import { ERROR_EXPLANATIONS } from "../../src/ui/errors.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP_PATH = resolve(HERE, "../../src/ui/app.js");
@@ -477,7 +478,11 @@ interface BootOverrides {
   /** Issues the settings save IPC returns. */
   saveSettingsIssues?: Array<{ message: string }>;
   /** When set, the widget save IPC rejects with these issues. */
-  widgetSaveIssues?: Array<{ message: string }>;
+  widgetSaveIssues?: Array<Record<string, unknown>>;
+  /** Overrides the folder-picker outcome for the template upload flow. */
+  pickDesignFolderResult?: Record<string, unknown>;
+  /** When set, the template upload validation rejects with these issues. */
+  replaceDesignIssues?: Array<Record<string, unknown>>;
 }
 
 function bootShell(overrides: BootOverrides = {}): Harness {
@@ -551,12 +556,20 @@ function bootShell(overrides: BootOverrides = {}): Harness {
     },
     widgetSaveConfig: async (
       payload: Record<string, unknown>,
-    ): Promise<{ ok: boolean; issues?: Array<{ message: string }> }> => {
+    ): Promise<{ ok: boolean; issues?: Array<Record<string, unknown>> }> => {
       savedConfigs.push(payload);
       if (overrides.widgetSaveIssues !== undefined) {
         return { ok: false, issues: overrides.widgetSaveIssues };
       }
       return { ok: true };
+    },
+    pickDesignFolder: async (): Promise<Record<string, unknown>> =>
+      overrides.pickDesignFolderResult ?? { canceled: true },
+    replaceWidgetDesign: async (): Promise<Record<string, unknown>> => {
+      if (overrides.replaceDesignIssues !== undefined) {
+        return { ok: false, issues: overrides.replaceDesignIssues };
+      }
+      return { ok: true, url: "http://localhost:8710/w/w1" };
     },
     resetWidgetDesign: async (id: string): Promise<{ ok: boolean }> => {
       resetIds.push(id);
@@ -2327,5 +2340,148 @@ describe("shell renderer — hardening: HTML interpolation escaping (S38)", () =
       .querySelectorAll(".field")
       .find((node) => node.textContent === '<img src=x onerror=alert(1)>');
     expect(evil?.querySelectorAll("input")).toHaveLength(1);
+  });
+});
+
+describe("shell renderer — plain-language validation errors (S6/T15)", () => {
+  const escape = (value: string): string =>
+    value
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
+  it("renders each mapped code's why + fix as primary and keeps code/message as debug detail", async () => {
+    const failures = Object.entries(ERROR_EXPLANATIONS).map(([code, entry]) => ({
+      code,
+      message: `Technical detail for ${code}`,
+      why: entry.why,
+      fix: entry.fix,
+    }));
+    const shell = await bootedShell({
+      widgets: A11Y_WIDGETS,
+      widgetDetail: a11yDetail,
+      widgetSaveIssues: failures,
+    });
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+    (shell.doc.getElementById("wd-save") as FakeElement).dispatch("click");
+    await shell.flush();
+
+    const box = shell.doc.getElementById("wd-issues") as FakeElement;
+    expect(box.hidden).toBe(false);
+    const html = box.innerHTML;
+    expect(html).toContain("No se pudo aplicar el cambio.");
+    expect(html).toContain('class="issue-why"');
+    expect(html).toContain('class="issue-fix"');
+    expect(html).toContain('class="issue-debug"');
+    for (const [code, entry] of Object.entries(ERROR_EXPLANATIONS)) {
+      expect(html, `${code} why`).toContain(escape(entry.why));
+      expect(html, `${code} fix`).toContain(escape(entry.fix));
+      // The plain-language why leads; the raw technical message is secondary.
+      expect(html.indexOf(escape(entry.why)), `${code} why before debug`).toBeLessThan(
+        html.indexOf(`Technical detail for ${code}`),
+      );
+      expect(html).toContain(code);
+    }
+  });
+
+  it("falls back to the raw message for an unmapped code instead of inventing an explanation", async () => {
+    const shell = await bootedShell({
+      widgets: A11Y_WIDGETS,
+      widgetDetail: a11yDetail,
+      widgetSaveIssues: [{ code: "totally_unknown_code", message: "Falla técnica cruda: xyz" }],
+    });
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+    (shell.doc.getElementById("wd-save") as FakeElement).dispatch("click");
+    await shell.flush();
+
+    const html = (shell.doc.getElementById("wd-issues") as FakeElement).innerHTML;
+    expect(html).toContain("No se pudo aplicar el cambio.");
+    expect(html).toContain("Falla técnica cruda: xyz");
+    expect(html).toContain("totally_unknown_code");
+    expect(html).not.toContain("Cómo arreglarlo:");
+  });
+
+  it("renders a non-empty fallback when a failure carries no message or code", async () => {
+    const shell = await bootedShell({
+      widgets: A11Y_WIDGETS,
+      widgetDetail: a11yDetail,
+      widgetSaveIssues: [{}],
+    });
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+    (shell.doc.getElementById("wd-save") as FakeElement).dispatch("click");
+    await shell.flush();
+
+    const box = shell.doc.getElementById("wd-issues") as FakeElement;
+    expect(box.hidden).toBe(false);
+    const html = box.innerHTML;
+    // The heading is always present; the fallback must live in its own issue-why paragraph.
+    expect(html).toContain("<b>No se pudo aplicar el cambio.</b>");
+    expect(html).toContain('<ul class="issues"><li class="issue">');
+    const fallback = /<p class="issue-why">([^<]*)<\/p>/.exec(html)?.[1]?.trim() ?? "";
+    expect(fallback).not.toBe("");
+    expect(fallback).toBe("No se pudo aplicar el cambio.");
+  });
+
+  it("renders the why + fix when a template upload is rejected", async () => {
+    const shell = await bootedShell({
+      widgets: A11Y_WIDGETS,
+      widgetDetail: a11yDetail,
+      pickDesignFolderResult: {
+        ok: true,
+        name: "mi-diseno",
+        files: {
+          html: "<p>x</p>",
+          manifest: '{"type":"alert-follow","size":{"width":200,"height":80}}',
+        },
+      },
+      replaceDesignIssues: [
+        {
+          code: "unknown_event",
+          message: 'Unknown data-swc-anim event "nope"',
+          why: "El template usa data-swc-anim con un evento que no existe.",
+          fix: "Cambiá el valor por un evento soportado.",
+        },
+      ],
+    });
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+    (shell.doc.getElementById("wd-replace") as FakeElement).dispatch("click");
+    await shell.flush();
+
+    const box = shell.doc.getElementById("wd-issues") as FakeElement;
+    expect(box.hidden).toBe(false);
+    const html = box.innerHTML;
+    expect(html).toContain("El template usa data-swc-anim con un evento que no existe.");
+    expect(html).toContain("Cambiá el valor por un evento soportado.");
+    expect(html).toContain("Unknown data-swc-anim event &quot;nope&quot;");
+    expect(html).toContain("unknown_event");
+  });
+
+  it("renders why + fix when the folder picker rejects the chosen folder", async () => {
+    const shell = await bootedShell({
+      widgets: A11Y_WIDGETS,
+      widgetDetail: a11yDetail,
+      pickDesignFolderResult: {
+        ok: false,
+        code: "missing_html",
+        message: "no index.html in the design folder",
+        why: "La carpeta no tiene un index.html utilizable.",
+        fix: "Elegí la carpeta que contiene index.html directamente.",
+      },
+    });
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+    (shell.doc.getElementById("wd-replace") as FakeElement).dispatch("click");
+    await shell.flush();
+
+    const html = (shell.doc.getElementById("wd-issues") as FakeElement).innerHTML;
+    expect(html).toContain("No se pudo aplicar el cambio.");
+    expect(html).toContain("La carpeta no tiene un index.html utilizable.");
+    expect(html).toContain("Elegí la carpeta que contiene index.html directamente.");
+    expect(html).toContain("missing_html");
   });
 });

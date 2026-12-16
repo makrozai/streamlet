@@ -69,36 +69,33 @@ The Designer is widget-first; there is no manual "Compile" step:
 
 ## 3. Validation errors
 
-Validation is done by the compiler manifest parser and the token compiler. The
-Designer shows the reported issues under the heading *No se pudo aplicar el
-cambio.* and does not save a rejected template.
+Validation is done by the compiler manifest parser and the token compiler, and
+surfaced by the Designer's upload/compile/save IPC handlers. The Designer shows
+rejected issues under the heading *No se pudo aplicar el cambio.* and does not
+save a rejected template.
 
-Folder issues (before parsing):
+Every typed validation code maps to a plain-language Spanish **why** (shown
+first) and **how to fix** (*Cómo arreglarlo:*). The machine code and the raw
+technical message stay available underneath in a monospace debug line, never
+as the primary message. An unmapped code falls back to its raw message instead
+of inventing an explanation. The map lives in `src/ui/errors.ts` and covers
+exactly the codes below:
 
-| Reported message | Cause |
-|---|---|
-| `no index.html in the design folder` | The folder you picked has no `index.html`. |
-| `The folder has no index.html.` | The upload had no usable `index.html` content. |
-| `The design needs an index.html — the folder picker only counts with one.` | Compiling an empty design. |
-
-Manifest issues (only when your folder ships `widget.json`):
-
-| Code | Cause / reported message |
-|---|---|
-| `invalid_json` | `manifest is not valid JSON: <detail>` — the file does not parse. |
-| `invalid_shape` | Wrong field types: `manifest must be a JSON object`, `manifest "type" must be a non-empty string`, `manifest "variables" must be an array of catalog variable ids`, `manifest "variables" entries must be non-empty strings`, `manifest "designSystem" must be true or false`. |
-| `unknown_type` | `unknown widget type: "<type>"` — not one of the app's types. |
-| `invalid_size` | `manifest "size" must be { width, height } with positive integers`. |
-| `unknown_variable` | `manifest declares a variable outside the catalog: "<id>"`. |
-| `invalid_config` | Malformed `config.goal` or `config.texts`, e.g. `manifest "config.goal.target" must be a positive number`, `manifest "config.goal.mode" must be "total" or "session"`, `manifest "config.texts.<slot>.label" must be a non-empty string`. |
-
-Token/compile issues:
-
-| Code | Cause / reported message |
-|---|---|
-| `unknown_token` | `Unknown swc: token "<token>"` — a `{{swc:…}}` token is outside the catalog, the `[N]` index is malformed, or a `.field` accessor is not a valid entry field. |
-| `unknown_event` | `Unknown data-swc-anim event "<event>"` — the event is not an `swc:on.*` hook. |
-| `unknown_variable` | `Unknown swc: variable in resolution config: "<id>"` — an internal resolution id outside the catalog. |
+| Code | Why shown in the app (plain language) | How to fix shown in the app | Raw technical message / trigger |
+|---|---|---|---|
+| `missing_html` | La carpeta no tiene un `index.html` utilizable, así que no hay nada para compilar. | Elegí la carpeta que contiene directamente `index.html` (no su carpeta padre), asegurate de que el archivo no esté vacío y volvé a subirla. | `no index.html in the design folder`, `The folder has no index.html.`, `The design needs an index.html — the folder picker only counts with one.` |
+| `invalid_json` | El archivo `widget.json` no es un JSON válido: tiene un error de sintaxis (una coma, comilla o llave de más o de menos). | Abrí `widget.json` en un editor y corregí la sintaxis, o borrá el archivo si no lo necesitás: la app completa el tipo y el tamaño automáticamente. | `manifest is not valid JSON: <detail>` |
+| `invalid_shape` | `widget.json` tiene el formato equivocado: falta un campo obligatorio o un valor es del tipo incorrecto (por ejemplo, «variables» sin ser una lista o «designSystem» sin ser true/false). | Revisá que `widget.json` sea un objeto con «type» de texto, «size» con width y height numéricos, y «variables»/«designSystem» con el tipo correcto; o borralo para usar los valores por defecto. | `manifest must be a JSON object`, `manifest "type" must be a non-empty string`, `manifest "variables" must be an array of catalog variable ids`, `manifest "variables" entries must be non-empty strings`, `manifest "designSystem" must be true or false` |
+| `unknown_type` | `widget.json` declara un tipo de widget que la app no conoce. | Usá en «type» el id de un widget existente o el del widget que elegiste en el Diseñador, o borrá `widget.json`: la app fuerza el tipo del widget seleccionado. | `unknown widget type: "<type>"` |
+| `invalid_size` | `widget.json` declara un tamaño inválido: «size» debe tener width y height como números enteros positivos. | Corregí «size» a algo como `{ "width": 300, "height": 100 }`, medí tu diseño en la vista previa o borrá `widget.json` para que la app lo mida sola. | `manifest "size" must be { width, height } with positive integers` |
+| `unknown_variable` | El diseño o `widget.json` nombra una variable `swc:` que no existe en el catálogo de la app. | Revisá el id exacto en la lista de variables de la documentación del widget (por ejemplo `swc:last_follow.name`) y corregí la referencia; la variable debe estar en el catálogo. | `manifest declares a variable outside the catalog: "<id>"` or `Unknown swc: variable in resolution config: "<id>"` |
+| `invalid_config` | La sección «config» de `widget.json` está mal armada: el objetivo (target/mode) o los textos (label/default) tienen un valor inválido. | Corregí `config.goal` a `{ "target": número positivo, "mode": "total" o "session" }` y cada `config.texts.<slot>` a `{ "label": texto no vacío, "default": texto }`; o quitá el bloque config y configurá los textos y la meta desde el Diseñador. | `manifest "config.goal.target" must be a positive number`, `manifest "config.goal.mode" must be "total" or "session"`, `manifest "config.texts.<slot>.label" must be a non-empty string`, etc. |
+| `unknown_token` | El template usa una variable `{{swc:…}}` que no existe en el catálogo: el id está mal escrito, el índice `[N]` está mal formado o el campo `.algo` no corresponde a esa variable. | Copiá el token exacto desde la lista de variables de la documentación del widget (por ejemplo `{{swc:last_follow.name}}`) y revisá que el id, el índice y el campo pertenezcan al catálogo. | `Unknown swc: token "<token>"` |
+| `unknown_event` | El template usa `data-swc-anim` con un evento que no es un hook `swc:on.*` válido. | Cambiá el valor de `data-swc-anim` por uno de los eventos soportados: follow, sub, gift, donation, redeem, host, pin, poll, chat, stream_live, stream_offline, milestone o keyword. | `Unknown data-swc-anim event "<event>"` |
+| `compile` | El diseño no se pudo procesar al compilarlo, por un problema en el HTML, CSS o JS del template. | Revisá que los archivos sean HTML/CSS/JS válidos, sin tokens `{{swc:…}}` ni eventos sueltos mal escritos, y volvé a subir la carpeta. | Generic compile failure message |
+| `invalid_id` | El identificador del widget no es válido: solo puede tener letras, números, guion bajo y guion medio. | Elegí el widget desde la lista del Diseñador en lugar de pasar un id manual; el id lo fija la app. | `Widget id: use letters, digits, "_" or "-".` |
+| `no_channel` | No hay un canal conectado o elegido para publicar el widget. | Conectá tu cuenta de Kick o agregá un canal en Canales y volvé a intentar. | `Add a channel before compiling a widget.` |
+| `missing_design` | No se recibió ningún diseño para compilar. | Elegí la carpeta del template con «Reemplazar template (carpeta)…» y volvé a intentar. | `Import a design first.` |
 
 A rejected upload leaves the previous template and its compiled widget
 untouched; only a design that compiles cleanly is written to
@@ -297,14 +294,19 @@ selected widget. It shows:
 
 ## 10. Troubleshooting
 
+Each rejected upload or save shows its Spanish plain-language why and how-to-fix
+first, with the code and raw technical message underneath in the monospace debug
+line (see [validation errors](#3-validation-errors)).
+
 - **`unknown_token` on upload** — a `{{swc:…}}` token is outside the catalog,
   its `[N]` index is malformed, or a `.field` accessor is not a valid entry
   field. Check the exact `swc:` id in the app's token list / variable catalog.
 - **`unknown_event` on upload** — a `data-swc-anim="…"` value is not one of the
   `swc:on.*` hooks (follow, sub, gift, donation, redeem, host, pin, poll, chat,
   stream_live, stream_offline, milestone, keyword).
-- **`no index.html in the design folder`** — pick the folder that directly
-  contains `index.html` (not its parent).
+- **`missing_html`** (`no index.html in the design folder` / `The folder has
+  no index.html.`) — pick the folder that directly contains `index.html` (not
+  its parent) and make sure the file is not empty.
 - **`invalid_shape` / `invalid_json` / `invalid_size` / `unknown_type`** — the
   `widget.json` you shipped is malformed; see [validation errors](#3-validation-errors).
   Delete the file if you only want the defaults.

@@ -31,6 +31,7 @@ import {
   type TextSlotEntry,
   type WidgetInstanceConfig,
 } from "./widget-config.js";
+import { explainIssue } from "./errors.js";
 
 export interface DesignSource {
   /** index.html (required). */
@@ -44,8 +45,12 @@ export interface DesignSource {
 export interface DesignIssue {
   /** Machine code (manifest/compile error code, or "missing_html"). */
   code: string;
-  /** Human-readable, inline-displayable message. */
+  /** Human-readable raw technical message (kept as secondary debug detail). */
   message: string;
+  /** Plain-language Spanish cause (primary message, from errors.ts). */
+  why?: string;
+  /** Plain-language Spanish way forward (from errors.ts). */
+  fix?: string;
   /** Offending token or event name, when the error names one. */
   token?: string;
 }
@@ -92,23 +97,23 @@ export function variableGuide(typeId: string): VariableGuideEntry[] {
   return getWidgetGuide(typeId); // throws on unknown types
 }
 
-/** Maps a thrown manifest/compile error to an inline-displayable issue. */
+/** Maps a thrown manifest/compile error to an explained inline issue. */
 function issueFrom(error: unknown): DesignIssue {
   if (error instanceof ManifestError) {
-    return { code: error.code, message: error.message };
+    return explainIssue({ code: error.code, message: error.message });
   }
   if (error instanceof CompileError) {
     const token = error.token ?? error.event;
-    return {
+    return explainIssue({
       code: error.code,
       message: error.message,
       ...(token !== undefined ? { token } : {}),
-    };
+    });
   }
   if (error instanceof Error) {
-    return { code: "compile", message: error.message };
+    return explainIssue({ code: "compile", message: error.message });
   }
-  return { code: "compile", message: String(error) };
+  return explainIssue({ code: "compile", message: String(error) });
 }
 
 /**
@@ -135,10 +140,10 @@ export function compileDesign(
     return {
       ok: false,
       issues: [
-        {
+        explainIssue({
           code: "missing_html",
           message: "The design needs an index.html — the folder picker only counts with one.",
-        },
+        }),
       ],
     };
   }
