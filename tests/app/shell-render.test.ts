@@ -14,6 +14,7 @@ import { dirname, resolve } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { afterEach, describe, expect, it } from "vitest";
 import { ERROR_EXPLANATIONS } from "../../src/ui/errors.js";
+import { parseManifest } from "../../src/compiler/manifest.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP_PATH = resolve(HERE, "../../src/ui/app.js");
@@ -599,6 +600,8 @@ function bootShell(overrides: BootOverrides = {}): Harness {
 
   const win: Record<string, unknown> = {
     shellApi: api,
+    // Production loads errors.js as a module and publishes the same map.
+    __SWC_ERROR_EXPLANATIONS: ERROR_EXPLANATIONS,
     addEventListener: (): void => {},
     matchMedia: () => ({ matches: false }),
     isSecureContext: false,
@@ -2285,6 +2288,216 @@ describe("shell renderer — docs OBS guide and per-type examples (S35)", () => 
     expect(html).toContain("la app mide tu diseño");
     expect(html).toContain("http://localhost:8710/w/w1");
     expect(html).not.toContain("NaN");
+  });
+});
+
+/* ── per-widget docs modal completeness (T16, S7) ─────────────── */
+
+const DOCS_GOAL_WIDGET: Array<Record<string, unknown>> = [
+  {
+    id: "goal-stream-kicks",
+    type: "goal-stream-kicks",
+    name: "Meta de Kicks",
+    description: "Barra de progreso de la meta de Kicks.",
+    size: { width: 232, height: 88 },
+    hasOverride: false,
+  },
+];
+
+function docsGoalDetail(): unknown {
+  return {
+    ok: true,
+    detail: {
+      type: "goal-stream-kicks",
+      id: "goal-stream-kicks",
+      name: "Meta de Kicks",
+      description: "Barra de progreso de la meta de Kicks.",
+      size: { width: 232, height: 88 },
+      url: "http://localhost:8710/w/goal-stream-kicks",
+      source: "builtin",
+      designSystem: true,
+      textSlots: [
+        { key: "badgeText", label: "Etiqueta del badge", default: "STREAM KICKS GOAL" },
+        { key: "remainingLabel", label: "Línea de restante", default: "to go" },
+      ],
+      goal: "kicks",
+      options: [],
+      config: {},
+    },
+  };
+}
+
+const GOAL_GUIDE = {
+  ok: true,
+  entries: [
+    { variableId: "swc:goal.kicks.current", label: "Actual", type: "number", guidance: "" },
+    { variableId: "swc:goal.kicks.target", label: "Meta", type: "number", guidance: "" },
+    { variableId: "swc:goal.kicks.percent", label: "Porcentaje", type: "number", guidance: "" },
+    { variableId: "swc:goal.kicks.remaining", label: "Restante", type: "number", guidance: "" },
+  ],
+};
+
+function docsHtmlFromDecodedEntities(value: string): string {
+  return value
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
+ async function openDocsFor(shell: Harness): Promise<string> {
+  (shell.doc.getElementById("wd-docs") as FakeElement).dispatch("click");
+  await shell.flush();
+  return shell.doc.getElementById("docs-body")?.innerHTML ?? "";
+}
+
+describe("shell renderer — per-widget docs modal completeness (T16/S7)", () => {
+  it("renders a schema-correct widget.json example for the viewed type", async () => {
+    const shell = await bootedShell({
+      widgets: DOCS_GOAL_WIDGET,
+      widgetDetail: docsGoalDetail,
+      guide: () => GOAL_GUIDE,
+    });
+    await shell.run<Promise<unknown>>('selectWidget("goal-stream-kicks")');
+    await shell.flush();
+    const html = await openDocsFor(shell);
+
+    expect(html).toContain("Ejemplo de widget.json");
+    const pres = [...html.matchAll(/<pre>([\s\S]*?)<\/pre>/g)].map((match) => match[1] ?? "");
+    // First block is the index.html example, second is widget.json.
+    expect(pres.length).toBeGreaterThanOrEqual(2);
+    const manifestJson = docsHtmlFromDecodedEntities(pres[1] ?? "");
+    const parsed = JSON.parse(manifestJson) as {
+      type?: string;
+      size?: { width?: number; height?: number };
+      config?: { texts?: Record<string, { label?: string; default?: string }> };
+    };
+    expect(parsed.type).toBe("goal-stream-kicks");
+    expect(parsed.size).toEqual({ width: 232, height: 88 });
+    expect(parsed.config?.texts).toEqual({
+      badgeText: { label: "Etiqueta del badge", default: "STREAM KICKS GOAL" },
+      remainingLabel: { label: "Línea de restante", default: "to go" },
+    });
+    // The real manifest parser accepts the rendered example unchanged.
+    const normalized = parseManifest(manifestJson);
+    expect(normalized.type).toBe("goal-stream-kicks");
+    expect(normalized.size).toEqual({ width: 232, height: 88 });
+    expect(Object.keys(normalized.config?.texts ?? {}).sort()).toEqual([
+      "badgeText",
+      "remainingLabel",
+    ]);
+    // No slots invented from another widget type.
+    expect(manifestJson).not.toContain("followHeadline");
+  });
+
+  it("lists the concrete text slots of the viewed type and its config.texts entries", async () => {
+    const shell = await bootedShell({
+      widgets: DOCS_GOAL_WIDGET,
+      widgetDetail: docsGoalDetail,
+      guide: () => GOAL_GUIDE,
+    });
+    await shell.run<Promise<unknown>>('selectWidget("goal-stream-kicks")');
+    await shell.flush();
+    const html = await openDocsFor(shell);
+
+    expect(html).toContain("Textos editables");
+    expect(html).toContain("badgeText");
+    expect(html).toContain("Etiqueta del badge");
+    expect(html).toContain("STREAM KICKS GOAL");
+    expect(html).toContain("remainingLabel");
+    expect(html).toContain("Línea de restante");
+    expect(html).toContain("config.texts");
+    expect(html).not.toContain("followHeadline");
+  });
+
+  it("says when the viewed type has no declared text slots or goal tokens", async () => {
+    const shell = await bootedShell({
+      widgets: A11Y_WIDGETS,
+      widgetDetail: (id) => {
+        if (id !== "w1") return a11yDetail(id);
+        const base = a11yDetail(id) as { ok: boolean; detail: Record<string, unknown> };
+        base.detail.textSlots = [];
+        return base;
+      },
+      guide: () => ({
+        ok: true,
+        entries: [
+          { variableId: "swc:last_follow.name", label: "Nombre", type: "string", guidance: "" },
+        ],
+      }),
+    });
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+    const html = await openDocsFor(shell);
+
+    expect(html).toContain("no declara textos editables");
+    expect(html).toContain("no usa tokens de meta");
+    expect(html).not.toContain("{{swc:goal.");
+  });
+
+  it("shows the goal section with the concrete swc:goal.* tokens of the viewed type", async () => {
+    const shell = await bootedShell({
+      widgets: DOCS_GOAL_WIDGET,
+      widgetDetail: docsGoalDetail,
+      guide: () => GOAL_GUIDE,
+    });
+    await shell.run<Promise<unknown>>('selectWidget("goal-stream-kicks")');
+    await shell.flush();
+    const html = await openDocsFor(shell);
+
+    expect(html).toContain("Meta del widget");
+    for (const token of [
+      "swc:goal.kicks.current",
+      "swc:goal.kicks.target",
+      "swc:goal.kicks.percent",
+      "swc:goal.kicks.remaining",
+    ]) {
+      expect(html, token).toContain(`{{${token}}}`);
+    }
+    expect(html).toContain("config.goal");
+    expect(html).not.toContain("swc:goal.subs.");
+  });
+
+  it("renders every mapped code, why and fix in the common-errors table from errors.ts", async () => {
+    const escape = (value: string): string =>
+      value
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    const shell = await bootedShell({
+      widgets: A11Y_WIDGETS,
+      widgetDetail: a11yDetail,
+    });
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+    const html = await openDocsFor(shell);
+
+    expect(html).toContain("Errores comunes");
+    expect(html).toContain('class="docs-errors"');
+    for (const [code, entry] of Object.entries(ERROR_EXPLANATIONS)) {
+      expect(html, `${code} code`).toContain(`<code>${escape(code)}</code>`);
+      expect(html, `${code} why`).toContain(escape(entry.why));
+      expect(html, `${code} fix`).toContain(escape(entry.fix));
+    }
+  });
+
+  it("escapes hostile error explanations rendered in the common-errors table", async () => {
+    const shell = await bootedShell({
+      widgets: A11Y_WIDGETS,
+      widgetDetail: a11yDetail,
+    });
+    await shell.run<Promise<unknown>>('selectWidget("w1")');
+    await shell.flush();
+    shell.run(
+      `window.__SWC_ERROR_EXPLANATIONS = { evil_code: { why: "<img src=x onerror=alert(1)>", fix: "<b>arreglalo</b>" } }`,
+    );
+    const html = await openDocsFor(shell);
+
+    expect(html).not.toContain("<img src=x");
+    expect(html).not.toContain("<b>arreglalo</b>");
+    expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");
+    expect(html).toContain("&lt;b&gt;arreglalo&lt;/b&gt;");
   });
 });
 

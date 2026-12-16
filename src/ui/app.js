@@ -2322,6 +2322,122 @@ ${docsExampleBody(type)}
 </html>`;
 }
 
+/** The minimal schema-correct widget.json example for the viewed widget. */
+function docsWidgetManifest(d) {
+  const size =
+    d.size &&
+    Number.isInteger(d.size.width) &&
+    Number.isInteger(d.size.height) &&
+    d.size.width > 0 &&
+    d.size.height > 0
+      ? { width: d.size.width, height: d.size.height }
+      : { width: 320, height: 100 };
+  const manifest = { type: d.type, size };
+  const config = {};
+  const texts = {};
+  for (const slot of Array.isArray(d.textSlots) ? d.textSlots : []) {
+    if (!slot || typeof slot.key !== "string" || slot.key.trim() === "") continue;
+    texts[slot.key] = {
+      label: typeof slot.label === "string" && slot.label.trim() !== "" ? slot.label : slot.key,
+      default: typeof slot.default === "string" ? slot.default : "",
+    };
+  }
+  if (Object.keys(texts).length > 0) config.texts = texts;
+  if (typeof d.goal === "string" && d.goal !== "") {
+    const saved =
+      d.config && typeof d.config.goal === "object" && d.config.goal !== null
+        ? d.config.goal
+        : null;
+    const target =
+      saved && typeof saved.target === "number" && saved.target > 0 ? saved.target : 100;
+    const mode =
+      saved && (saved.mode === "total" || saved.mode === "session") ? saved.mode : "total";
+    config.goal = { target, mode };
+  }
+  if (Object.keys(config).length > 0) manifest.config = config;
+  return manifest;
+}
+
+/** The optional widget.json example section shown in the docs modal. */
+function docsWidgetJsonSection(d) {
+  const manifest = docsWidgetManifest(d);
+  const sizeNote = d.size
+    ? `Tamaño real de este widget: <b>${escapeHtml(String(d.size.width))}×${escapeHtml(String(d.size.height))}</b> px.`
+    : "El tamaño del ejemplo es orientativo: la app mide tu diseño o podés fijarlo con <code>--widget-width</code>/<code>--widget-height</code>.";
+  return `<h3>Ejemplo de widget.json (opcional)</h3>
+    <p><code>widget.json</code> es opcional: declara el <code>type</code>, el <code>size</code> y los textos <code>config.texts</code> que este widget ya tiene. ${sizeNote}</p>
+    <pre>${escapeHtml(JSON.stringify(manifest, null, 2))}</pre>`;
+}
+
+/** The concrete data-mk-text slots of the viewed widget. */
+function docsTextSlotsHtml(d) {
+  const slots = Array.isArray(d.textSlots) ? d.textSlots : [];
+  if (slots.length === 0) {
+    return `<p class="note">Este widget no declara textos editables <code>data-mk-text</code>. Si agregás un <code>data-mk-text="clave"</code> en tu <code>index.html</code>, aparece acá y en «Ajustes del widget».</p>`;
+  }
+  const rows = slots
+    .map(
+      (slot) =>
+        `<li><code>${escapeHtml(slot.key)}</code> <span class="muted">(${escapeHtml(slot.label)})</span>: «${escapeHtml(slot.default)}» — declarado en <code>config.texts.${escapeHtml(slot.key)}</code></li>`,
+    )
+    .join("");
+  return `<p>Poné <code>data-mk-text="clave"</code> en el elemento cuyo texto quieras poder cambiar desde «Ajustes del widget»; el valor por defecto es el texto que escribas ahí. Este widget tiene estos slots:</p>
+    <ul class="docs-slots">${rows}</ul>`;
+}
+
+/** The concrete swc:goal.* tokens the viewed widget type binds. */
+function docsGoalTokens(d, tokens) {
+  const bound = tokens.filter(
+    (token) => typeof token === "string" && token.startsWith("swc:goal."),
+  );
+  if (bound.length > 0) return bound;
+  if (typeof d.goal === "string" && d.goal !== "") {
+    return ["current", "target", "percent", "remaining"].map(
+      (part) => `swc:goal.${d.goal}.${part}`,
+    );
+  }
+  return [];
+}
+
+/** The goal section: config.goal + the concrete swc:goal.* tokens. */
+function docsGoalSection(d, tokens) {
+  const goalTokens = docsGoalTokens(d, tokens);
+  if (goalTokens.length === 0) {
+    return `<h3>Meta del widget (<code>swc:goal.*</code>)</h3>
+      <p class="note">Este widget no usa tokens de meta (<code>swc:goal.*</code>).</p>`;
+  }
+  const chips = goalTokens
+    .map((token) => `<code>${escapeHtml(`{{${token}}}`)}</code>`)
+    .join("");
+  const goal = typeof d.goal === "string" && d.goal !== "" ? d.goal : "";
+  const goalHint = goal !== "" ? ` (meta <code>${escapeHtml(goal)}</code>)` : "";
+  return `<h3>Meta del widget (<code>swc:goal.*</code>)</h3>
+    <p>Este widget usa la meta${goalHint} con estos tokens; los valores salen de tu meta y se resuelven en vivo.</p>
+    <div class="tokens">${chips}</div>
+    <p class="note">Declaralos en <code>widget.json</code> con <code>config.goal = { "target": 100, "mode": "total" }</code>, y ajustá el objetivo y el modo de conteo desde «Ajustes del widget».</p>`;
+}
+
+/** Common-errors table rendered from src/ui/errors.ts (single source of truth). */
+function docsErrorTableHtml() {
+  const map = window.__SWC_ERROR_EXPLANATIONS;
+  if (!map || typeof map !== "object") return "";
+  const rows = Object.keys(map)
+    .map((code) => {
+      const entry = map[code];
+      if (!entry || typeof entry !== "object") return "";
+      return `<tr><td><code>${escapeHtml(code)}</code></td><td>${escapeHtml(entry.why)}</td><td>${escapeHtml(entry.fix)}</td></tr>`;
+    })
+    .filter((row) => row !== "")
+    .join("");
+  if (rows === "") return "";
+  return `<h3>Errores comunes</h3>
+    <p class="note">Estos son los avisos de validación que puede devolver la app al subir o guardar un diseño, con su causa y cómo arreglarlo.</p>
+    <table class="docs-errors">
+      <thead><tr><th>Código</th><th>Por qué pasa</th><th>Cómo arreglarlo</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
 /** S35: the streamer guide: Browser Source, real size, checkbox, fixed URL. */
 function docsObsSteps(d) {
   const size = d.size;
@@ -2393,14 +2509,17 @@ async function openDocs() {
     ${filesNote}
     <h3>Ejemplo de index.html para este widget</h3>
     <pre>${escapeHtml(example)}</pre>
+    ${docsWidgetJsonSection(d)}
     ${customVariables}
     <h3>Tokens a colocar</h3>
     <div class="tokens">${tokens.length ? tokens.map((t) => `<code>${escapeHtml(`{{${t}}}`)}</code>`).join("") : "<span class='muted'>—</span>"}</div>
     <h3>Textos editables (<code>data-mk-text</code>)</h3>
-    <p>Poné <code>data-mk-text="clave"</code> en el elemento cuyo texto quieras poder cambiar desde «Ajustes del widget»; el valor por defecto es el texto que escribas ahí.</p>
+    ${docsTextSlotsHtml(d)}
+    ${docsGoalSection(d, tokens)}
     ${customHowTo}
     <h3>Cómo funciona</h3>
     <p>Poné cada <code>{{swc:…}}</code> donde debe aparecer su valor; el runtime lo resuelve en vivo. Para texto editable usá <code>data-mk-text="clave"</code>. Los datos de Kick (nombres, montos, viewers, opciones) son en vivo y se ven en el preview.</p>
+    ${docsErrorTableHtml()}
   `;
   docsReturnFocus = document.activeElement;
   show($("docs-modal"), true);

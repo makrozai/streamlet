@@ -111,3 +111,19 @@ export function explainIssue<T extends ExplainableIssue>(
   if (explanation === undefined) return { ...issue };
   return { ...issue, why: explanation.why, fix: explanation.fix };
 }
+
+/**
+ * Publishes the map to the sandboxed renderer (index.html loads the compiled
+ * errors.js as a module) so the per-widget docs modal renders the
+ * common-errors table from this single source of truth instead of duplicating
+ * its strings. Skipped in Node (Electron main, tests), where no document
+ * exists.
+ */
+interface ErrorMapScope {
+  document?: unknown;
+  __SWC_ERROR_EXPLANATIONS?: unknown;
+}
+const errorMapScope = globalThis as ErrorMapScope;
+if (typeof errorMapScope.document !== "undefined") {
+  errorMapScope.__SWC_ERROR_EXPLANATIONS = ERROR_EXPLANATIONS;
+}

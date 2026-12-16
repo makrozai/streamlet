@@ -8,7 +8,7 @@
  * registered `swc:*` IPC handlers.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, basename } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -224,6 +224,23 @@ describe("central error-explanation map (S6/T15)", () => {
     expect(explained.message).toBe("Falla técnica cruda: xyz");
     expect(explained.why).toBeUndefined();
     expect(explained.fix).toBeUndefined();
+  });
+
+  it("keeps the docs modal tied to ERROR_EXPLANATIONS instead of duplicating its strings (T16)", () => {
+    const readUi = (file: string): string =>
+      readFileSync(new URL(`../../src/ui/${file}`, import.meta.url), "utf8");
+    const app = readUi("app.js");
+    const html = readUi("index.html");
+    const errors = readUi("errors.ts");
+    // The modal reads the map published by the errors.ts module at runtime.
+    expect(app).toContain("window.__SWC_ERROR_EXPLANATIONS");
+    expect(html).toContain('<script type="module" src="errors.js"></script>');
+    expect(errors).toContain("__SWC_ERROR_EXPLANATIONS");
+    // No explanation string is duplicated in the modal code.
+    for (const [code, entry] of Object.entries(ERROR_EXPLANATIONS)) {
+      expect(app, `${code} why duplicated`).not.toContain(entry.why);
+      expect(app, `${code} fix duplicated`).not.toContain(entry.fix);
+    }
   });
 });
 

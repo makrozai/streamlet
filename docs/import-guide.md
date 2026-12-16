@@ -60,7 +60,9 @@ The Designer is widget-first; there is no manual "Compile" step:
    `widget.<id>.config` and recompiles live at the same URL.
 4. **Read the in-app docs** — the **Documentación** button opens the per-widget
    docs for the selected widget: which files to upload, its required tokens, an
-   example `index.html` and how binding works. For **Personalizado** it shows a
+   example `index.html`, an optional schema-correct `widget.json` example, its
+   concrete text slots and `swc:goal.*` tokens, and a common-errors table
+   generated from the app's validation map. For **Personalizado** it shows a
    generic bring-your-own-design guide: `index.html` required, `style.css`,
    `widget.js` and `widget.json` optional, how the full variable/token catalog
    works, and how to make the custom design compile and appear at `/w/custom`.
@@ -288,8 +290,18 @@ selected widget. It shows:
   optional) and a note that `widget.json` is unnecessary because the type comes
   from the widget, the size is measured (or forced with `--widget-width` /
   `--widget-height`) and texts are detected with `data-mk-text`;
-- the widget's required tokens to place in your markup;
 - an example `index.html` that binds the first token;
+- an optional `widget.json` example for that widget's real manifest schema:
+  `type`, `size` and the `config.texts` entries the widget actually declares
+  (plus `config.goal` when the widget drives a goal);
+- the widget's required tokens to place in your markup;
+- a text-slot section listing the widget's concrete `data-mk-text` slots with
+  their label, default and `config.texts.<slot>` key (or saying it has none);
+- a goal section listing the concrete `swc:goal.*` tokens the type binds and
+  the `config.goal` shape, or saying the widget uses no goal tokens;
+- a common-errors table generated directly from `src/ui/errors.ts`
+  (`ERROR_EXPLANATIONS`): every validation code with its plain-language why and
+  how-to-fix, matching [validation errors](#3-validation-errors);
 - how binding works (tokens resolve live; `data-mk-text` for editable copy).
 
 ## 10. Troubleshooting

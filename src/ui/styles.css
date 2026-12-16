@@ -680,6 +680,11 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .sheet .note b { color: var(--text); }
 .tokens { display: flex; flex-wrap: wrap; gap: 7px; }
 .tokens code { font-family: var(--mono); font-size: 11.5px; background: rgba(10, 3, 18, 0.6); color: var(--text); padding: 4px 9px; border-radius: 8px; }
+.sheet .docs-slots { margin: 8px 0 12px; padding-left: 20px; display: grid; gap: 6px; font-size: 12.5px; line-height: 1.5; color: var(--text-muted); }
+.sheet .docs-slots code, .sheet .docs-errors code { font-family: var(--mono); font-size: 11.5px; color: var(--text); background: rgba(10, 3, 18, 0.6); padding: 2px 6px; border-radius: 6px; }
+.sheet .docs-errors { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+.sheet .docs-errors th, .sheet .docs-errors td { text-align: left; vertical-align: top; padding: 8px 9px; border-bottom: 1px solid var(--line); }
+.sheet .docs-errors th { color: var(--text); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
 .toast {
   position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none;
   background: linear-gradient(150deg, var(--accent), var(--accent-2)); color: var(--on-accent); font-weight: 600; font-size: 13px;
