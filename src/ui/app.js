@@ -1047,6 +1047,7 @@ const GROUP_ORDER = [
   "Estadísticas",
   "Chat e interacción",
   "Moderación y fijados",
+  "Personalizado",
 ];
 
 const TYPE_GROUP = {
@@ -1072,6 +1073,7 @@ const TYPE_GROUP = {
   "poll-overlay": "Chat e interacción",
   "redeem-moderation": "Moderación y fijados",
   "pin-banner": "Moderación y fijados",
+  custom: "Personalizado",
 };
 
 function groupOf(type) {
@@ -1122,6 +1124,7 @@ const TYPE_ICON = {
   "poll-overlay": "poll",
   "redeem-moderation": "ticket",
   "pin-banner": "pin",
+  custom: "sparkle",
 };
 
 function iconOf(type) {
@@ -1166,6 +1169,7 @@ const TYPE_NAME = {
   "poll-overlay": "Encuesta en vivo",
   "redeem-moderation": "Canjes y moderación",
   "pin-banner": "Mensaje fijado",
+  custom: "Personalizado",
 };
 
 function nameOf(type, fallback) {
@@ -1448,6 +1452,7 @@ function renderDetail() {
   const d = state.detail;
   if (!d) return;
   const group = isAlertsGroup(d);
+  const needsTemplate = d.source === "empty";
   $("wd-title").textContent = nameOf(d.type, d.name);
   $("wd-desc").textContent = d.description;
   // The fixed id slug is all the user needs to recognise the widget; the raw
@@ -1455,8 +1460,13 @@ function renderDetail() {
   $("wd-id").textContent = d.id;
   $("wd-url").textContent = d.url;
   $("wd-size").textContent = formatSize(d.size);
-  $("wd-source").textContent = d.source === "override" ? "Diseño propio" : "Paquete incluido";
-  $("wd-test").hidden = group || !TESTABLE.has(d.type);
+  $("wd-source").textContent =
+    d.source === "override"
+      ? "Diseño propio"
+      : d.source === "empty"
+        ? "Sin template"
+        : "Paquete incluido";
+  $("wd-test").hidden = group || needsTemplate || !TESTABLE.has(d.type);
   $("wd-preview-size").textContent = formatSize(d.size);
   syncPreviewTools();
   // L14: the grouped alerts page previews the live /alerts queue page in the
@@ -1464,7 +1474,8 @@ function renderDetail() {
   // only the widget settings pane, template block and test button are
   // widget-only. The note stays: the preview does use sample data for both.
   $("wd-split").classList.toggle("is-group", group);
-  show($("wd-split"), true);
+  show($("wd-custom-empty"), needsTemplate);
+  show($("wd-split"), !needsTemplate);
   show($("wd-settings-pane"), !group);
   show($("wd-template"), !group);
   show($("wd-alert-tests"), group);
@@ -1486,7 +1497,7 @@ function renderDetail() {
   }
   $("wd-issues").hidden = true;
   $("wd-issues").textContent = "";
-  refreshPreview();
+  if (!needsTemplate) refreshPreview();
   renderSettings();
   syncReadyChip();
 }
@@ -1501,7 +1512,8 @@ function syncReadyChip() {
   const lamp = $("wd-ready-lamp");
   if (!text || !lamp) return;
   const socket = state.capture?.channels?.[0]?.socket;
-  const ready = state.detail !== null && socket === "connected";
+  const ready =
+    state.detail !== null && state.detail.source !== "empty" && socket === "connected";
   setText(text, ready ? "listo para OBS" : "sin captura en vivo");
   setData(lamp, "state", ready ? "live" : "idle");
   const chip = $("wd-ready");
@@ -1616,7 +1628,7 @@ function fitPreview() {
   const frame = $("wd-preview");
   const wrap = $("wd-frame");
   const stage = wrap ? wrap.parentElement : null;
-  if (!d || !frame || !wrap || !stage) return;
+  if (!d || !d.size || !frame || !wrap || !stage) return;
   frame.style.width = `${d.size.width}px`;
   frame.style.height = `${d.size.height}px`;
   frame.style.transformOrigin = "top left";
@@ -2018,7 +2030,7 @@ async function resetTemplate() {
     return;
   }
   $("wd-issues").hidden = true;
-  toast("Volviste al diseño incluido");
+  toast(d.type === "custom" ? "Template eliminado" : "Volviste al diseño incluido");
   await selectWidget(d.id, { force: true });
 }
 
@@ -2255,6 +2267,11 @@ const DOCS_EXAMPLES = {
       <p class="mod-line">{{swc:last_ban.user}} · {{swc:last_ban.reason}}</p>
     </article>
   </main>`,
+  custom: () =>
+    `  <div class="widget">
+    <span class="widget-label" data-mk-text="label">Personalizado</span>
+    <span class="widget-value">{{swc:last_follow.name}}</span>
+  </div>`,
 };
 
 /** The per-type index.html body, or a plain fallback for an unknown type. */
@@ -2311,25 +2328,50 @@ async function openDocs() {
     tokens = [];
   }
   const example = docsExampleHtml(d.type);
+  const custom = d.type === "custom";
+  const customGuide = custom
+    ? `<h3>Guía para un widget personalizado</h3>
+    <p>Personalizado no incluye un diseño propio: subí una carpeta con <code>index.html</code> (requerido) y, opcionalmente, <code>style.css</code>, <code>widget.js</code> y <code>widget.json</code>. El diseño queda compilado en la URL fija <code>${escapeHtml(d.url)}</code>.</p>`
+    : "";
+  const filesRows = custom
+    ? `<div class="row"><code>index.html</code><span class="req">requerido</span><span class="muted">tu marcado</span></div>
+      <div class="row"><code>style.css</code><span class="opt">opcional</span><span class="muted">tus estilos</span></div>
+      <div class="row"><code>widget.js</code><span class="opt">opcional</span><span class="muted">hooks / lógica</span></div>
+      <div class="row"><code>widget.json</code><span class="opt">opcional</span><span class="muted">tamaño, variables, textos y meta</span></div>`
+    : `<div class="row"><code>index.html</code><span class="req">requerido</span><span class="muted">tu marcado</span></div>
+      <div class="row"><code>style.css</code><span class="opt">opcional</span><span class="muted">tus estilos</span></div>
+      <div class="row"><code>widget.js</code><span class="opt">opcional</span><span class="muted">hooks / lógica</span></div>`;
+  const filesNote = custom
+    ? `<p class="note">Para Personalizado, <code>widget.json</code> es opcional: podés declarar ahí el tamaño (<code>size</code>), las variables, los textos (<code>config.texts</code>) y la meta (<code>config.goal</code>). Si no lo subís, el tipo lo da este widget y el tamaño se mide de tu diseño (o lo fijás con <code>--widget-width</code>/<code>--widget-height</code>).</p>`
+    : `<p class="note">No necesitás <code>widget.json</code>: el tipo lo da este widget; el tamaño se mide de tu diseño (o lo fijás con <code>--widget-width</code>/<code>--widget-height</code>) y los textos se detectan con <code>data-mk-text</code>.</p>`;
+  const customVariables = custom
+    ? `<h3>Cómo usar las variables y tokens</h3>
+    <p>Escribí cada token <code>{{swc:…}}</code> donde debe aparecer su valor: el runtime lo resuelve en vivo con los datos de Kick. Podés usar cualquier variable del catálogo completo; para eventos marcá un elemento con <code>data-swc-anim="…"</code> o usá <code>window.swc.on("…", fn)</code> en <code>widget.js</code>.</p>`
+    : "";
+  const customHowTo = custom
+    ? `<h3>Cómo hacer que tu diseño funcione</h3>
+    <p>Subí la carpeta con «Reemplazar template (carpeta)…»; el widget valida el diseño, lo compila en la URL fija ${escapeHtml(d.url)} y lo muestra en la vista previa. En <code>index.html</code> enlazá <code>style.css</code> y <code>widget.js</code> si los usás, colocá los tokens del catálogo y los <code>data-mk-text</code> que quieras ajustar. Si tu diseño define <code>config.texts</code> o <code>config.goal</code> en <code>widget.json</code>, los campos aparecen en «Ajustes del widget» y se guardan con «Guardar · se actualiza en OBS».</p>`
+    : "";
 
   // Streamer content first (OBS guide + per-type example), developer material
   // (files, tokens, data-mk-text) after it. Everything inserted is escaped.
   body.innerHTML = `
     <p>${escapeHtml(d.description)} Qué subir para que tu diseño funcione con este widget.</p>
+    ${customGuide}
     ${docsObsSteps(d)}
     <h3>Archivos a subir (una carpeta)</h3>
     <div class="files">
-      <div class="row"><code>index.html</code><span class="req">requerido</span><span class="muted">tu marcado</span></div>
-      <div class="row"><code>style.css</code><span class="opt">opcional</span><span class="muted">tus estilos</span></div>
-      <div class="row"><code>widget.js</code><span class="opt">opcional</span><span class="muted">hooks / lógica</span></div>
+      ${filesRows}
     </div>
-    <p class="note">No necesitás <code>widget.json</code>: el tipo lo da este widget; el tamaño se mide de tu diseño (o lo fijás con <code>--widget-width</code>/<code>--widget-height</code>) y los textos se detectan con <code>data-mk-text</code>.</p>
+    ${filesNote}
     <h3>Ejemplo de index.html para este widget</h3>
     <pre>${escapeHtml(example)}</pre>
+    ${customVariables}
     <h3>Tokens a colocar</h3>
     <div class="tokens">${tokens.length ? tokens.map((t) => `<code>${escapeHtml(`{{${t}}}`)}</code>`).join("") : "<span class='muted'>—</span>"}</div>
     <h3>Textos editables (<code>data-mk-text</code>)</h3>
     <p>Poné <code>data-mk-text="clave"</code> en el elemento cuyo texto quieras poder cambiar desde «Ajustes del widget»; el valor por defecto es el texto que escribas ahí.</p>
+    ${customHowTo}
     <h3>Cómo funciona</h3>
     <p>Poné cada <code>{{swc:…}}</code> donde debe aparecer su valor; el runtime lo resuelve en vivo. Para texto editable usá <code>data-mk-text="clave"</code>. Los datos de Kick (nombres, montos, viewers, opciones) son en vivo y se ven en el preview.</p>
   `;
@@ -2487,6 +2529,7 @@ function initWidgetDesigner() {
     await api.openUrl(`${d.url}?demo=1&v=${Date.now()}`);
   });
   $("wd-save").addEventListener("click", () => void saveConfig());
+  $("wd-custom-upload")?.addEventListener("click", () => void replaceTemplate());
   $("wd-replace").addEventListener("click", () => void replaceTemplate());
   $("wd-reset").addEventListener("click", () => void resetTemplate());
   $("wd-docs").addEventListener("click", () => void openDocs());

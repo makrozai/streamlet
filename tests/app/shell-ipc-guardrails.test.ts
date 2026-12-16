@@ -492,19 +492,49 @@ describe("widget config panel IPC (T17b)", () => {
 });
 
 describe("widget list + detail IPC (T5)", () => {
-  it("lists every non-custom widget with its fixed id", () => {
+  it("lists every widget type including custom with its fixed id", () => {
     const { handlers } = harness();
     const list = call(handlers, "swc:widgetList") as Array<{
       id: string;
       type: string;
       name: string;
+      description: string;
       hasOverride: boolean;
     }>;
-    expect(list.length).toBeGreaterThanOrEqual(15);
-    expect(list.every((w) => w.type !== "custom")).toBe(true);
+    expect(list).toHaveLength(21);
     expect(list.every((w) => w.hasOverride === false)).toBe(true);
     expect(list.find((w) => w.type === "pill-last-follower")?.id).toBe("last-follower");
     expect(list.find((w) => w.type === "chat-overlay")?.id).toBe("chat");
+    const custom = list.find((w) => w.type === "custom");
+    expect(custom?.id).toBe("custom");
+    expect(custom?.name).toBe("Personalizado");
+    expect(custom?.description).toContain("catálogo");
+  });
+
+  it("returns an empty custom detail at its fixed /w/custom URL instead of an English error", () => {
+    const { handlers } = harness();
+    const res = call(handlers, "swc:widgetDetail", "custom") as {
+      ok: boolean;
+      message?: string;
+      detail?: {
+        id: string;
+        name: string;
+        description: string;
+        url: string;
+        source: string;
+        textSlots: unknown[];
+        options: unknown[];
+      };
+    };
+    expect(res.ok).toBe(true);
+    expect(res.message).toBeUndefined();
+    expect(res.detail?.id).toBe("custom");
+    expect(res.detail?.name).toBe("Personalizado");
+    expect(res.detail?.description).toContain("catálogo");
+    expect(res.detail?.url).toBe("http://localhost:8710/w/custom");
+    expect(res.detail?.source).toBe("empty");
+    expect(res.detail?.textSlots).toEqual([]);
+    expect(res.detail?.options).toEqual([]);
   });
 
   it("returns the detail (url/size/slots/options) for a built-in widget", () => {

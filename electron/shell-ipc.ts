@@ -24,11 +24,12 @@ import type { KickAuthorizationFlow } from "../src/auth/kick-oauth.js";
 import { builtInPackageFor, widgetIdForType, widgetTypeForId } from "../src/catalog/widget-ids.js";
 import { parseManifest } from "../src/compiler/manifest.js";
 import { sampleEventsForWidget } from "../src/app/simulate.js";
+import { widgetUrl } from "../src/app/widget-store.js";
 import { PREVIEW_CHANNEL } from "../src/app/precompile.js";
 import { DEMO_CHANNEL } from "../src/domain/demo-channel.js";
 import type { StreamEvent } from "../src/domain/events.js";
 import type { DesignSourceStoreLike } from "../src/store/design-source-store.js";
-import { buildWidgetDetail } from "../src/ui/widget-model.js";
+import { buildEmptyWidgetDetail, buildWidgetDetail } from "../src/ui/widget-model.js";
 import { normalizeWidgetOptions } from "../src/ui/widget-options.js";
 import type { KeywordRulesInput } from "../src/projection/keyword-matcher.js";
 import { KeywordMatcher } from "../src/projection/keyword-matcher.js";
@@ -151,6 +152,12 @@ export interface QuitDeps {
 }
 
 type DesignFilesPayload = DesignSource;
+
+/** Placeholder served at /w/custom after the uploaded design is discarded. */
+const CUSTOM_EMPTY_HTML =
+  '<!doctype html><html lang="es"><head><meta charset="utf-8" /></head><body>' +
+  "<p>Personalizado necesita un template subido desde el Diseñador.</p>" +
+  "</body></html>";
 
 interface ImportOutcome {
   ok: boolean;
@@ -451,30 +458,34 @@ export function registerIpc(deps: ShellIpcDeps): void {
 
   ipc.handle("swc:widgetList", () => {
     const store = deps.sourceStore;
-    return widgetTypeOptions()
-      .filter((type) => type.id !== "custom")
-      .map((type) => {
-        const id = widgetIdForType(type.id);
-        const pkg = builtInPackageFor(type.id);
-        let size: { width: number; height: number } | undefined;
-        if (pkg !== undefined) {
-          try {
-            const dir = join(deps.widgetsRoot, pkg);
-            const files = store ? store.resolve(id, dir) : readDesignFiles(dir);
-            size = parseManifest(files.manifest).size;
-          } catch {
-            size = undefined;
-          }
+    return widgetTypeOptions().map((type) => {
+      const id = widgetIdForType(type.id);
+      const pkg = builtInPackageFor(type.id);
+      let size: { width: number; height: number } | undefined;
+      if (pkg !== undefined) {
+        try {
+          const dir = join(deps.widgetsRoot, pkg);
+          const files = store ? store.resolve(id, dir) : readDesignFiles(dir);
+          size = parseManifest(files.manifest).size;
+        } catch {
+          size = undefined;
         }
-        return {
-          type: type.id,
-          id,
-          name: type.label,
-          description: type.description,
-          hasOverride: store ? store.hasOverride(id) : false,
-          ...(size !== undefined ? { size } : {}),
-        };
-      });
+      } else if (store?.hasOverride(id)) {
+        try {
+          size = parseManifest(store.resolve(id, "").manifest).size;
+        } catch {
+          size = undefined;
+        }
+      }
+      return {
+        type: type.id,
+        id,
+        name: type.label,
+        description: type.description,
+        hasOverride: store ? store.hasOverride(id) : false,
+        ...(size !== undefined ? { size } : {}),
+      };
+    });
   });
 
   ipc.handle("swc:widgetDetail", (_event, rawId) => {
@@ -484,14 +495,45 @@ export function registerIpc(deps: ShellIpcDeps): void {
     const meta = widgetTypeOptions().find((entry) => entry.id === type);
     if (!meta) return { ok: false, message: "Unknown widget." };
     const pkg = builtInPackageFor(type);
+    const store = deps.sourceStore;
+    const baseUrl = `http://localhost:${runtime.port() ?? DEFAULT_WIDGET_PORT}`;
+    const config = instanceConfigFor(type, id);
     if (pkg === undefined) {
-      return { ok: false, message: "This widget needs an uploaded template." };
+      // T14: `custom` has no built-in package. Until an override exists it is
+      // still a valid Designer entry with its fixed URL and an empty state.
+      if (store?.hasOverride(id)) {
+        try {
+          const files = store.resolve(id, "");
+          const detail = buildWidgetDetail({
+            type,
+            id,
+            name: meta.label,
+            description: meta.description,
+            files,
+            ...(config !== undefined ? { config } : {}),
+            baseUrl,
+            hasOverride: true,
+          });
+          return { ok: true, detail };
+        } catch (error) {
+          return { ok: false, message: messageOf(error) };
+        }
+      }
+      return {
+        ok: true,
+        detail: buildEmptyWidgetDetail({
+          type,
+          id,
+          name: meta.label,
+          description: meta.description,
+          ...(config !== undefined ? { config } : {}),
+          baseUrl,
+        }),
+      };
     }
     const builtInDir = join(deps.widgetsRoot, pkg);
-    const store = deps.sourceStore;
     try {
       const files = store ? store.resolve(id, builtInDir) : readDesignFiles(builtInDir);
-      const config = instanceConfigFor(type, id);
       const detail = buildWidgetDetail({
         type,
         id,
@@ -499,7 +541,7 @@ export function registerIpc(deps: ShellIpcDeps): void {
         description: meta.description,
         files,
         ...(config !== undefined ? { config } : {}),
-        baseUrl: `http://localhost:${runtime.port() ?? DEFAULT_WIDGET_PORT}`,
+        baseUrl,
         hasOverride: store ? store.hasOverride(id) : false,
       });
       return { ok: true, detail };
@@ -560,9 +602,14 @@ export function registerIpc(deps: ShellIpcDeps): void {
     const type = widgetTypeForId(id);
     if (!type) return { ok: false, message: "Unknown widget." };
     const pkg = builtInPackageFor(type);
-    if (pkg === undefined) return { ok: false, message: "This widget needs an uploaded template." };
+    const store = deps.sourceStore;
     const stored = runtime.widgets.get(id);
-    if (stored === undefined) return { ok: false, message: "Precompile the widget first." };
+    if (stored === undefined) {
+      return {
+        ok: false,
+        message: type === "custom" ? "Subí un template antes de guardar." : "Precompile the widget first.",
+      };
+    }
     const config =
       normalizeLegacyTextDefaults(
         parseWidgetInstanceConfig(JSON.stringify(input.config ?? {})) ?? {},
@@ -571,10 +618,17 @@ export function registerIpc(deps: ShellIpcDeps): void {
     const options = normalizeWidgetOptions(type, config.options);
     if (Object.keys(options).length > 0) config.options = options;
     else delete config.options;
-    const builtInDir = join(deps.widgetsRoot, pkg);
-    const store = deps.sourceStore;
     try {
-      const files = store ? store.resolve(id, builtInDir) : readDesignFiles(builtInDir);
+      let files: DesignSource;
+      if (pkg !== undefined) {
+        const builtInDir = join(deps.widgetsRoot, pkg);
+        files = store ? store.resolve(id, builtInDir) : readDesignFiles(builtInDir);
+      } else {
+        if (!store || !store.hasOverride(id)) {
+          return { ok: false, message: "Subí un template antes de guardar." };
+        }
+        files = store.resolve(id, "");
+      }
       const outcome = compileDesign(files, {
         widgetId: id,
         baseUrl: `http://localhost:${runtime.port() ?? DEFAULT_WIDGET_PORT}`,
@@ -601,25 +655,29 @@ export function registerIpc(deps: ShellIpcDeps): void {
     const type = widgetTypeForId(id);
     if (!type) return { ok: false, message: "Unknown widget." };
     const pkg = builtInPackageFor(type);
-    if (pkg === undefined) return { ok: false, message: "This widget needs an uploaded template." };
     const files = input.files;
     if (files === undefined || String(files.html ?? "").trim() === "") {
       return { ok: false, message: "The folder has no index.html." };
     }
     const store = deps.sourceStore;
     if (!store) return { ok: false, message: "Design storage is unavailable." };
-    const builtInDir = join(deps.widgetsRoot, pkg);
     try {
       let manifestSource = String(files.manifest ?? "").trim();
       if (manifestSource === "") {
-        const builtInManifest = parseManifest(readDesignFiles(builtInDir).manifest);
         const sizeObj = input.size as { width?: unknown; height?: unknown } | undefined;
         const isDim = (d: unknown): d is number =>
           typeof d === "number" && Number.isInteger(d) && d > 0;
+        // Built-ins fall back to the shipped package size; `custom` has no
+        // package, so a manifest-less upload uses a sensible default if the
+        // renderer could not measure the design either.
+        const fallbackSize =
+          pkg !== undefined
+            ? parseManifest(readDesignFiles(join(deps.widgetsRoot, pkg)).manifest).size
+            : { width: 400, height: 120 };
         const size =
           sizeObj && isDim(sizeObj.width) && isDim(sizeObj.height)
             ? { width: sizeObj.width, height: sizeObj.height }
-            : builtInManifest.size;
+            : fallbackSize;
         manifestSource = JSON.stringify({
           type,
           size,
@@ -663,9 +721,19 @@ export function registerIpc(deps: ShellIpcDeps): void {
     const type = widgetTypeForId(id);
     if (!type) return { ok: false, message: "Unknown widget." };
     const pkg = builtInPackageFor(type);
-    if (pkg === undefined) return { ok: false, message: "This widget needs an uploaded template." };
     const store = deps.sourceStore;
     if (store) store.reset(id);
+    if (pkg === undefined) {
+      // T14: `custom` has no built-in design to fall back to. Replace the
+      // compiled widget with a clear placeholder so the discarded design is
+      // no longer served at /w/custom, and return to the empty detail state.
+      const baseUrl = `http://localhost:${runtime.port() ?? DEFAULT_WIDGET_PORT}`;
+      runtime.widgets.put(id, {
+        html: CUSTOM_EMPTY_HTML,
+        channelId: currentChannelId(runtime.widgets.get(id)),
+      });
+      return { ok: true, url: widgetUrl(baseUrl, id), source: "empty" as const };
+    }
     const builtInDir = join(deps.widgetsRoot, pkg);
     try {
       const builtInFiles = readDesignFiles(builtInDir);

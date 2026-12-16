@@ -1843,6 +1843,214 @@ describe("shell renderer — list tiles drop the size chip (S33)", () => {
 });
 
 
+/* ── custom widget in the Designer (T14) ──────────────────────── */
+
+const CUSTOM_WIDGETS: Array<Record<string, unknown>> = [
+  {
+    id: "custom",
+    type: "custom",
+    name: "Personalizado",
+    description: "Selección libre de variables con el catálogo completo como guía.",
+    hasOverride: false,
+  },
+];
+
+function customEmptyDetail(): unknown {
+  return {
+    ok: true,
+    detail: {
+      type: "custom",
+      id: "custom",
+      name: "Personalizado",
+      description: "Selección libre de variables con el catálogo completo como guía.",
+      url: "http://localhost:8710/w/custom",
+      source: "empty",
+      designSystem: true,
+      textSlots: [],
+      options: [],
+      config: {},
+    },
+  };
+}
+
+function customUploadedDetail(): unknown {
+  return {
+    ok: true,
+    detail: {
+      type: "custom",
+      id: "custom",
+      name: "Personalizado",
+      description: "Selección libre de variables con el catálogo completo como guía.",
+      size: { width: 320, height: 100 },
+      url: "http://localhost:8710/w/custom",
+      source: "override",
+      designSystem: true,
+      textSlots: [{ key: "title", label: "Título", default: "Hola" }],
+      goal: "followers",
+      options: [],
+      config: {},
+    },
+  };
+}
+
+describe("shell renderer — custom widget in the Designer (T14)", () => {
+  it("lists custom under its own Personalizado group with its Spanish name", async () => {
+    const shell = await bootedShell({
+      widgets: CUSTOM_WIDGETS,
+      widgetDetail: customEmptyDetail,
+    });
+    const head = shell.doc
+      .querySelectorAll(".group-head")
+      .find((node) => node.innerHTML.includes("<span>Personalizado</span>"));
+    expect(head).toBeDefined();
+    expect(head?.getAttribute("aria-expanded")).toBe("false");
+    const group = head?.closest(".group");
+    const tile = group?.querySelectorAll(".tile").find((node) => node.dataset.id === "custom");
+    expect(tile).toBeDefined();
+    expect(tile?.innerHTML).toContain("Personalizado");
+  });
+
+  it("opens the fixed /w/custom URL with Spanish upload empty state and Copy/Open", async () => {
+    const shell = await bootedShell({
+      widgets: CUSTOM_WIDGETS,
+      widgetDetail: customEmptyDetail,
+    });
+    await shell.run<Promise<unknown>>('selectWidget("custom")');
+    await shell.flush();
+
+    expect(shell.detailIds).toEqual(["custom"]);
+    expect(shell.doc.getElementById("wd-title")?.textContent).toBe("Personalizado");
+    expect(shell.doc.getElementById("wd-id")?.textContent).toBe("custom");
+    expect(shell.doc.getElementById("wd-url")?.textContent).toBe(
+      "http://localhost:8710/w/custom",
+    );
+    expect(shell.doc.getElementById("wd-desc")?.textContent).toContain("catálogo");
+
+    const empty = shell.doc.getElementById("wd-custom-empty") as FakeElement;
+    expect(empty.hidden).toBe(false);
+    // Static Spanish copy lives in index.html (the vm DOM keeps ids/attrs only).
+    const html = readFileSync(HTML_PATH, "utf8");
+    expect(html).toContain("id=\"wd-custom-empty\"");
+    expect(html).toContain("Personalizado no incluye un diseño propio");
+    expect(html).toContain("Este widget necesita un template");
+    expect((shell.doc.getElementById("wd-split") as FakeElement).hidden).toBe(true);
+    expect((shell.doc.getElementById("wd-template") as FakeElement).hidden).toBe(false);
+    expect((shell.doc.getElementById("wd-replace") as FakeElement).hidden).toBe(false);
+    expect((shell.doc.getElementById("wd-reset") as FakeElement).hidden).toBe(false);
+    expect((shell.doc.getElementById("wd-docs") as FakeElement).hidden).toBe(false);
+    expect((shell.doc.getElementById("wd-custom-upload") as FakeElement).hidden).toBe(false);
+    expect(shell.doc.getElementById("wd-source")?.textContent).toBe("Sin template");
+    // The preview iframe must not request the missing /w/custom document.
+    expect((shell.doc.getElementById("wd-preview") as FakeElement).src).not.toContain(
+      "/w/custom",
+    );
+
+    shell.run(
+      `window.isSecureContext = true; navigator.clipboard = { writeText: async (text) => { window.__copied = text; } }`,
+    );
+    (shell.doc.getElementById("wd-copy") as FakeElement).dispatch("click");
+    await shell.flush();
+    expect(shell.run<string>("window.__copied")).toBe("http://localhost:8710/w/custom");
+
+    (shell.doc.getElementById("wd-open") as FakeElement).dispatch("click");
+    await shell.flush();
+    expect(shell.openedUrls[0]).toBe("http://localhost:8710/w/custom?v=1700000000000");
+  });
+
+  it("shows an uploaded custom design like a built-in (preview, settings, Save-when-dirty, reset)", async () => {
+    const shell = await bootedShell({
+      widgets: [{ ...(CUSTOM_WIDGETS[0] as Record<string, unknown>), hasOverride: true }],
+      widgetDetail: customUploadedDetail,
+    });
+    await shell.run<Promise<unknown>>('selectWidget("custom")');
+    await shell.flush();
+
+    expect((shell.doc.getElementById("wd-custom-empty") as FakeElement).hidden).toBe(true);
+    expect((shell.doc.getElementById("wd-split") as FakeElement).hidden).toBe(false);
+    expect((shell.doc.getElementById("wd-settings-pane") as FakeElement).hidden).toBe(false);
+    expect(shell.doc.getElementById("wd-source")?.textContent).toBe("Diseño propio");
+    expect(shell.doc.getElementById("wd-size")?.textContent).toBe("320×100");
+    expect((shell.doc.getElementById("wd-preview") as FakeElement).src).toContain(
+      "http://localhost:8710/w/custom?demo=1",
+    );
+
+    const settings = shell.doc.getElementById("wd-settings") as FakeElement;
+    const textInput = settings
+      .querySelectorAll("input")
+      .find((input) => input.dataset.textKey === "title") as FakeElement | undefined;
+    expect(textInput).toBeDefined();
+    expect(textInput?.value).toBe("Hola");
+    textInput?.setAttribute("data-text-key", "title");
+    const goalInput = settings
+      .querySelectorAll("input")
+      .find((input) => input.dataset.goalTarget === "1") as FakeElement | undefined;
+    expect(goalInput).toBeDefined();
+    goalInput?.setAttribute("data-goal-target", "1");
+
+    const save = shell.doc.getElementById("wd-save") as FakeElement;
+    expect(save.hidden).toBe(true);
+    expect(shell.run<boolean>("state.dirty")).toBe(false);
+    if (goalInput) {
+      goalInput.value = "100";
+      goalInput.dispatch("input");
+    }
+    if (textInput) {
+      textInput.value = "Nuevo";
+      textInput.dispatch("input");
+    }
+    expect(save.hidden).toBe(false);
+    expect(shell.run<boolean>("state.dirty")).toBe(true);
+    save.dispatch("click");
+    await shell.flush();
+    expect(shell.savedConfigs[0]).toMatchObject({
+      id: "custom",
+      config: { texts: { title: "Nuevo" } },
+    });
+
+    const reset = shell.doc.getElementById("wd-reset") as FakeElement;
+    reset.dispatch("click");
+    await shell.flush();
+    expect((shell.doc.getElementById("confirm-modal") as FakeElement).hidden).toBe(false);
+    (shell.doc.getElementById("confirm-ok") as FakeElement).dispatch("click");
+    await shell.flush();
+    expect(shell.resetIds).toEqual(["custom"]);
+  });
+
+  it("opens the generic custom docs guide (files, widget.json, variables/tokens, how it works)", async () => {
+    const shell = await bootedShell({
+      widgets: CUSTOM_WIDGETS,
+      widgetDetail: customEmptyDetail,
+      guide: () => ({
+        ok: true,
+        entries: [
+          {
+            variableId: "swc:last_follow.name",
+            label: "Último seguidor",
+            type: "string",
+            guidance: "",
+          },
+        ],
+      }),
+    });
+    await shell.run<Promise<unknown>>('selectWidget("custom")');
+    await shell.flush();
+    (shell.doc.getElementById("wd-docs") as FakeElement).dispatch("click");
+    await shell.flush();
+
+    const html = shell.doc.getElementById("docs-body")?.innerHTML ?? "";
+    expect(html).toContain("Guía para un widget personalizado");
+    expect(html).toContain("index.html");
+    expect(html).toContain("style.css");
+    expect(html).toContain("widget.js");
+    expect(html).toContain("widget.json");
+    expect(html).toContain("opcional");
+    expect(html).toContain("Cómo usar las variables y tokens");
+    expect(html).toContain("{{swc:last_follow.name}}");
+    expect(html).toContain("Cómo hacer que tu diseño funcione");
+    expect(html).toContain("http://localhost:8710/w/custom");
+  });
+});
+
 /* ── structural: alerts group detail + docs (S34-S35) ─────────── */
 
 /** Every built-in package: its widget type, manifest variables and dir name. */

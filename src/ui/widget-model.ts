@@ -38,10 +38,11 @@ export interface WidgetDetail {
   id: string;
   name: string;
   description: string;
-  size: { width: number; height: number };
+  /** Missing for `empty` custom details (no template uploaded yet). */
+  size?: { width: number; height: number };
   /** OBS Browser Source URL (`<base>/w/<id>`). */
   url: string;
-  source: "builtin" | "override";
+  source: "builtin" | "override" | "empty";
   designSystem: boolean;
   /** Editable `data-mk-text` slots, in document order. */
   textSlots: TextSlotEntry[];
@@ -62,6 +63,15 @@ export interface WidgetDetailInput {
   config?: WidgetInstanceConfig;
   baseUrl: string;
   hasOverride: boolean;
+}
+
+export interface EmptyWidgetDetailInput {
+  type: string;
+  id: string;
+  name: string;
+  description: string;
+  config?: WidgetInstanceConfig;
+  baseUrl: string;
 }
 
 export function buildWidgetDetail(input: WidgetDetailInput): WidgetDetail {
@@ -87,6 +97,27 @@ export function buildWidgetDetail(input: WidgetDetailInput): WidgetDetail {
     textSlots: textSlotEntries(input.files.html, manifest),
     ...(goal !== undefined ? { goal } : {}),
     options,
+    config,
+  };
+}
+
+/**
+ * Detail for a widget type with no built-in design (T14): `custom` before a
+ * template is uploaded. It keeps the fixed id, OBS URL and metadata so the
+ * Designer can show the copy/open actions plus its template upload empty state.
+ */
+export function buildEmptyWidgetDetail(input: EmptyWidgetDetailInput): WidgetDetail {
+  const config = input.config ?? {};
+  return {
+    type: input.type,
+    id: input.id,
+    name: input.name,
+    description: input.description,
+    url: widgetUrl(input.baseUrl, input.id),
+    source: "empty",
+    designSystem: true,
+    textSlots: [],
+    options: [],
     config,
   };
 }

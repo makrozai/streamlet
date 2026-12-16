@@ -33,7 +33,9 @@ the folder into one self-contained document served to OBS.
 - An uploaded design is persisted as an override under
   `%APPDATA%\stream-widgets-connector\designs\<id>\` and survives config saves
   and app restarts. **Volver al incluido** deletes it and recompiles the
-  built-in design.
+  built-in design; for **Personalizado** (`custom`), which has no built-in
+  package, resetting removes the uploaded design and returns to the empty
+  template state.
 
 ## 2. The import flow (Diseñador)
 
@@ -41,7 +43,11 @@ The Designer is widget-first; there is no manual "Compile" step:
 
 1. **Pick the widget** whose data your design will show. Expand a group and
    click a tile. Built-in widgets are already compiled under their fixed id, so
-   the OBS URL and the live preview exist as soon as you select one.
+   the OBS URL and the live preview exist as soon as you select one. For a fully
+   free design choose **Personalizado** (`custom`, in its own **Personalizado**
+   group): it has no built-in template, so its detail starts with a Spanish
+   empty state plus the template upload action while its fixed `/w/custom` URL
+   (Copiar/Abrir) is already available.
 2. **Replace the template** — in *Template*, click
    **Reemplazar template (carpeta)…** and choose your folder. The app validates
    the folder, measures the design and compiles it with the selected widget's
@@ -54,7 +60,10 @@ The Designer is widget-first; there is no manual "Compile" step:
    `widget.<id>.config` and recompiles live at the same URL.
 4. **Read the in-app docs** — the **Documentación** button opens the per-widget
    docs for the selected widget: which files to upload, its required tokens, an
-   example `index.html` and how binding works.
+   example `index.html` and how binding works. For **Personalizado** it shows a
+   generic bring-your-own-design guide: `index.html` required, `style.css`,
+   `widget.js` and `widget.json` optional, how the full variable/token catalog
+   works, and how to make the custom design compile and appear at `/w/custom`.
 5. **Go back to the built-in** — **Volver al incluido** removes your override
    and recompiles the package that shipped with the app.
 
@@ -275,7 +284,9 @@ session-scoped). Kick exposes no follower-history API, so a pill shows
 The **Documentación** button in the Designer opens a modal generated for the
 selected widget. It shows:
 
-- the widget's description and what to upload for it;
+- the widget's description and what to upload for it (for **Personalizado**
+  this is the generic custom guide: HTML/CSS/JS plus optional `widget.json`,
+  how variables/tokens work, and the steps to make your own design work);
 - the uploadable files (`index.html` required; `style.css` and `widget.js`
   optional) and a note that `widget.json` is unnecessary because the type comes
   from the widget, the size is measured (or forced with `--widget-width` /
@@ -305,7 +316,9 @@ selected widget. It shows:
   `:root` in your `style.css` to the exact size your design needs.
 - **OBS shows the old design** — the upload recompiles live at the same URL and
   widget documents are `no-store`, so a reload of the Browser Source picks it
-  up; use **Volver al incluido** to return to the built-in package.
+  up; use **Volver al incluido** to return to the built-in package (for
+  **Personalizado** it removes your uploaded design and shows the upload empty
+  state again).
 - **Nothing saved after an error** — a rejected upload is never persisted; fix
   the reported issue and upload again.
 

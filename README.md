@@ -15,11 +15,17 @@ and drop its URL into OBS. No code, no tunnel, no external service.
   (`http://localhost:8710/w/<id>`); the Diseñador screen copies it, opens it in
   the browser and previews the compiled widget live at its native size with
   **Ejemplo** / **Real** data.
+- **Personalizado (`custom`).** The 21st Designer entry is for a fully custom
+  design at `/w/custom` (under its own **Personalizado** group). It has no
+  built-in template: its detail shows a Spanish empty state with the upload
+  action and docs until you upload a folder, then the same preview, settings,
+  Save and reset flow as the built-ins.
 - **Demo data.** Add `?demo=1` to any widget URL (or `/alerts?demo=1`) to bind
   the widget to a reserved demo channel and preview it with sample events.
-- **Bring your own design.** Replace a widget's template with a folder of plain
-  HTML/CSS/JS: the app validates the upload, measures the design, derives the
-  editable text slots and recompiles it live at the same URL. See
+- **Bring your own design.** Replace a built-in widget's template — or start
+  from **Personalizado** — with a folder of plain HTML/CSS/JS: the app
+  validates the upload, measures the design, derives the editable text slots
+  and recompiles it live at the same URL. See
   [`docs/import-guide.md`](docs/import-guide.md).
 - **Local-first.** Everything runs on your machine: the app serves the widgets
   from a local HTTP server and OBS loads `http://localhost:8710/...`. There is
@@ -115,7 +121,7 @@ widget.json         optional (advanced overrides: type, size, variables, texts, 
 **Built-in pack (20):** three pills, three goals, six per-event alerts, recent
 lists, top donors, session counters, viewers + uptime, chat, poll, pin and
 redeem moderation. The app lists them in Spanish, grouped and collapsed by
-default:
+default (plus the **Personalizado** group for `custom`):
 
 | Widget (app name) | Type id | Fixed id | OBS path |
 |---|---|---|---|
@@ -140,6 +146,16 @@ default:
 | Canjes y moderación | `redeem-moderation` | `redeem-moderation` | `/w/redeem-moderation` |
 | Mensaje fijado | `pin-banner` | `pin-banner` | `/w/pin-banner` |
 
+**Personalizado (`custom`)** is the 21st Designer entry and the only type
+without a built-in package. Its fixed id is `custom` and its OBS path is
+`/w/custom`. Selecting it shows its fixed URL, Copiar/Abrir actions and a
+Spanish empty state explaining that it needs an uploaded template, with the
+template upload and docs available right there. Once a folder is uploaded it
+shows its preview, the text/goal settings declared by that design, Save when
+dirty and reset (which removes the uploaded template and returns to the empty
+state); the uploaded folder persists under `designs/custom/` and is compiled at
+startup like the built-ins.
+
 Every built-in is precompiled at startup under its fixed id with the saved
 instance config and recompiled when a channel attaches, so the URL and the live
 preview exist immediately — there is no manual Compile step.
@@ -161,7 +177,7 @@ preview exist immediately — there is no manual Compile step.
 
 ```bash
 npm ci
-npm test            # 1145 tests across 76 files (vitest)
+npm test            # 1159 tests across 77 files (vitest)
 npm run typecheck
 npm run build       # tsc + copies the shell assets into dist/
 npm run check:entry # loads the emitted dist/ entry graph and boots a real database
