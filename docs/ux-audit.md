@@ -138,10 +138,32 @@ streamer who opens it once before going live.
 2. **Designer search + hero simplification** (P1, biggest daily-use win).
 3. **Unsaved-changes guard + keyboard shortcuts** (P1/P2, small and cheap).
 
-## Interview questions (answer in chat; one at a time)
+## Interview questions (answer in chat; one at a time) — answered 2026-12-16
 
 1. Is this app only for you, or will other streamers install it? (affects
-   onboarding, demo data and the level of hand-holding)
-2. Do you want the capture/debug panel always visible or behind "Avanzado"?
-3. Twitch/YouTube: near-term or after the Kick experience is finished?
-4. For the Designer preview: always sample data, or a "Real | Ejemplo" switch?
+   onboarding, demo data and the level of hand-holding) — **answered**
+2. Do you want the capture/debug panel always visible or behind "Avanzado"? —
+   **answered**
+3. Twitch/YouTube: near-term or after the Kick experience is finished? —
+   **answered**
+4. For the Designer preview: always sample data, or a "Real | Ejemplo" switch? —
+   **answered**
+
+### Answers (2026-12-16)
+
+1. "Yo ahora, otros después" (the owner is the only user today;
+   onboarding/demo data for other streamers gets prepared when the app is
+   shared).
+2. "Oculto en 'Avanzado'" (the capture/debug panel belongs behind an
+   "Avanzado" toggle).
+3. "Después de pulir Kick" (scope stays Kick-only until the Kick experience
+   is finished).
+4. "Switch 'Real | Ejemplo'" (the Designer preview should get a Real|Ejemplo
+   data switch).
+
+### Derived backlog (not scheduled)
+
+- Onboarding/demo data for external streamers.
+- "Avanzado" toggle hiding the capture/debug panel.
+- "Real | Ejemplo" data switch for the Designer preview.
+
